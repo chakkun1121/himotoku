@@ -79,11 +79,11 @@ export function mount(root: HTMLElement, backend: BackendAdapter) {
     clearTimeout(timer)
     if (picture && help.hidden) timer = window.setTimeout(() => { nav.hidden = true }, 2200)
   }
-  async function open(file?: File) {
+  async function open(load: () => Promise<HTMLImageElement | undefined>) {
     const request = ++serial
     message.textContent = ''
     try {
-      const result = await backend.open(file)
+      const result = await load()
       if (!result || signal.aborted || serial !== request) return
       picture = result
       get('.cover').hidden = true
@@ -96,7 +96,8 @@ export function mount(root: HTMLElement, backend: BackendAdapter) {
       if (request === serial) message.textContent = '画像を読み込めませんでした'
     }
   }
-  root.querySelectorAll<HTMLButtonElement>('.open').forEach(b => b.onclick = () => open())
+  if (backend.launchImage) void open(backend.launchImage.bind(backend))
+  root.querySelectorAll<HTMLButtonElement>('.open').forEach(b => b.onclick = () => open(() => backend.open()))
   get('.reset').onclick = reset
   get('.theme').onclick = () => {
     get('.theme span').textContent = root.classList.toggle('night') ? '和紙' : '夜咄'
@@ -110,7 +111,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter) {
   root.ondrop = e => {
     e.preventDefault()
     const file = e.dataTransfer?.files[0]
-    if (file) void open(file)
+    if (file) void open(() => backend.open(file))
   }
   function zoom(factor: number) {
     if (!view) return

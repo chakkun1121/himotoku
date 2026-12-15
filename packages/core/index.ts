@@ -1,4 +1,5 @@
 export interface BackendAdapter {
+  launchImage?(): Promise<HTMLImageElement | undefined>
   startupImage?(): Promise<Blob | undefined>
   open(file?: File): Promise<HTMLImageElement | undefined>
 }

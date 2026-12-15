@@ -41,3 +41,15 @@ Web 版だけを確認する場合は `bun run dev` で起動します。
 - `packages/ui` の `mount(root, backend)` は表示を組み立て、後片付け用の関数を返します。
 - `src/adapters` でブラウザーと Tauri の処理を切り替えます。
 - 衡山毛筆フォントは隣接プロジェクト `emakimono/src/assets/fonts` のものを使用しています。
+
+## Linux へのユーザー単位のインストール
+
+上記のビルド環境と `desktop-file-utils` を用意し、`./scripts/install-linux.sh` を実行します。デバッグ版を `~/.local/bin/himotoku` に置き、必要な場合だけシェルに PATH を設定します。新しく端末を開くと次のように使えます。
+
+```sh
+himotoku
+himotoku "目無経 第一巻.png"
+himotoku /home/ubuntu/Pictures/scroll.jpg
+```
+
+ファイルアプリでは画像を右クリックし、「別のアプリで開く」から「ひもとく (himotoku)」を選びます。既定のアプリは変更しません。

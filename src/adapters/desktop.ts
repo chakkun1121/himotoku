@@ -2,6 +2,12 @@ import { invoke } from '@tauri-apps/api/core'
 import { BrowserFallbackAdapter } from './browser'
 
 export class TauriDesktopAdapter extends BrowserFallbackAdapter {
+  async launchImage() {
+    const bytes = await invoke<ArrayBuffer>('launch_image')
+    if (!bytes.byteLength) return
+    return this.open(new File([bytes], 'image'))
+  }
+
   async startupImage() {
     const bytes = await invoke<ArrayBuffer>('startup_image')
     if (!bytes.byteLength) return
