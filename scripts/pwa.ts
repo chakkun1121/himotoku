@@ -8,7 +8,7 @@ await Bun.write('dist/sw.js',`
 const version = '${key}'
 const assets = ${JSON.stringify(files.map(f=>'./'+f))}
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(version).then(cache => cache.addAll(assets)))
+  e.waitUntil(caches.open(version).then(cache => cache.addAll(assets)).then(() => self.skipWaiting()))
 })
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys
@@ -20,7 +20,11 @@ ${await Bun.file('packages/file-launch/share-worker.js').text()}
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url)
   if (e.request.method !== 'GET' || !url.href.startsWith(self.registration.scope)) return
-  const key = e.request.mode === 'navigate' ? './index.html' : e.request
-  e.respondWith(caches.open(version).then(cache => cache.match(key)).then(res => res || fetch(e.request)))
+  if (e.request.mode === 'navigate') {
+    e.respondWith(fetch(e.request, {cache: 'no-cache'})
+      .catch(() => caches.open(version).then(cache => cache.match('./index.html'))))
+    return
+  }
+  e.respondWith(caches.open(version).then(cache => cache.match(e.request)).then(res => res || fetch(e.request)))
 })
 `)

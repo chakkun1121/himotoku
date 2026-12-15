@@ -39,7 +39,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: var(--startup-image, url('/startup.svg')) center / cover no-repeat;
+  background: var(--startup-image, none) center / cover no-repeat;
   pointer-events: none;
 }
 .himotoku.night::before { opacity: .5 }

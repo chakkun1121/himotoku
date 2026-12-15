@@ -9,7 +9,7 @@ Linux 版では `~/.config/com.chakkun1121.himotoku/` に **startup.png** とい
 - `startup.png`、`startup.jpg`、`startup.jpeg`、`startup.webp`、`startup.svg` の順に最初の一枚を読みます。拡張子は小文字にしてください。
 - 画像は中央を基準に画面を覆うため、ウィンドウの縦横比に応じて端が切れます。中央には題字とボタンが重なります。
 - 画像をフォルダーから移すと、次回起動時に標準の背景へ戻ります。
-- Web 版と配布版の標準背景は [public/startup.svg](public/startup.svg) です。差し替えてからビルドしてください。
+- 標準では起動背景に画像を使いません。Web 版を自分でビルドする場合は、任意の画像を `public/startup.png` に置き、`packages/ui/viewer.css` の `.himotoku` に `--startup-image: url("/startup.png");` を指定できます。
 
 ## 操作
 

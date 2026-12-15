@@ -14,5 +14,5 @@ mount(document.querySelector('main')!, backend, name => {
 })
 
 if (!native && import.meta.env.PROD && 'serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=' + version).catch(console.error)
+  navigator.serviceWorker.register('./sw.js?v=' + version, { updateViaCache: 'none' }).catch(console.error)
 }
