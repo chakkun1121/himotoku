@@ -8,6 +8,17 @@ permissions:
   contents: read
 
 jobs:
+  signing:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify APT signing key
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: scripts/sign-apt.sh --check
+
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -104,7 +115,7 @@ jobs:
         id: deployment
 
   release:
-    needs: [build, web]
+    needs: [build, web, signing]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
