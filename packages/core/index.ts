@@ -1,4 +1,4 @@
-import type { Edit, Format } from './edit'
+import type { Edit, Format, Point } from './edit'
 import type { Raster } from './raster'
 export type OpenedImage = {
   image: Raster
@@ -71,19 +71,35 @@ export class Viewport {
     this.offset = clamp(this.offset + dx, this.range)
     this.top = -clamp(-this.top - dy, Math.max(0, this.h - this.height))
   }
-  scale(factor: number, x: number, y: number) {
+  get fitZoom() {
+    if (!this.isScroll) return 1
+    const margin = Math.min(24, this.width / 4, this.height / 4)
+    return Math.min(this.height - 2 * margin, (this.width - 2 * margin) / this.aspect) / this.height
+  }
+  fit() {
+    this.zoom = this.fitZoom
+    this.move(0)
+  }
+  pinch(a: Point, b: Point, next: Point) {
+    const distance = (p: Point) => Math.max(1, Math.hypot(p.x - b.x, p.y - b.y))
+    this.scale(distance(next) / distance(a), (a.x + b.x) / 2, (a.y + b.y) / 2,
+      (next.x - a.x) / 2, (next.y - a.y) / 2)
+  }
+  scale(factor: number, x: number, y: number, dx = 0, dy = 0) {
     const oldX = this.x, oldY = this.y, oldZoom = this.zoom
-    this.zoom = Math.max(0.1, Math.min(64, oldZoom * factor))
+    this.zoom = Math.max(Math.min(0.1, this.fitZoom), Math.min(64, oldZoom * factor))
     const ratio = this.zoom / oldZoom
-    this.offset = x - (x - oldX) * ratio + this.range
-    this.top = y - (y - oldY) * ratio
+    this.offset = x + dx - (x - oldX) * ratio + this.range
+    this.top = y + dy - (y - oldY) * ratio
     this.move(0)
   }
   resize(width: number, height: number) {
+    const fitted = this.zoom === this.fitZoom
     const progress = this.progress
     const oldHeight = this.h
     this.width = width
     this.height = height
+    if (fitted) return this.fit()
     this.top *= this.h / oldHeight
     this.offset = progress * this.range
     this.move(0)

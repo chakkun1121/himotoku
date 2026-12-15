@@ -142,7 +142,7 @@
 .himotoku nav .window-controls svg { width: 16px; height: 16px }
 .himotoku nav button span { display: none }
 .himotoku nav button:not(:disabled):hover,
-.himotoku nav button[aria-expanded=true] { background: color-mix(in srgb, var(--red) 10%, transparent) }
+.himotoku nav button:is([aria-expanded=true],[aria-pressed=true]) { background: color-mix(in srgb, var(--red) 10%, transparent) }
 .himotoku nav button.close:hover { color: white; background: #a3322c }
 .himotoku .window-grip {
   flex: 1 0 48px;
@@ -215,6 +215,8 @@
 .himotoku nav button:disabled { opacity: .38; cursor: default; color: inherit }
 .himotoku input { font-size: inherit; color: inherit; background: var(--paper); border: 1px solid var(--edge); height: 6em; padding: .3em; text-orientation: upright }
 .himotoku aside button { border: 1px solid var(--edge); margin: 4px }
+.himotoku:not(.reading) .fit { display: none }
+.himotoku .options .fit { height: 6em }
 .himotoku .options:not([hidden]) { display: flex; flex-wrap: wrap }
 @font-face {
   font-family: NotoUI;

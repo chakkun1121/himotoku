@@ -40,10 +40,11 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     <aside class="options" hidden>
       <label>絵巻の縦横比<input class="threshold" type="text" inputmode="decimal" value="8"></label>
       <button class="apply"><span>適用</span></button>
+      <button class="fit"><span>全体表示</span></button>
       <button class="mark"><span>記す</span></button>
       <button class="restore"><span>栞へ</span></button>
     </aside>
-    <aside class="guide" hidden>左矢印で進む・右矢印で戻る<br>単体画像は上で拡大・下で縮小<br>絵巻は下で進む・上で戻る<br>紙をつかんで移動<br>＋と－で拡大・縮小<br>空白キーで進む<br>初期表示に戻るにはＨｏｍｅ</aside>
+    <aside class="guide" hidden>左矢印で進む・右矢印で戻る<br>単体画像は上で拡大・下で縮小<br>絵巻は下で進む・上で戻る<br>紙をつかんで移動<br>＋と－または二本指で拡大・縮小<br>０で全体表示<br>空白キーで進む<br>初期表示に戻るにはＨｏｍｅ</aside>
     <div class="loading" role="status" hidden></div>
     <output></output>
     <div role="alert"></div>`
@@ -87,6 +88,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   let vx = 0, vy = 0
 
   const editor = createEditor(root,backend,draw,reset,()=>view,()=>{
+    stop()
     closeOptions()
     help.hidden = true
     get('.help').setAttribute('aria-expanded','false')
@@ -105,7 +107,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     canvas.width = Math.round(w * devicePixelRatio)
     canvas.height = Math.round(h * devicePixelRatio)
     ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0)
-    if (view) view.resize(view.isScroll ? w : Math.max(1, w - nav.offsetWidth), h)
+    if (view) view.resize(Math.max(1, w - nav.offsetWidth), h)
     draw()
   }
   const observer = new ResizeObserver(resize)
@@ -224,6 +226,13 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   if (backend.launchImage) void open(backend.launchImage.bind(backend))
   root.querySelectorAll<HTMLButtonElement>('.open').forEach(b => b.onclick = () => open(() => backend.open()))
   get('.reset').onclick = reset
+  function fit() {
+    stop()
+    view?.fit()
+    closeOptions()
+    draw()
+  }
+  get('.fit').onclick = fit
   get('.theme').onclick = () => {
     toolbar.theme(root.classList.toggle('night'))
   }
@@ -273,22 +282,45 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       case 'ArrowRight': e.preventDefault(); step(-1); return
       case '+': case '=': zoom(1.25); break
       case '-': zoom(.8); break
+      case '0': fit(); break
       case 'Home': reset(); break
       default: return
     }
     e.preventDefault()
     draw()
   }, { signal })
+  const touches = new Map<number, { x: number, y: number }>()
+  let pinching = false
   canvas.onpointerdown = e => {
-    if (!view || drag || e.button !== 0) return
+    if (!view || e.button !== 0) return
     stop()
     canvas.setPointerCapture(e.pointerId)
+    if (e.pointerType === 'touch') {
+      touches.set(e.pointerId, { x: e.offsetX, y: e.offsetY })
+      if (touches.size > 1) {
+        pinching = true
+        drag = undefined
+        editor.interruptSelection()
+        return
+      }
+    }
+    if (drag) return
     if (editor.pointer(e)) return
     drag = { id: e.pointerId, x: e.offsetX, y: e.offsetY, time: e.timeStamp }
     vx = vy = 0
   }
   canvas.onpointermove = e => {
     cursor = { x: e.offsetX, y: e.offsetY }
+    const before = touches.get(e.pointerId)
+    if (before) touches.set(e.pointerId, cursor)
+    if (pinching) {
+      if (before && touches.size === 2) {
+        const [a, b] = touches.values()
+        view?.pinch(before, a === cursor ? b : a, cursor)
+        draw()
+      }
+      return
+    }
     if (editor.pointer(e) || !drag) return
     if (drag.id !== e.pointerId) return
     const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y
@@ -299,8 +331,18 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     drag = { id: drag.id, ...cursor, time: e.timeStamp }
     draw()
   }
-  canvas.onpointercancel = e => { editor.pointer(e); drag = undefined }
+  // Consume both releases so a pinch cannot commit a crop or start inertia.
+  function endPinch(e: PointerEvent) {
+    if (!touches.delete(e.pointerId) || !pinching) return false
+    if (!touches.size) pinching = false
+    return true
+  }
+  canvas.onpointercancel = e => {
+    if (!endPinch(e)) editor.pointer(e)
+    drag = undefined
+  }
   canvas.onpointerup = e => {
+    if (endPinch(e)) return
     if (editor.pointer(e) || drag?.id !== e.pointerId) return
     let last = drag.time
     drag = undefined

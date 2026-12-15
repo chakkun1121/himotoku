@@ -25,7 +25,7 @@ export const editDrawers = `
 <aside class="drawer editing-panel" hidden>
   ${button('level','二点水平')}${number('degrees','角度')}
   <input type="range" class="angle" min="-5" max="5" step="0.01" value="0" aria-label="微調整">
-  ${button('grid','方眼')}${button('trim','自動余白除去')}${button('crop','範囲指定')}
+  ${button('grid','方眼')}${button('trim','自動余白除去')}${button('crop','範囲指定')}${button('scene','範囲を書き出す')}
   ${number('top','上')}${number('bottom','下')}${number('left','左')}${number('right','右')}
   ${button('cut','余白適用')}${button('undo','元に戻す')}
   <section class="seams" hidden>
@@ -35,7 +35,7 @@ export const editDrawers = `
 </aside>
 <aside class="drawer saving-panel" hidden>
   ${button('format','PNG')}<label>品質<input class="quality" type="range" min="1" max="100" value="92"></label>
-  ${button('all','全体保存')}${button('visible','表示範囲')}${button('scene','範囲指定')}
+  ${button('all','全体保存')}${button('visible','表示範囲')}
 </aside>`
 
 export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: () => void,
@@ -59,6 +59,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     first = last = undefined
     message.textContent = ''
     root.classList.remove('selecting')
+    el('editing').setAttribute('aria-pressed','false')
   }
   function bind(name: string, run: () => void | Promise<void>) {
     el(name).onclick = async () => {
@@ -248,13 +249,14 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     close()
     mode = name
     root.classList.add('selecting')
+    el('editing').setAttribute('aria-pressed','true')
     message.textContent = name==='level' ? '水平にする二点を選択' : '範囲をドラッグ'
   })
   function pointer(e: PointerEvent) {
     if (!mode) return false
     const p={x:e.offsetX,y:e.offsetY}
     if (e.type==='pointercancel') { cancel(); draw(); return true }
-    if (e.type==='pointerdown') {
+    if (mode==='level' ? e.type==='pointerup' : e.type==='pointerdown') {
       if (mode==='level' && first) {
         try { rotate(edit.angle+level(first,p)); cancel() } catch(e) { message.textContent = String(e) }
       } else first = p
@@ -311,5 +313,12 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     }
     ctx.restore()
   }
-  return { close, cancel, load, pointer, paint, get image(){return image}, get edit(){return edit} }
+  function interruptSelection() {
+    first = last = undefined
+    draw()
+  }
+  return { close() {
+    close()
+    if (mode) { cancel(); draw() }
+  }, cancel, load, pointer, paint, interruptSelection, get image(){return image}, get edit(){return edit} }
 }

@@ -84,3 +84,31 @@ test('水平補正はクリック順に依存せず、切り抜きは原寸座�
   const edit=original({naturalWidth:12,naturalHeight:24})
   expect(selection(edit,b,a)).toEqual({x:2,y:3,w:3,h:3,angle:0})
 })
+
+test('長い絵巻も両端に余白を残して縮小でき、画面回転後も全体が収まる', () => {
+  const v = new Viewport(800, 400, 100)
+  v.scale(.001, 400, 200)
+  expect(v.zoom).toBeLessThan(.1)
+  expect(v.x).toBeCloseTo(24)
+  expect(v.x + v.w).toBeCloseTo(776)
+  v.resize(400, 800)
+  expect(v.x).toBeCloseTo(24)
+  expect(v.range).toBe(0)
+  v.scale(100, 100, 400)
+  v.fit()
+  expect(v.w).toBeCloseTo(352)
+})
+
+test('二本指の距離で倍率が変わり、静止した指の下の絵はずれない', () => {
+  const v = new Viewport(800, 400, 10)
+  v.move(1600)
+  const fixed = { x: 320, y: 180 }
+  const before = (fixed.x - v.x) / v.w
+  v.pinch({x:420,y:180}, fixed, {x:520,y:180})
+  expect(v.zoom).toBeCloseTo(2)
+  expect((fixed.x - v.x) / v.w).toBeCloseTo(before)
+  expect((fixed.y - v.y) / v.h).toBeCloseTo(.45)
+  v.pinch({x:520,y:180}, fixed, {x:420,y:180})
+  expect(v.zoom).toBeCloseTo(1)
+  expect(v.offset).toBeCloseTo(1600)
+})
