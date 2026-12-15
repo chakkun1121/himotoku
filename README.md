@@ -1,0 +1,43 @@
+# himotoku（ひもとく）
+
+絵巻を右端から読むための縦書きビューワー。Phase 1 では JPEG・PNG・WebP・GIF を一枚ずつ開けます。デコードは WebView に依存するため、巨大画像や TIFF にはまだ対応していません。
+
+## 起動画面の絵を差し替える
+
+Linux 版では `~/.config/com.chakkun1121.himotoku/` に **startup.png** という名前で画像を置き、アプリを再起動します。`XDG_CONFIG_HOME` を指定している場合は、その下の同名フォルダーを使います。再ビルドは不要です。
+
+- `startup.png`、`startup.jpg`、`startup.jpeg`、`startup.webp`、`startup.svg` の順に最初の一枚を読みます。拡張子は小文字にしてください。
+- 画像は中央を基準に画面を覆うため、ウィンドウの縦横比に応じて端が切れます。中央には題字とボタンが重なります。
+- 画像をフォルダーから移すと、次回起動時に標準の背景へ戻ります。
+- Web 版と配布版の標準背景は [public/startup.svg](public/startup.svg) です。差し替えてからビルドしてください。
+
+## 操作
+
+「絵巻を開く」またはドロップで画像を選びます。下ホイール・左矢印・空白キーで進み、上ホイール・右矢印で戻ります。ドラッグやスワイプで慣性移動、＋／－または Ctrl とホイールで拡大縮小、Home で巻頭へ戻ります。マウス移動か Esc で道具を再表示できます。
+
+## 開発
+
+Bun と Rust stable を使用します。Ubuntu の主な依存パッケージは以下です。
+
+```sh
+sudo apt install build-essential pkg-config libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev
+bun install
+bun test
+bun run build
+bun run tauri dev
+```
+
+この VM では開発パッケージをユーザー領域に展開しています。新しいシェルではビルド前に次を実行してください。
+
+```sh
+. "$HOME/.local/share/himotoku-dev/env"
+bun run tauri build --debug --no-bundle
+./src-tauri/target/debug/himotoku
+```
+
+Web 版だけを確認する場合は `bun run dev` で起動します。
+
+- `packages/core` は座標と慣性の計算、バックエンドの型定義を持ちます。
+- `packages/ui` の `mount(root, backend)` は表示を組み立て、後片付け用の関数を返します。
+- `src/adapters` でブラウザーと Tauri の処理を切り替えます。
+- 衡山毛筆フォントは隣接プロジェクト `emakimono/src/assets/fonts` のものを使用しています。

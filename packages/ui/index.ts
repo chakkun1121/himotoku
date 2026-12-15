@@ -1,0 +1,201 @@
+import { inertia, Viewport, type BackendAdapter } from '../core'
+import './viewer.css'
+
+export function mount(root: HTMLElement, backend: BackendAdapter) {
+  root.classList.add('himotoku')
+  root.innerHTML = `
+    <canvas aria-label="絵巻物"></canvas>
+    <section class="cover">
+      <h1>ひもとく</h1>
+      <span class="seal">絵巻</span>
+      <button class="open"><span>絵巻を開く</span></button>
+      <small>ここに画像をドロップ</small>
+    </section>
+    <nav aria-label="道具">
+      <button class="open"><span>開く</span></button>
+      <button class="reset"><span>巻頭へ</span></button>
+      <button class="theme"><span>夜咄</span></button>
+      <button class="help" aria-expanded="false"><span>手引き</span></button>
+    </nav>
+    <aside hidden>下へ回すか左矢印で進む<br>上へ回すか右矢印で戻る<br>紙をつかんで移動<br>＋と－で拡大・縮小<br>空白キーで進む<br>巻頭へ戻るにはＨｏｍｅ</aside>
+    <output></output>
+    <div role="alert"></div>`
+  const get = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!
+  const canvas = get<HTMLCanvasElement>('canvas')
+  const ctx = canvas.getContext('2d')!
+  const message = get('[role=alert]')
+  const status = get('output')
+  const nav = get('nav')
+  const help = get('aside')
+  const events = new AbortController()
+  const { signal } = events
+  let coverUrl: string | undefined
+  backend.startupImage?.().then(async blob => {
+    if (!blob || signal.aborted) return
+    coverUrl = URL.createObjectURL(blob)
+    const preview = new Image()
+    preview.src = coverUrl
+    await preview.decode()
+    if (signal.aborted) return
+    root.classList.add("custom-cover")
+    root.style.setProperty('--startup-image', `url("${coverUrl}")`)
+  }).catch(() => {
+    if (!signal.aborted) message.textContent = '背景画像を読み込めませんでした'
+  })
+
+  let view: Viewport | undefined
+  let picture: HTMLImageElement | undefined
+  let animation = 0, timer = 0, serial = 0
+  let cursor: { x: number, y: number } | undefined
+  let drag: { id: number, x: number, y: number, time: number } | undefined
+  let vx = 0, vy = 0
+
+  function draw() {
+    if (!view || !picture) return
+    ctx.clearRect(0, 0, view.width, view.height)
+    ctx.drawImage(picture, view.x, view.y, view.w, view.h)
+    status.textContent = (view.progress * 100).toFixed(1) + '％'
+  }
+  function resize() {
+    const { clientWidth: w, clientHeight: h } = root
+    if (!w || !h) return
+    canvas.width = Math.round(w * devicePixelRatio)
+    canvas.height = Math.round(h * devicePixelRatio)
+    ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0)
+    view?.resize(w, h)
+    draw()
+  }
+  const observer = new ResizeObserver(resize)
+  observer.observe(root)
+  function stop() { cancelAnimationFrame(animation) }
+  function reset() {
+    if (!picture) return
+    stop()
+    view = new Viewport(root.clientWidth, root.clientHeight, picture.naturalWidth / picture.naturalHeight)
+    draw()
+  }
+  function reveal() {
+    nav.hidden = false
+    clearTimeout(timer)
+    if (picture && help.hidden) timer = window.setTimeout(() => { nav.hidden = true }, 2200)
+  }
+  async function open(file?: File) {
+    const request = ++serial
+    message.textContent = ''
+    try {
+      const result = await backend.open(file)
+      if (!result || signal.aborted || serial !== request) return
+      picture = result
+      get('.cover').hidden = true
+      get('.help').setAttribute('aria-expanded', 'false')
+      help.hidden = true
+      root.classList.add('reading')
+      reset()
+      reveal()
+    } catch {
+      if (request === serial) message.textContent = '画像を読み込めませんでした'
+    }
+  }
+  root.querySelectorAll<HTMLButtonElement>('.open').forEach(b => b.onclick = () => open())
+  get('.reset').onclick = reset
+  get('.theme').onclick = () => {
+    get('.theme span').textContent = root.classList.toggle('night') ? '和紙' : '夜咄'
+  }
+  get('.help').onclick = () => {
+    help.hidden = !help.hidden
+    get('.help').setAttribute('aria-expanded', String(!help.hidden))
+    reveal()
+  }
+  root.ondragover = e => e.preventDefault()
+  root.ondrop = e => {
+    e.preventDefault()
+    const file = e.dataTransfer?.files[0]
+    if (file) void open(file)
+  }
+  function zoom(factor: number) {
+    if (!view) return
+    view.scale(factor, cursor?.x ?? view.width / 2, cursor?.y ?? view.height / 2)
+  }
+  canvas.onwheel = e => {
+    e.preventDefault()
+    if (!view) return
+    stop()
+    cursor = { x: e.offsetX, y: e.offsetY }
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? view.width : 1
+    if (e.ctrlKey) zoom(Math.exp(-e.deltaY * unit / 500))
+    else view.move((Math.abs(e.deltaX) > Math.abs(e.deltaY) ? -e.deltaX : e.deltaY) * unit)
+    draw()
+  }
+  window.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return
+    if (e.key === 'Escape') {
+      help.hidden = true
+      get('.help').setAttribute('aria-expanded', 'false')
+      message.textContent = ''
+      reveal()
+      return
+    }
+    if (!view || (e.key === ' ' && root.querySelector('button:focus-visible'))) return
+    stop()
+    switch (e.key) {
+      case 'ArrowLeft': case ' ': view.move(view.width * .65); break
+      case 'ArrowRight': view.move(-view.width * .65); break
+      case '+': case '=': zoom(1.25); break
+      case '-': zoom(.8); break
+      case 'Home': reset(); break
+      default: return
+    }
+    e.preventDefault()
+    draw()
+  }, { signal })
+  nav.onpointerenter = () => clearTimeout(timer)
+  nav.onpointerleave = reveal
+  canvas.onpointerdown = e => {
+    if (!view || drag || e.button !== 0) return
+    stop()
+    canvas.setPointerCapture(e.pointerId)
+    drag = { id: e.pointerId, x: e.offsetX, y: e.offsetY, time: e.timeStamp }
+    vx = vy = 0
+  }
+  canvas.onpointermove = e => {
+    cursor = { x: e.offsetX, y: e.offsetY }
+    if (!drag) return reveal()
+    if (drag.id !== e.pointerId) return
+    const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y
+    const dt = Math.max(8, e.timeStamp - drag.time)
+    vx = dx / dt
+    vy = dy / dt
+    view?.move(dx, dy)
+    drag = { id: drag.id, ...cursor, time: e.timeStamp }
+    draw()
+  }
+  canvas.onpointercancel = () => { drag = undefined }
+  canvas.onpointerup = e => {
+    if (drag?.id !== e.pointerId) return
+    let last = drag.time
+    drag = undefined
+    if (e.timeStamp - last > 80 || Math.hypot(vx, vy) < .02) return reveal()
+    function frame(now: number) {
+      const dt = Math.max(0, now - last)
+      last = now
+      const x = inertia(vx, dt), y = inertia(vy, dt)
+      view?.move(x.distance, y.distance)
+      vx = x.speed
+      vy = y.speed
+      draw()
+      if (Math.hypot(vx, vy) > .02) animation = requestAnimationFrame(frame)
+    }
+    animation = requestAnimationFrame(frame)
+  }
+  return () => {
+    events.abort()
+    if (coverUrl) URL.revokeObjectURL(coverUrl)
+    root.style.removeProperty('--startup-image')
+    observer.disconnect()
+    stop()
+    clearTimeout(timer)
+    root.ondrop = root.ondragover = null
+    root.replaceChildren()
+    root.classList.remove('himotoku', 'reading', 'night', 'custom-cover')
+  }
+}
