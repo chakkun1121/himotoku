@@ -15,6 +15,12 @@ async fn startup_image(app: tauri::AppHandle) -> Result<Response, String> {
     Ok(Response::new(Vec::new()))
 }
 
+#[tauri::command]
+fn launch_filename() -> Option<String> {
+    let path = std::path::PathBuf::from(std::env::args_os().nth(1)?);
+    Some(path.file_name()?.to_string_lossy().into_owned())
+}
+
 // Only accept a file supplied by the operating system at launch.
 // The webview cannot pass arbitrary paths to this command.
 #[tauri::command]
@@ -36,7 +42,7 @@ async fn launch_image() -> Result<Response, String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![startup_image, launch_image])
+        .invoke_handler(tauri::generate_handler![startup_image, launch_image, launch_filename])
         .run(tauri::generate_context!())
         .expect("アプリを起動できませんでした");
 }

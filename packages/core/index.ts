@@ -1,7 +1,9 @@
+export type OpenedImage = { image: HTMLImageElement, name: string }
+
 export interface BackendAdapter {
-  launchImage?(): Promise<HTMLImageElement | undefined>
+  launchImage?(): Promise<OpenedImage | undefined>
   startupImage?(): Promise<Blob | undefined>
-  open(file?: File): Promise<HTMLImageElement | undefined>
+  open(file?: File): Promise<OpenedImage | undefined>
 }
 
 const clamp = (x: number, max: number) => Math.max(0, Math.min(max, x))
@@ -12,7 +14,13 @@ export class Viewport {
   top = 0
   zoom = 1
   constructor(public width: number, public height: number, public aspect: number) {}
-  get h() { return this.height * this.zoom }
+  get isScroll() { return this.aspect >= 8 }
+  get h() {
+    if (this.isScroll) return this.height * this.zoom
+    // Leave room for the edge handle, even when the toolbar is hidden.
+    const margin = Math.min(24, this.width / 4, this.height / 4)
+    return Math.min(this.height - 2 * margin, (this.width - 2 * margin) / this.aspect) * this.zoom
+  }
   get w() { return this.h * this.aspect }
   get range() { return Math.max(0, this.w - this.width) }
   get progress() { return this.range ? this.offset / this.range : 0 }
@@ -33,9 +41,10 @@ export class Viewport {
   }
   resize(width: number, height: number) {
     const progress = this.progress
-    this.top *= height / this.height
+    const oldHeight = this.h
     this.width = width
     this.height = height
+    this.top *= this.h / oldHeight
     this.offset = progress * this.range
     this.move(0)
   }

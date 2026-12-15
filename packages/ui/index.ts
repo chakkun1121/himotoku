@@ -1,7 +1,7 @@
-import { inertia, Viewport, type BackendAdapter } from '../core'
+import { inertia, Viewport, type BackendAdapter, type OpenedImage } from '../core'
 import './viewer.css'
 
-export function mount(root: HTMLElement, backend: BackendAdapter) {
+export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name: string) => void) {
   root.classList.add('himotoku')
   root.innerHTML = `
     <canvas aria-label="絵巻物"></canvas>
@@ -55,9 +55,9 @@ export function mount(root: HTMLElement, backend: BackendAdapter) {
 
   function draw() {
     if (!view || !picture) return
-    ctx.clearRect(0, 0, view.width, view.height)
+    ctx.clearRect(0, 0, root.clientWidth, root.clientHeight)
     ctx.drawImage(picture, view.x, view.y, view.w, view.h)
-    status.textContent = (view.progress * 100).toFixed(1) + '％'
+    status.textContent = view.isScroll ? (view.progress * 100).toFixed(1) + '％' : ''
   }
   function resize() {
     const { clientWidth: w, clientHeight: h } = root
@@ -65,7 +65,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter) {
     canvas.width = Math.round(w * devicePixelRatio)
     canvas.height = Math.round(h * devicePixelRatio)
     ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0)
-    view?.resize(w, h)
+    if (view) view.resize(view.isScroll ? w : Math.max(1, w - nav.offsetWidth), h)
     draw()
   }
   const observer = new ResizeObserver(resize)
@@ -75,32 +75,36 @@ export function mount(root: HTMLElement, backend: BackendAdapter) {
     if (!picture) return
     stop()
     view = new Viewport(root.clientWidth, root.clientHeight, picture.naturalWidth / picture.naturalHeight)
-    draw()
+    get('.reset span').textContent = view.isScroll ? '巻頭へ' : '全体'
+    resize()
   }
   const toggle = get('button.toggle')
   function setTools(visible: boolean) {
+    if (nav.hidden === !visible) return
     nav.hidden = !visible
     get('.tools').classList.toggle('collapsed', !visible)
     toggle.setAttribute('aria-expanded', String(visible))
     toggle.setAttribute('aria-label', visible ? '道具を隠す' : '道具を表示')
+    resize()
     if (!visible) {
       help.hidden = true
       get('.help').setAttribute('aria-expanded', 'false')
     }
   }
   toggle.onclick = () => setTools(toggle.getAttribute('aria-expanded') !== 'true')
-  async function open(load: () => Promise<HTMLImageElement | undefined>) {
+  async function open(load: () => Promise<OpenedImage | undefined>) {
     const request = ++serial
     message.textContent = ''
     try {
       const result = await load()
       if (!result || signal.aborted || serial !== request) return
-      picture = result
+      picture = result.image
       get('.cover').hidden = true
       get('.help').setAttribute('aria-expanded', 'false')
       help.hidden = true
       root.classList.add('reading')
       reset()
+      onOpen?.(result.name)
     } catch {
       if (request === serial) message.textContent = '画像を読み込めませんでした'
     }

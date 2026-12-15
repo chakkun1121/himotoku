@@ -17,7 +17,7 @@ export class BrowserFallbackAdapter implements BackendAdapter {
     image.src = URL.createObjectURL(file)
     try {
       await image.decode()
-      return image
+      return { image, name: file.name }
     } finally {
       URL.revokeObjectURL(image.src)
     }

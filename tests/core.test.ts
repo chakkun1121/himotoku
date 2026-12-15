@@ -22,3 +22,25 @@ test('慣性移動量はフレームレートに依存しない', () => {
   const first = inertia(-2, 10)
   expect(first.distance + inertia(first.speed, 10).distance).toBeCloseTo(inertia(-2, 20).distance)
 })
+
+test('横長の単体画像は幅に合わせ、上下中央に置く', () => {
+  const v = new Viewport(1075, 720, 3000 / 1148)
+  expect(v.x).toBeCloseTo(24)
+  expect(v.w).toBeCloseTo(1027)
+  expect(v.y * 2 + v.h).toBeCloseTo(720)
+  expect(v.range).toBe(0)
+  v.resize(1120, 720)
+  expect(v.w).toBeCloseTo(1072)
+})
+test('縦長の単体画像は高さに合わせ、左右中央に置く', () => {
+  const v = new Viewport(800, 600, .5)
+  expect(v.y).toBe(24)
+  expect(v.x).toBe(262)
+  expect(v.h).toBe(552)
+})
+test('縦横比８から絵巻として右端に合わせる', () => {
+  const v = new Viewport(800, 600, 8)
+  expect(v.isScroll).toBe(true)
+  expect(v.h).toBe(600)
+  expect(v.x + v.w).toBe(800)
+})
