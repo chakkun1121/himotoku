@@ -1,6 +1,7 @@
 import { createEditor, editTools, editDrawers } from './editor'
 import { TilePainter } from './tiles'
 import { inertia, Viewport, type BackendAdapter, type OpenedImage } from '../core'
+import { setupToolbar } from './toolbar'
 import './viewer.css'
 
 export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name: string) => void) {
@@ -16,6 +17,12 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     <div class="tools">
     <button class="toggle" aria-expanded="true" aria-label="道具を隠す"><span>&gt;</span></button>
     <nav aria-label="道具">
+      <div class="window-controls" hidden>
+        <button class="close"><span>閉じる</span></button>
+        <button class="maximize"><span>最大化</span></button>
+        <button class="minimize"><span>最小化</span></button>
+      </div>
+      <div class="actions">
       <button class="open"><span>開く</span></button>
       <button class="next" hidden><span>次へ</span></button>
       <button class="prev" hidden><span>前へ</span></button>
@@ -24,6 +31,9 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       <button class="settings" aria-expanded="false"><span>設定</span></button>
       <button class="theme"><span>夜咄</span></button>
       <button class="help" aria-expanded="false"><span>手引き</span></button>
+      </div>
+      <div class="window-grip" hidden>ひもとく</div>
+      <div class="tool-hint" aria-hidden="true" hidden></div>
     </nav>
     </div>
     ${editDrawers}
@@ -51,6 +61,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   const painter = new TilePainter(draw, () => { message.textContent = '画像の一部を読み込めませんでした' })
   const events = new AbortController()
   const { signal } = events
+  const toolbar = setupToolbar(nav, backend.windowControls, signal)
   let coverUrl: string | undefined
   backend.startupImage?.().then(async blob => {
     if (!blob || signal.aborted) return
@@ -110,7 +121,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     next.hidden = prev.hidden = view.isScroll || count < 2
     next.disabled = current.position === count - 1
     prev.disabled = current.position === 0
-    get('.reset span').textContent = view.isScroll ? '巻頭へ' : '全体'
+    toolbar.picture(current.name, view.isScroll)
     resize()
   }
   function closeOptions() {
@@ -214,7 +225,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   root.querySelectorAll<HTMLButtonElement>('.open').forEach(b => b.onclick = () => open(() => backend.open()))
   get('.reset').onclick = reset
   get('.theme').onclick = () => {
-    get('.theme span').textContent = root.classList.toggle('night') ? '和紙' : '夜咄'
+    toolbar.theme(root.classList.toggle('night'))
   }
   get('.help').onclick = () => {
     closeOptions()

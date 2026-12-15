@@ -28,6 +28,13 @@ export class Gallery {
 }
 
 export interface BackendAdapter {
+  windowControls?: {
+    close(): Promise<void>
+    minimize(): Promise<void>
+    toggleMaximize(): Promise<void>
+    isMaximized(): Promise<boolean>
+    startDragging(): Promise<void>
+  }
   download(ext: string, data: AsyncIterable<Uint8Array>): Promise<boolean>
   progress?: (percent: number) => void
   join?(image: OpenedImage, align: boolean): Promise<Raster>

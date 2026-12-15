@@ -1,0 +1,73 @@
+import {
+  createElement, type IconNode, X, Square, Copy, Minus, FolderOpen, ChevronLeft, ChevronRight,
+  Scan, ChevronsRight, GalleryHorizontal, Crop, Save, Printer, Globe, Settings, Moon, Sun, CircleHelp
+} from 'lucide'
+import type { BackendAdapter } from '../core'
+
+const icons = {
+  open: FolderOpen, next: ChevronLeft, prev: ChevronRight, reset: Scan, combine: GalleryHorizontal,
+  editing: Crop, saving: Save, printing: Printer, remote: Globe, settings: Settings, theme: Moon,
+  help: CircleHelp, close: X, maximize: Square, minimize: Minus
+}
+
+export function setupToolbar(nav: HTMLElement, controls: BackendAdapter['windowControls'], signal: AbortSignal) {
+  const button = (key: keyof typeof icons) => nav.querySelector<HTMLButtonElement>('.'+key)!
+  const handle = nav.querySelector<HTMLElement>('.window-grip')!
+  const hint = nav.querySelector<HTMLElement>('.tool-hint')!
+  function icon(key: keyof typeof icons, glyph: IconNode, label?: string) {
+    const item = button(key)
+    const text = item.querySelector('span')!
+    if (label) text.textContent = label
+    item.setAttribute('aria-label', text.textContent!)
+    item.querySelector('svg')?.remove()
+    item.prepend(createElement(glyph, { width: 19, height: 19, 'stroke-width': 1.7, 'aria-hidden': 'true' }))
+    if (item.matches(':hover, :focus-visible')) hint.textContent = text.textContent
+  }
+  for (const key of Object.keys(icons) as (keyof typeof icons)[]) {
+    icon(key, icons[key])
+    const item = button(key)
+    function show() {
+      const rect = item.getBoundingClientRect()
+      hint.textContent = item.getAttribute('aria-label')
+      hint.hidden = false
+      hint.style.top = Math.max(4, Math.min(nav.clientHeight - hint.offsetHeight - 4,
+        rect.top - nav.getBoundingClientRect().top + (rect.height - hint.offsetHeight)/2)) + 'px'
+    }
+    item.onmouseenter = show
+    item.onfocus = () => { if (item.matches(':focus-visible')) show() }
+    item.onmouseleave = item.onblur = () => { hint.hidden = true }
+  }
+  nav.addEventListener('click', () => { hint.hidden = true })
+  nav.querySelector('.actions')!.addEventListener('scroll', () => { hint.hidden = true })
+  if (controls) {
+    nav.querySelector<HTMLElement>('.window-controls')!.hidden = false
+    handle.hidden = false
+    const maximize = () => controls.toggleMaximize().catch(console.error)
+    button('close').onclick = () => controls.close().catch(console.error)
+    button('minimize').onclick = () => controls.minimize().catch(console.error)
+    button('maximize').onclick = maximize
+    handle.onmousedown = e => {
+      if (e.button !== 0) return
+      e.preventDefault()
+      if (e.detail === 2) void maximize()
+      else void controls.startDragging().catch(console.error)
+    }
+    let last: boolean | undefined
+    async function update() {
+      const full = await controls!.isMaximized()
+      if (signal.aborted || last === full) return
+      last = full
+      icon('maximize', full ? Copy : Square, full ? '元に戻す' : '最大化')
+    }
+    window.addEventListener('resize', update, { signal })
+    void update()
+  }
+  return {
+    picture(name: string, scroll: boolean) {
+      handle.textContent = name
+      handle.title = name
+      icon('reset', scroll ? ChevronsRight : Scan, scroll ? '巻頭へ' : '全体表示')
+    },
+    theme(night: boolean) { icon('theme', night ? Sun : Moon, night ? '和紙' : '夜咄') }
+  }
+}

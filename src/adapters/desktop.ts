@@ -1,3 +1,4 @@
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import { openIIIF } from '../../packages/ui/iiif'
 import { join, original, type Edit, type Format } from '../../packages/core/edit'
 import type { Region, Raster, Source } from '../../packages/core/raster'
@@ -9,6 +10,7 @@ import { BrowserFallbackAdapter } from './browser'
 type Listing = { id: number, names: string[] }
 
 export class TauriDesktopAdapter extends BrowserFallbackAdapter {
+  readonly windowControls = getCurrentWindow()
   private active?: number
 
   private async folder(source: 'launch' | 'dialog' | 'drop') {

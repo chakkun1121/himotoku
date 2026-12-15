@@ -15,7 +15,8 @@
   "dependencies": {
     "@tauri-apps/api": "^2",
     "fflate": "^0.8.4",
-    "jspdf": "^4.2.1"
+    "jspdf": "^4.2.1",
+    "lucide": "^1.92.0"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2",
