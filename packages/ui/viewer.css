@@ -110,44 +110,44 @@
 }
 .himotoku .tools {
   position: absolute;
-  top: 50%;
-  right: 0;
-  transform: translateY(-50%);
-
+  inset: 0 0 0 auto;
 }
-.himotoku .tools.collapsed { width: 0; height: 44px }
+.himotoku .tools.collapsed { width: 0 }
 .himotoku .tools nav {
   position: relative;
   display: flex;
-  max-height: 95dvh;
+  justify-content: flex-start;
+  height: 100%;
   overflow: auto;
-  border-right: 0;
+  border-width: 0 0 0 1px;
+  border-radius: 0;
 }
-.himotoku nav button { flex-shrink: 0 }
+.himotoku nav button {
+  flex-shrink: 0;
+  border-inline-end: 1px solid var(--edge);
+}
 .himotoku .toggle {
   position: absolute;
   right: 100%;
-  bottom: 0;
-  width: 44px;
-  height: 44px;
-  border-radius: 50% 0 0 50%;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 30px;
+  font-size: 16px;
+  border-radius: 15px 0 0 15px;
   background: color-mix(in srgb, var(--edge) 90%, transparent);
-  box-shadow: 0 2px 6px #0002;
+  box-shadow: 0 1px 3px #0002;
 }
-.himotoku .toggle span {
-  text-orientation: upright;
-
-}
+.himotoku .toggle span { text-orientation: upright }
 .himotoku .collapsed .toggle span { transform: rotate(180deg) }
-.himotoku nav button + button { border-inline-start: 1px solid var(--edge) }
 .himotoku aside {
   top: 50%;
-  right: 94px;
+  right: 76px;
   transform: translateY(-50%);
   padding: 18px;
   line-height: 1.9;
   max-height: 95%;
-  max-width: calc(100% - 100px);
+  max-width: calc(100% - 82px);
   overflow: auto;
   animation: reveal .2s ease-out;
 }
