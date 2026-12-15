@@ -11,12 +11,15 @@ export function mount(root: HTMLElement, backend: BackendAdapter) {
       <button class="open"><span>絵巻を開く</span></button>
       <small>ここに画像をドロップ</small>
     </section>
+    <div class="tools">
+    <button class="toggle" aria-expanded="true" aria-label="道具を隠す"><span>&gt;</span></button>
     <nav aria-label="道具">
       <button class="open"><span>開く</span></button>
       <button class="reset"><span>巻頭へ</span></button>
       <button class="theme"><span>夜咄</span></button>
       <button class="help" aria-expanded="false"><span>手引き</span></button>
     </nav>
+    </div>
     <aside hidden>下へ回すか左矢印で進む<br>上へ回すか右矢印で戻る<br>紙をつかんで移動<br>＋と－で拡大・縮小<br>空白キーで進む<br>巻頭へ戻るにはＨｏｍｅ</aside>
     <output></output>
     <div role="alert"></div>`
@@ -45,7 +48,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter) {
 
   let view: Viewport | undefined
   let picture: HTMLImageElement | undefined
-  let animation = 0, timer = 0, serial = 0
+  let animation = 0, serial = 0
   let cursor: { x: number, y: number } | undefined
   let drag: { id: number, x: number, y: number, time: number } | undefined
   let vx = 0, vy = 0
@@ -74,11 +77,18 @@ export function mount(root: HTMLElement, backend: BackendAdapter) {
     view = new Viewport(root.clientWidth, root.clientHeight, picture.naturalWidth / picture.naturalHeight)
     draw()
   }
-  function reveal() {
-    nav.hidden = false
-    clearTimeout(timer)
-    if (picture && help.hidden) timer = window.setTimeout(() => { nav.hidden = true }, 2200)
+  const toggle = get('button.toggle')
+  function setTools(visible: boolean) {
+    nav.hidden = !visible
+    get('.tools').classList.toggle('collapsed', !visible)
+    toggle.setAttribute('aria-expanded', String(visible))
+    toggle.setAttribute('aria-label', visible ? '道具を隠す' : '道具を表示')
+    if (!visible) {
+      help.hidden = true
+      get('.help').setAttribute('aria-expanded', 'false')
+    }
   }
+  toggle.onclick = () => setTools(toggle.getAttribute('aria-expanded') !== 'true')
   async function open(load: () => Promise<HTMLImageElement | undefined>) {
     const request = ++serial
     message.textContent = ''
@@ -91,7 +101,6 @@ export function mount(root: HTMLElement, backend: BackendAdapter) {
       help.hidden = true
       root.classList.add('reading')
       reset()
-      reveal()
     } catch {
       if (request === serial) message.textContent = '画像を読み込めませんでした'
     }
@@ -105,7 +114,6 @@ export function mount(root: HTMLElement, backend: BackendAdapter) {
   get('.help').onclick = () => {
     help.hidden = !help.hidden
     get('.help').setAttribute('aria-expanded', String(!help.hidden))
-    reveal()
   }
   root.ondragover = e => e.preventDefault()
   root.ondrop = e => {
@@ -133,7 +141,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter) {
       help.hidden = true
       get('.help').setAttribute('aria-expanded', 'false')
       message.textContent = ''
-      reveal()
+      setTools(true)
       return
     }
     if (!view || (e.key === ' ' && root.querySelector('button:focus-visible'))) return
@@ -149,8 +157,6 @@ export function mount(root: HTMLElement, backend: BackendAdapter) {
     e.preventDefault()
     draw()
   }, { signal })
-  nav.onpointerenter = () => clearTimeout(timer)
-  nav.onpointerleave = reveal
   canvas.onpointerdown = e => {
     if (!view || drag || e.button !== 0) return
     stop()
@@ -160,7 +166,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter) {
   }
   canvas.onpointermove = e => {
     cursor = { x: e.offsetX, y: e.offsetY }
-    if (!drag) return reveal()
+    if (!drag) return
     if (drag.id !== e.pointerId) return
     const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y
     const dt = Math.max(8, e.timeStamp - drag.time)
@@ -175,7 +181,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter) {
     if (drag?.id !== e.pointerId) return
     let last = drag.time
     drag = undefined
-    if (e.timeStamp - last > 80 || Math.hypot(vx, vy) < .02) return reveal()
+    if (e.timeStamp - last > 80 || Math.hypot(vx, vy) < .02) return
     function frame(now: number) {
       const dt = Math.max(0, now - last)
       last = now
@@ -194,7 +200,6 @@ export function mount(root: HTMLElement, backend: BackendAdapter) {
     root.style.removeProperty('--startup-image')
     observer.disconnect()
     stop()
-    clearTimeout(timer)
     root.ondrop = root.ondragover = null
     root.replaceChildren()
     root.classList.remove('himotoku', 'reading', 'night', 'custom-cover')

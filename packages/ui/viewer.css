@@ -108,23 +108,46 @@
   border: 1px solid var(--edge);
   border-radius: 3px;
 }
-.himotoku nav {
-  display: flex;
+.himotoku .tools {
+  position: absolute;
   top: 50%;
-  right: 12px;
+  right: 0;
   transform: translateY(-50%);
-  max-height: 95%;
-  overflow: auto;
+
 }
+.himotoku .tools.collapsed { width: 0; height: 44px }
+.himotoku .tools nav {
+  position: relative;
+  display: flex;
+  max-height: 95dvh;
+  overflow: auto;
+  border-right: 0;
+}
+.himotoku nav button { flex-shrink: 0 }
+.himotoku .toggle {
+  position: absolute;
+  right: 100%;
+  bottom: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 50% 0 0 50%;
+  background: color-mix(in srgb, var(--edge) 90%, transparent);
+  box-shadow: 0 2px 6px #0002;
+}
+.himotoku .toggle span {
+  text-orientation: upright;
+
+}
+.himotoku .collapsed .toggle span { transform: rotate(180deg) }
 .himotoku nav button + button { border-inline-start: 1px solid var(--edge) }
 .himotoku aside {
   top: 50%;
-  right: 68px;
+  right: 94px;
   transform: translateY(-50%);
   padding: 18px;
   line-height: 1.9;
   max-height: 95%;
-  max-width: calc(100% - 76px);
+  max-width: calc(100% - 100px);
   overflow: auto;
   animation: reveal .2s ease-out;
 }
