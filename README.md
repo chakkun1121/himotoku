@@ -2,6 +2,8 @@
 
 絵巻を右端から読むための縦書きビューワー。Linux 版では同じフォルダーの JPEG・PNG・WebP・GIF・TIFF を自然順に閲覧できます。Rust で原寸展開し、表示範囲のタイルを描画します。巨大画像のデコードには画像全体を保持できるメモリが必要です。
 
+[Ubuntu・Debian でのインストールと更新](#apt-でのインストールと更新)
+
 ## 起動画面の絵を差し替える
 
 Linux 版では `~/.config/com.chakkun1121.himotoku/` に **startup.png** という名前で画像を置き、アプリを再起動します。`XDG_CONFIG_HOME` を指定している場合は、その下の同名フォルダーを使います。再ビルドは不要です。
@@ -53,7 +55,11 @@ Web 版だけを確認する場合は `bun run dev` で起動します。
 
 ## APT でのインストールと更新
 
-amd64 の Ubuntu・Debian 向けです。APT 2.4 以降では署名の検証に使う公開鍵を含む設定ファイルを一度登録します。
+### 初回インストール
+
+Ubuntu・Debian 系の amd64、APT 2.4 以降が対象です。`dpkg --print-architecture` で `amd64` と表示されることを確認してください。`curl` がない場合は先に `sudo apt install curl` を実行します。
+
+署名の検証に使う公開鍵を含む設定ファイルを一度だけ登録します。
 
 ```sh
 curl -fsSL https://himotoku.chakkun1121.com/himotoku.sources -o himotoku.sources
@@ -62,9 +68,38 @@ sudo apt update
 sudo apt install himotoku
 ```
 
-以降は通常の `sudo apt update` と `sudo apt upgrade` で更新できます。ひもとくだけを更新する場合は `sudo apt install --only-upgrade himotoku` を使います。公開鍵のフィンガープリントは `EFCE F87F CA60 055A DD66 EF27 72CD F154 C2AE A947` です。
+公開鍵のフィンガープリントは `EFCE F87F CA60 055A DD66 EF27 72CD F154 C2AE A947` です。
 
-ユーザー版から移行する場合は、インストール後に `command -v himotoku` で優先される実行ファイルを確認してください。APT 版のパスは `/usr/bin/himotoku` です。
+アプリ一覧の「ひもとく」から起動できます。端末から画像を開く場合は `himotoku "/画像のパス/第一巻.png"` のように指定します。
+
+### 手動インストール版から移行する場合
+
+以前に `./scripts/install-linux.sh` で入れた場合は、APT 版をインストールして `/usr/bin/himotoku` が起動することを確認してから、古い実行ファイルとアプリ一覧の登録を退避します。画像や設定はそのまま残ります。
+
+```sh
+desktop="${XDG_DATA_HOME:-$HOME/.local/share}/applications/com.chakkun1121.himotoku.desktop"
+if [ -x /usr/bin/himotoku ]; then
+  backup=$(mktemp -d "$HOME/himotoku-backup.XXXXXX") && {
+    [ ! -f "$HOME/.local/bin/himotoku" ] || mv "$HOME/.local/bin/himotoku" "$backup/"
+    [ ! -f "$desktop" ] || mv "$desktop" "$backup/"
+    echo "退避先 $backup"
+    hash -r
+  }
+fi
+command -v himotoku
+```
+
+最後に `/usr/bin/himotoku` と表示されれば切り替え完了です。必要に応じてファイルアプリの「別のアプリで開く」で「ひもとく」を選び直してください。
+
+### 更新
+
+通常の `sudo apt update` と `sudo apt upgrade` で更新されます。ひもとくだけ更新する場合は以下を実行します。
+
+```sh
+sudo apt update
+sudo apt install --only-upgrade himotoku
+apt-cache policy himotoku
+```
 
 ## Linux へのユーザー単位のインストール
 
