@@ -1,0 +1,62 @@
+[
+  {
+    "version": "0.1.7",
+    "run": 49645887372,
+    "commit": "07540a96ae7e83401d7b080b19e85b431beb98efd274be9a69d729d5914ea7ad",
+    "files": {
+      "himotoku_0.1.7_amd64.deb": "92da1d9a7517e4975219e7504fcd9031d45d2c899c0486822463c72ee1ed1dda",
+      "himotoku-pwa.zip": "f2db29015b211d554caa91287b305ee5cc80a147666ab279fd6a39fdbbb5383e",
+      "himotoku-arm64-debug.apk": "0eeb194e84314ad8f713369a909bcb7918cec1340f7ec2f5bcaee5810cafc7d5"
+    }
+  },
+  {
+    "version": "0.1.6",
+    "run": 49645638522,
+    "commit": "5527d2ff7f53b71c38a83d762546d3b042101f976df78aaaf0a3dd71c4e6cefe",
+    "files": {
+      "himotoku_0.1.6_amd64.deb": "91fbbbc8360030f8fef49de99200d8f8e3bd375b13528abecae96faf5bf17c80",
+      "himotoku-pwa.zip": "ca2b9a71f7cbd290bb5075d89005c970a20b8a14948b1a139e3e9a51ce032e32",
+      "himotoku-arm64-debug.apk": "3458b54244a8baac0bfde267d982f7f915c3ee035133766bc9da38e6a715ff5f"
+    }
+  },
+  {
+    "version": "0.1.5",
+    "run": 49645437838,
+    "commit": "fff0e282208d6fa7e82a255b9e0bf89b2ac366ca43b64565c6084522dc0021ae",
+    "files": {
+      "himotoku_0.1.5_amd64.deb": "d1895ebfc43583563b280a273df867e705c54a621995a4f79ef17c511da77312",
+      "himotoku-pwa.zip": "c740d02a900cc3c702c67fb8372a33563fb0259e06aeb573cfcfdcc4e3134a67",
+      "himotoku-arm64-debug.apk": "57371ad02f2006feb5ae2d12615a99fc307952ac89fdd5084403cc9fd98aa1e3"
+    }
+  },
+  {
+    "version": "0.1.4",
+    "run": 49644773881,
+    "commit": "a0851c2f0cd1306f496503ab9b03a1289724efbb5662387d2a3d94f3d062672e",
+    "files": {
+      "himotoku_0.1.4_amd64.deb": "cd18b3d472f6d743250faefd78503677f6c9c1f3e0f371f6f04e79df617e0607",
+      "himotoku-pwa.zip": "f941aab007cb2ae6b4362e6241175f71ffce940d3ba81e26433d8264b6496f2c",
+      "himotoku-arm64-debug.apk": "f18969a008846372b6426fc4f91e2db1023c8888ff0ad483c4e9b3ad7a70d397"
+    }
+  },
+  {
+    "version": "0.1.3",
+    "run": 49643980171,
+    "commit": "7bde4b656c0a3e208a95a6946d7af4119d15914d5ec22f68bd64666eff4179b9",
+    "files": {
+      "himotoku_0.1.3_amd64.deb": "6ab7aca409f76aa1b1699e6bb91c06f2026484ca23f0bd4986a08e89fb0f8fd2",
+      "himotoku-pwa.zip": "41244f0496c6fd5b3d7de50a760ad6dbf226cce52cda5047432244140a619177",
+      "himotoku-arm64-debug.apk": "42a9b339928072b2d8f00f56aaa3a3af2e7355cc75877b3edd1745fd5f1f1973"
+    }
+  },
+  {
+    "version": "0.1.2",
+    "run": 49643317381,
+    "commit": "2294600ca6924b916d1395abe00bc83ab978d4ad3b4d8b7487d0059ac1a0dd6d",
+    "files": {
+      "himotoku_0.1.2_amd64.deb": "6e301be2c948219e07e0d478b4945a9ee35817a29986c6b4508bdb81c517b584",
+      "himotoku-pwa.zip": "d1593875133fd074f26bb62975684a2a94014d464267e15f31a08ad692a3928d",
+      "himotoku-arm64-debug.apk": "22b9b65e702be35b71fddfaa6be3d6a5252fbb39f839bae0cf1653d4a7ed0d36"
+    }
+  }
+]

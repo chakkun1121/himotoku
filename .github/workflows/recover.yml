@@ -1,0 +1,58 @@
+name: Recover verified release artifacts
+on:
+  push:
+    branches: [main]
+    paths: [.github/recover.json]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  recover:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Recover only listed, previously verified packages
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          command -v dpkg-scanpackages || sudo apt-get install -y dpkg-dev
+          while read -r row; do
+            version=$(jq -r .version <<<"$row")
+            run=$(jq -r .run <<<"$row")
+            sha=$(jq -r .commit <<<"$row")
+            tag="v$version"
+            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$run" =~ ^[0-9]+$ ]]
+            test "$(git rev-parse "refs/tags/$tag")" = "$sha"
+            git merge-base --is-ancestor "$sha" HEAD
+            if gh release view "$tag" >/dev/null 2>&1; then continue; fi
+            echo "Recovering $tag from run $run"
+            test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .head_sha)" = "$sha"
+            dir=$(mktemp -d)
+            gh run download "$run" -n linux -n web -n android -D "$dir"
+            mkdir "$dir/out"
+            cp "$dir/linux/himotoku_${version}_amd64.deb" "$dir/web/himotoku-pwa.zip" "$dir/android/himotoku-arm64-debug.apk" "$dir/out/"
+            jq -r '.files | to_entries[] | .value + "  " + .key' <<<"$row" | (cd "$dir/out" && sha256sum -c -)
+            scripts/sign-apt.sh "$dir/out"
+            (
+              cd "$dir/out"
+              sha256sum *.deb *.zip *.apk InRelease Packages Packages.gz Release > SHA256SUMS
+              latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+              flags=()
+              if [[ "$latest" == v* ]] && dpkg --compare-versions "${latest#v}" gt "$version"; then
+                flags+=(--latest=false)
+              fi
+              gh release create "$tag" -R "$GITHUB_REPOSITORY" --verify-tag --title "$tag" "${flags[@]}" \
+                --notes "Linux amd64・PWA・Android ARM64 動作確認用 APK。ビルド元 $sha" \
+                *.deb *.zip *.apk InRelease Packages Packages.gz Release SHA256SUMS
+            )
+          done < <(jq -c '.[]' .github/recover.json)

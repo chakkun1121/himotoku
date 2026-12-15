@@ -19,6 +19,23 @@ jobs:
           APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
         run: scripts/sign-apt.sh --check
 
+  tag:
+    # Reserve the version while the commit still has the current workflow.
+    # The actual release remains gated on all builds and signature verification.
+    needs: signing
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        run: |
+          version=$(node scripts/version.mjs "$GITHUB_RUN_NUMBER")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          git push origin "$GITHUB_SHA:refs/tags/v$version"
+
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -46,6 +63,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             src-tauri/target
+            !src-tauri/target/release/bundle
           key: cargo-v1-${{ matrix.platform }}-${{ hashFiles('src-tauri/Cargo.lock') }}
           restore-keys: cargo-v1-${{ matrix.platform }}-
       - name: Test and package Linux
@@ -54,7 +72,8 @@ jobs:
           cargo test --locked --lib --manifest-path src-tauri/Cargo.toml
           bun run build:deb
           mkdir -p artifacts
-          cp src-tauri/target/release/bundle/deb/*.deb artifacts/
+          version=$(node -p 'require("./package.json").version')
+          cp "src-tauri/target/release/bundle/deb/himotoku_${version}_amd64.deb" artifacts/
       - name: Build Android ARM64 with the runner's SDK and NDK
         if: matrix.platform == 'android'
         run: |
@@ -130,7 +149,7 @@ jobs:
         id: deployment
 
   release:
-    needs: [build, web, signing]
+    needs: [build, web, tag]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -146,7 +165,8 @@ jobs:
       - name: Verify release versions
         run: |
           version=$(node scripts/version.mjs "$GITHUB_RUN_NUMBER")
-          test "$(dpkg-deb -f packages/*.deb Version)" = "$version"
+          test "$version" = "${{ needs.tag.outputs.version }}"
+          test "$(dpkg-deb -f "packages/himotoku_${version}_amd64.deb" Version)" = "$version"
           test "$(unzip -p packages/himotoku-pwa.zip version.json | jq -r .version)" = "$version"
           echo "TAG=v$version" >> "$GITHUB_ENV"
       - name: Sign APT index
@@ -158,8 +178,6 @@ jobs:
       - name: Checksum release files
         working-directory: packages
         run: sha256sum -- *.deb *.zip *.apk InRelease Packages Packages.gz Release > SHA256SUMS
-      - name: Tag the tested commit
-        run: git push origin "$GITHUB_SHA:refs/tags/$TAG"
       - name: Create release and upload packages
         working-directory: packages
         run: |
@@ -167,7 +185,12 @@ jobs:
             echo "Release $TAG already exists"
             exit 0
           fi
-          gh release create "$TAG" --verify-tag --title "$TAG" \
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null || true)
+          flags=()
+          if [[ "$latest" == v* ]] && dpkg --compare-versions "${latest#v}" gt "${TAG#v}"; then
+            flags+=(--latest=false)
+          fi
+          gh release create "$TAG" "${flags[@]}" --verify-tag --title "$TAG" \
             --notes "Linux amd64、PWA、Android ARM64 動作確認用デバッグ APK。ビルド元 $GITHUB_SHA" \
             *.deb *.zip *.apk InRelease Packages Packages.gz Release SHA256SUMS 2> "$RUNNER_TEMP/release.log" || {
               echo "::error::$(tail -1 "$RUNNER_TEMP/release.log")"
