@@ -85,7 +85,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     ctx.clearRect(0, 0, root.clientWidth, root.clientHeight)
     editor.paint(ctx,view,painter)
     const count = current.gallery?.names.length ?? 0
-    status.textContent = view.isScroll ? (view.progress * 100).toFixed(1) + '％'
+    status.textContent = view.isScroll ? (view.progress * 100).toFixed(1) + '%'
       : count > 1 ? `${(current.position ?? 0) + 1}／${count}` : ''
   }
   function resize() {
@@ -106,6 +106,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     stop()
     view = new Viewport(root.clientWidth, root.clientHeight, editor.edit.w / editor.edit.h, picture.layers || picture.remote ? 0 : Number(localStorage.getItem('himotoku:threshold')) || 8)
     const count = current.gallery?.names.length ?? 0
+    status.classList.toggle('scroll-progress', view.isScroll)
     next.hidden = prev.hidden = view.isScroll || count < 2
     next.disabled = current.position === count - 1
     prev.disabled = current.position === 0

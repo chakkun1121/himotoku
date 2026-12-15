@@ -185,6 +185,13 @@
   font-variant-numeric: tabular-nums;
 }
 .himotoku output { font-size: 14px; letter-spacing: 0; line-height: 1.25 }
+.himotoku output.scroll-progress {
+  writing-mode: horizontal-tb;
+  white-space: nowrap;
+  min-width: 3.5em;
+  text-align: center;
+  padding: 4px 8px;
+}
 .himotoku:not(.reading) nav :is(.combine,.editing,.saving) { display:none }
 .himotoku .drawer:not([hidden]), .himotoku .seams:not([hidden]) {
   display: flex;

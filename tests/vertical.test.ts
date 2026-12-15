@@ -7,5 +7,12 @@ test('WebKit 対策として全ボタンの文字を縦書きの内部要素に�
   for (const [, content] of buttons) expect(content).toMatch(/^<span>[^<]+<\/span>$/)
   const css = await Bun.file(new URL('../packages/ui/viewer.css', import.meta.url)).text()
   expect(css).toMatch(/\.himotoku button span\s*\{[^}]*writing-mode:\s*vertical-rl/)
-  expect(css).not.toContain('horizontal-tb')
+})
+
+test('絵巻の進行率だけを横書き一行にし、ページ番号は縦書きに戻す', async () => {
+  const css = await Bun.file(new URL('../packages/ui/viewer.css', import.meta.url)).text()
+  const source = await Bun.file(new URL('../packages/ui/index.ts', import.meta.url)).text()
+  expect(source).toContain("status.classList.toggle('scroll-progress', view.isScroll)")
+  expect(css).toMatch(/\.himotoku output\.scroll-progress\s*\{[^}]*writing-mode:\s*horizontal-tb;[^}]*white-space:\s*nowrap/)
+  expect(css.match(/horizontal-tb/g)).toHaveLength(1)
 })
