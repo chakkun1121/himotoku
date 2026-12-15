@@ -1,4 +1,5 @@
 mod gallery;
+mod raster;
 
 use std::{fs, io::ErrorKind};
 use tauri::{Manager, ipc::Response};
@@ -21,12 +22,14 @@ async fn startup_image(app: tauri::AppHandle) -> Result<Response, String> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .manage(raster::Cache::default())
         .manage(gallery::Gallery::default())
         .on_window_event(gallery::on_window_event)
         .invoke_handler(tauri::generate_handler![
             startup_image,
             gallery::open_gallery,
-            gallery::gallery_image
+            raster::dimensions,
+            raster::tile
         ])
         .run(tauri::generate_context!())
         .expect("アプリを起動できませんでした");

@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
     sync::Mutex,
 };
-use tauri::{DragDropEvent, Emitter, Manager, State, WindowEvent, ipc::Response};
+use tauri::{DragDropEvent, Emitter, Manager, State, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
 
 #[derive(Default)]
@@ -24,7 +24,7 @@ pub struct Listing {
     names: Vec<String>,
 }
 
-const EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "webp", "gif"];
+const EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "webp", "gif", "tif", "tiff"];
 
 pub fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
     if let WindowEvent::DragDrop(DragDropEvent::Drop { paths, .. }) = event {
@@ -109,12 +109,7 @@ fn filename(path: &Path) -> String {
 }
 
 // Never accept a path from the webview. Only read indexed files from the current selection.
-#[tauri::command]
-pub async fn gallery_image(
-    state: State<'_, Gallery>,
-    id: u64,
-    index: usize,
-) -> Result<Response, String> {
+pub fn path(state: &Gallery, id: u64, index: usize) -> Result<PathBuf, String> {
     let path = {
         let files = state.files.lock().map_err(|_| "読込エラー")?;
         files
@@ -127,7 +122,7 @@ pub async fn gallery_image(
     if index != 0 && !path.symlink_metadata().is_ok_and(|m| m.is_file()) {
         return Err("画像ファイルが見つかりません".into());
     }
-    fs::read(path).map(Response::new).map_err(|e| e.to_string())
+    Ok(path)
 }
 
 #[cfg(test)]

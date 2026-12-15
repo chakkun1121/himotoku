@@ -1,3 +1,4 @@
+import { TilePainter } from './tiles'
 import { inertia, Viewport, type BackendAdapter, type OpenedImage } from '../core'
 import './viewer.css'
 
@@ -18,11 +19,18 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       <button class="next" hidden><span>次へ</span></button>
       <button class="prev" hidden><span>前へ</span></button>
       <button class="reset"><span>巻頭へ</span></button>
+      <button class="settings" aria-expanded="false"><span>設定</span></button>
       <button class="theme"><span>夜咄</span></button>
       <button class="help" aria-expanded="false"><span>手引き</span></button>
     </nav>
     </div>
-    <aside hidden>左矢印で進む・右矢印で戻る<br>単体画像は上で拡大・下で縮小<br>絵巻は下で進む・上で戻る<br>紙をつかんで移動<br>＋と－で拡大・縮小<br>空白キーで進む<br>初期表示に戻るにはＨｏｍｅ</aside>
+    <aside class="options" hidden>
+      <label>絵巻の縦横比<input class="threshold" type="text" inputmode="decimal" value="8"></label>
+      <button class="apply"><span>適用</span></button>
+      <button class="mark"><span>記す</span></button>
+      <button class="restore"><span>栞へ</span></button>
+    </aside>
+    <aside class="guide" hidden>左矢印で進む・右矢印で戻る<br>単体画像は上で拡大・下で縮小<br>絵巻は下で進む・上で戻る<br>紙をつかんで移動<br>＋と－で拡大・縮小<br>空白キーで進む<br>初期表示に戻るにはＨｏｍｅ</aside>
     <output></output>
     <div role="alert"></div>`
   const get = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!
@@ -31,7 +39,11 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   const message = get('[role=alert]')
   const status = get('output')
   const nav = get('nav')
-  const help = get('aside')
+  const help = get('.guide')
+  const options = get('.options')
+  const threshold = get<HTMLInputElement>('.threshold')
+  threshold.value = localStorage.getItem('himotoku:threshold') || '8'
+  const painter = new TilePainter(draw, () => { message.textContent = '画像の一部を読み込めませんでした' })
   const events = new AbortController()
   const { signal } = events
   let coverUrl: string | undefined
@@ -61,7 +73,12 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   function draw() {
     if (!view || !current) return
     ctx.clearRect(0, 0, root.clientWidth, root.clientHeight)
-    ctx.drawImage(current.image, view.x, view.y, view.w, view.h)
+    ctx.save()
+    ctx.translate(view.x, view.y)
+    const scale = view.w / current.image.naturalWidth
+    ctx.scale(scale, scale)
+    painter.paint(ctx, current.image)
+    ctx.restore()
     const count = current.gallery?.names.length ?? 0
     status.textContent = view.isScroll ? (view.progress * 100).toFixed(1) + '％'
       : count > 1 ? `${(current.position ?? 0) + 1}／${count}` : ''
@@ -82,13 +99,46 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     if (!current) return
     const picture = current.image
     stop()
-    view = new Viewport(root.clientWidth, root.clientHeight, picture.naturalWidth / picture.naturalHeight)
+    view = new Viewport(root.clientWidth, root.clientHeight, picture.naturalWidth / picture.naturalHeight, Number(localStorage.getItem('himotoku:threshold')) || 8)
     const count = current.gallery?.names.length ?? 0
     next.hidden = prev.hidden = view.isScroll || count < 2
     next.disabled = current.position === count - 1
     prev.disabled = current.position === 0
     get('.reset span').textContent = view.isScroll ? '巻頭へ' : '全体'
     resize()
+  }
+  function closeOptions() {
+    options.hidden = true
+    get('.settings').setAttribute('aria-expanded','false')
+  }
+  get('.settings').onclick = () => {
+    help.hidden = true
+    get('.help').setAttribute('aria-expanded','false')
+    options.hidden = !options.hidden
+    get('.settings').setAttribute('aria-expanded', String(!options.hidden))
+  }
+  get('.apply').onclick = () => {
+    const value = Number(threshold.value)
+    if (!Number.isFinite(value) || value <= 0) { message.textContent = '正の数を入力してください'; return }
+    localStorage.setItem('himotoku:threshold', String(value))
+    message.textContent = ''
+    reset()
+    closeOptions()
+  }
+  const markKey = () => ['himotoku',current?.name,current?.image.naturalWidth,current?.image.naturalHeight].join(':')
+  get('.mark').onclick = () => {
+    if (!view?.isScroll) return
+    localStorage.setItem(markKey(), String(view.progress))
+    closeOptions()
+  }
+  get('.restore').onclick = () => {
+    if (!view?.isScroll) return
+    const saved = localStorage.getItem(markKey())
+    if (saved === null) { message.textContent = '栞がありません'; return }
+    stop()
+    view.offset = Number(saved) * view.range
+    closeOptions()
+    draw()
   }
   const toggle = get('button.toggle')
   function setTools(visible: boolean) {
@@ -99,6 +149,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     toggle.setAttribute('aria-label', visible ? '道具を隠す' : '道具を表示')
     resize()
     if (!visible) {
+      closeOptions()
       help.hidden = true
       get('.help').setAttribute('aria-expanded', 'false')
     }
@@ -107,13 +158,16 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   async function open(load: () => Promise<OpenedImage | undefined>) {
     const request = ++serial
     message.textContent = ''
+    const busy = window.setTimeout(() => { if (request === serial) message.textContent = '読込中' }, 250)
     try {
       const result = await load()
+      if (request === serial) message.textContent = ''
       if (!result || signal.aborted || serial !== request) return
       current = result
       requested = result.position ?? 0
       get('.cover').hidden = true
       get('.help').setAttribute('aria-expanded', 'false')
+      closeOptions()
       help.hidden = true
       root.classList.add('reading')
       reset()
@@ -123,6 +177,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
         message.textContent = '画像を読み込めませんでした'
       }
     }
+    finally { clearTimeout(busy) }
   }
   function step(direction: 1 | -1) {
     if (!view) return
@@ -148,6 +203,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     get('.theme span').textContent = root.classList.toggle('night') ? '和紙' : '夜咄'
   }
   get('.help').onclick = () => {
+    closeOptions()
     help.hidden = !help.hidden
     get('.help').setAttribute('aria-expanded', String(!help.hidden))
   }
@@ -173,8 +229,10 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     draw()
   }
   window.addEventListener('keydown', e => {
+    if (e.target instanceof HTMLInputElement) return
     if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return
     if (e.key === 'Escape') {
+      closeOptions()
       help.hidden = true
       get('.help').setAttribute('aria-expanded', 'false')
       message.textContent = ''
@@ -232,6 +290,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     animation = requestAnimationFrame(frame)
   }
   return () => {
+    painter.dispose()
     events.abort()
     void unlisten?.then(dispose => dispose())
     if (coverUrl) URL.revokeObjectURL(coverUrl)

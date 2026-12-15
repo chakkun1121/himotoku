@@ -1,3 +1,4 @@
+import type { Region } from '../../packages/core/raster'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { Gallery, type OpenedImage } from '../../packages/core'
@@ -13,8 +14,19 @@ export class TauriDesktopAdapter extends BrowserFallbackAdapter {
     if (!listing) return
     const { id, names } = listing
     const gallery = new Gallery(names, async index => {
-      const bytes = await invoke<ArrayBuffer>('gallery_image', { id, index })
-      return this.decode(new Blob([bytes]))
+      const source = { id, index }
+      const [naturalWidth, naturalHeight] = await invoke<[number, number]>('dimensions', { source })
+      return {
+        source, naturalWidth, naturalHeight,
+        async tile(region: Region) {
+          const bytes = await invoke<ArrayBuffer>('tile', { source, region })
+          const canvas = document.createElement('canvas')
+          canvas.width = region.w
+          canvas.height = region.h
+          canvas.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(bytes), region.w, region.h), 0, 0)
+          return canvas
+        }
+      }
     })
     const opened = await gallery.at(gallery.start)
     if (opened) this.active = id

@@ -1,5 +1,6 @@
+import type { Raster } from './raster'
 export type OpenedImage = {
-  image: HTMLImageElement
+  image: Raster
   name: string
   gallery?: Gallery
   position?: number
@@ -11,7 +12,7 @@ export class Gallery {
   readonly order: number[]
   readonly start: number
 
-  constructor(readonly names: string[], private read: (index: number) => Promise<HTMLImageElement>) {
+  constructor(readonly names: string[], private read: (index: number) => Promise<Raster>) {
     this.order = names.map((_, i) => i).sort((a, b) =>
       natural.compare(names[a], names[b]) || names[a].localeCompare(names[b]))
     this.start = this.order.indexOf(0)
@@ -39,8 +40,8 @@ export class Viewport {
   offset = 0
   top = 0
   zoom = 1
-  constructor(public width: number, public height: number, public aspect: number) {}
-  get isScroll() { return this.aspect >= 8 }
+  constructor(public width: number, public height: number, public aspect: number, public threshold = 8) {}
+  get isScroll() { return this.aspect >= this.threshold }
   get h() {
     if (this.isScroll) return this.height * this.zoom
     // Leave room for the edge handle, even when the toolbar is hidden.

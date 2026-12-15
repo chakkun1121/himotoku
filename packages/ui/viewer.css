@@ -172,3 +172,16 @@
   background: radial-gradient(ellipse, var(--paper) 35%, transparent 72%);
 }
 .himotoku nav button:disabled { opacity: .38; cursor: default; color: inherit }
+.himotoku input { font-size: inherit; color: inherit; background: var(--paper); border: 1px solid var(--edge); height: 6em; padding: .3em; text-orientation: upright }
+.himotoku aside button { border: 1px solid var(--edge); margin: 4px }
+.himotoku .options:not([hidden]) { display: flex; flex-wrap: wrap }
+@font-face {
+  font-family: NotoUI;
+  src: local("Noto Sans CJK JP"), url("../../assets/fonts/noto-ui.woff2") format("woff2");
+  unicode-range: U+0021-007E, U+00B0, U+FF01-FF5E;
+}
+.himotoku :is(output, input, .options, .guide, .drawer, .drawer *) {
+  font-family: NotoUI, Kouzan, serif;
+  font-variant-numeric: tabular-nums;
+}
+.himotoku output { font-size: 14px; letter-spacing: 0; line-height: 1.25 }

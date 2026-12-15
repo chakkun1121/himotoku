@@ -59,3 +59,11 @@ test('開いた画像から自然順に前後へ移動し、範囲外は読み�
   expect(await gallery.at(3)).toBeUndefined()
   expect(reads).toEqual([0, 1, 2])
 })
+
+import { visibleTiles } from '../packages/core/raster'
+test('巨大画像の右端では見えているタイルだけを列挙する', () => {
+  const tiles = visibleTiles({naturalWidth: 222675, naturalHeight: 5209}, .125, 214675, 0, 222675, 5209)
+  expect(tiles.length).toBeLessThanOrEqual(6)
+  expect(tiles.every(t => t.step === 8 && t.w <= 512 && t.h <= 512 && t.x > 210000)).toBe(true)
+  expect(tiles.some(t => t.x + t.w * t.step >= 222675)).toBe(true)
+})

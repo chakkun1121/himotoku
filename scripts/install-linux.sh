@@ -19,7 +19,7 @@ Exec="$bin/himotoku" %f
 Icon=himotoku
 Terminal=false
 Categories=Graphics;Viewer;
-MimeType=image/jpeg;image/png;image/webp;image/gif;
+MimeType=image/jpeg;image/png;image/webp;image/gif;image/tiff;
 StartupWMClass=Himotoku
 DESKTOP
 desktop-file-validate "$desktop"

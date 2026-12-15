@@ -30,6 +30,7 @@
       { "ext": ["jpg", "jpeg"], "mimeType": "image/jpeg", "role": "Viewer" },
       { "ext": ["png"], "mimeType": "image/png", "role": "Viewer" },
       { "ext": ["webp"], "mimeType": "image/webp", "role": "Viewer" },
+      { "ext": ["tif", "tiff"], "mimeType": "image/tiff", "role": "Viewer" },
       { "ext": ["gif"], "mimeType": "image/gif", "role": "Viewer" }
     ],
     "icon": [
