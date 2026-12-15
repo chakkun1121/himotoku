@@ -79,7 +79,14 @@ jobs:
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export NDK_HOME="$ANDROID_NDK_HOME"
-          bun run build:android
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if bun run build:android 2>&1 | tee "$RUNNER_TEMP/android.log"; then break; fi
+            if [[ $attempt == 3 ]] || ! grep -Eq '429 Too Many Requests|status code 429' "$RUNNER_TEMP/android.log"; then
+              exit 1
+            fi
+            sleep $((60 * attempt))
+          done
           mv artifacts/*.apk artifacts/himotoku-arm64-debug.apk
       - uses: actions/upload-artifact@v7
         with:
