@@ -50,7 +50,7 @@ Web 版だけを確認する場合は `bun run dev` で起動します。
 
 ## Linux へのユーザー単位のインストール
 
-上記のビルド環境と `desktop-file-utils` を用意し、`./scripts/install-linux.sh` を実行します。デバッグ版を `~/.local/bin/himotoku` に置き、必要な場合だけシェルに PATH を設定します。新しく端末を開くと次のように使えます。
+上記のビルド環境と `desktop-file-utils` を用意し、`./scripts/install-linux.sh` を実行します。リリース版を `~/.local/bin/himotoku` に置き、必要な場合だけシェルに PATH を設定します。新しく端末を開くと次のように使えます。
 
 ```sh
 himotoku
@@ -77,3 +77,21 @@ himotoku 'https://emuseum.nich.go.jp/iiifapi/100958000/manifest.json'
 画像は WebView から直接取得するため配信元の CORS 設定が必要です。デスクトップ版は Chrome 互換の UA に himotoku とバージョンを併記します。複数の画像サービスは目録の順に右から左へ並べ、先頭の高さに合わせます。「原寸保存」は PNG に結合します。高さが異なる画像はリサイズされます。
 
 「印刷」では A4／A3、向き、段数、のりしろ、印刷時の高さを指定します。既存 Astro サイトの分割アルゴリズムを `packages/core/printing.ts` に切り出しています。PDF は右端から順に生成し、各領域は最大 300 dpi で画像化します。
+
+## 配布用のビルド
+
+### Linux
+
+`bun run build:deb` で `src-tauri/target/release/bundle/deb/` にパッケージを作成します。`.deb` は実行ファイルを `/usr/bin` に配置し、画像の「別のアプリで開く」に登録します。ユーザー単位で同じビルドを使う場合は `./scripts/install-linux.sh --from-release` を実行します。両方インストールすると通常はユーザー版が優先されます。
+
+`dpkg-dev` のある環境で `./scripts/apt-index.sh` を実行すると、`artifacts/apt/` にパッケージと APT 用索引を作ります。公開前に `APT_SIGNING_KEY` に GPG 鍵の識別子を指定して実行し、署名済みの InRelease を生成してください。公開処理は含みません。
+
+### PWA
+
+`bun run build:pwa` の直後に `dist/` 全体を HTTPS または localhost で配信します。他のビルドを行うと dist は再生成されます。初回のキャッシュ完了後はローカル画像をオフラインでも閲覧できます。IIIF 配信元への接続には通信が必要です。
+
+ファイル選択やドロップで複数枚を指定すると、選択した画像の間を自然順に移動できます。大きな非インターレースの 8 ビット RGB・RGBA PNG は対応ブラウザーで行ごとに展開し、タイルに分けます。それ以外はブラウザーの画像形式やサイズの制限を受けます。フォルダー自動取得、重なり補正、原寸の編集書き出しにはデスクトップ版を使います。
+
+### Android
+
+JDK、Android SDK・NDK、Rustup を用意し、`JAVA_HOME`、`ANDROID_HOME`、`NDK_HOME` を設定します。SDK と NDK は利用規約を確認し同意した環境で使用してください。`bun run build:android` は Tauri の Android プロジェクトを初期化し、ARM64 のデバッグ用 APK を `artifacts/` に出力します。画像処理は Web 版と同じ方式です。

@@ -223,8 +223,8 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   root.ondragover = e => e.preventDefault()
   root.ondrop = e => {
     e.preventDefault()
-    const file = e.dataTransfer?.files[0]
-    if (file) void open(() => backend.open(file))
+    const files = Array.from(e.dataTransfer?.files ?? [])
+    if (files.length) void open(() => backend.open(files))
   }
   function zoom(factor: number) {
     if (!view) return

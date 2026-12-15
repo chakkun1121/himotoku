@@ -36,7 +36,7 @@ export interface BackendAdapter {
   onDrop?(callback: (load: () => Promise<OpenedImage | undefined>) => void): Promise<() => void>
   launchImage?(): Promise<OpenedImage | undefined>
   startupImage?(): Promise<Blob | undefined>
-  open(file?: File): Promise<OpenedImage | undefined>
+  open(file?: File | File[]): Promise<OpenedImage | undefined>
 }
 
 const clamp = (x: number, max: number) => Math.max(0, Math.min(max, x))

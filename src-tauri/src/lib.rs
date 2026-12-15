@@ -1,12 +1,20 @@
+#[cfg(desktop)]
 mod align;
+#[cfg(desktop)]
 mod download;
+#[cfg(desktop)]
 mod edit;
+#[cfg(desktop)]
 mod gallery;
+#[cfg(desktop)]
 mod raster;
 
+#[cfg(desktop)]
 use std::{fs, io::ErrorKind};
+#[cfg(desktop)]
 use tauri::{Manager, ipc::Response};
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn startup_image(app: tauri::AppHandle) -> Result<Response, String> {
     let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
@@ -21,6 +29,7 @@ async fn startup_image(app: tauri::AppHandle) -> Result<Response, String> {
     Ok(Response::new(Vec::new()))
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 fn launch_url() -> Option<String> {
     let arg = std::env::args_os().nth(1)?.into_string().ok()?;
@@ -30,7 +39,9 @@ fn launch_url() -> Option<String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default();
+    #[cfg(desktop)]
+    let app = app
         .plugin(tauri_plugin_dialog::init())
         .manage(raster::Cache::default())
         .manage(gallery::Gallery::default())
@@ -49,7 +60,7 @@ pub fn run() {
             edit::auto_trim,
             edit::export_scene,
             raster::tile
-        ])
-        .run(tauri::generate_context!())
+        ]);
+    app.run(tauri::generate_context!())
         .expect("アプリを起動できませんでした");
 }

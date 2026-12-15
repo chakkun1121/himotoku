@@ -4,8 +4,13 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { mount } from '../packages/ui'
 import { BrowserFallbackAdapter } from './adapters/browser'
 const native = isTauri()
-const backend = native ? new TauriDesktopAdapter() : new BrowserFallbackAdapter()
+const desktop = native && !/Android|iPhone|iPad/i.test(navigator.userAgent)
+const backend = desktop ? new TauriDesktopAdapter() : new BrowserFallbackAdapter()
 mount(document.querySelector('main')!, backend, name => {
   document.title = name + ' — himotoku'
-  if (native) void getCurrentWindow().setTitle(document.title).catch(console.error)
+  if (desktop) void getCurrentWindow().setTitle(document.title).catch(console.error)
 })
+
+if (!native && import.meta.env.PROD && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(console.error)
+}

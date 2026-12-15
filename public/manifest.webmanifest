@@ -1,0 +1,15 @@
+{
+  "id": "./",
+  "name": "ひもとく — 絵巻物ビューワー",
+  "short_name": "ひもとく",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fcfaf2",
+  "theme_color": "#883636",
+  "icons": [
+    {"src":"192x192.png","sizes":"192x192","type":"image/png"},
+    {"src":"512x512.png","sizes":"512x512","type":"image/png"}
+  ]
+}

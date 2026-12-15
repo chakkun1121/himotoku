@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=ひもとく (himotoku)
+Comment=絵巻物ビューワー
+Exec=himotoku %f
+Icon=himotoku
+Terminal=false
+Categories=Graphics;Viewer;
+MimeType=image/jpeg;image/png;image/webp;image/gif;image/tiff;
+StartupWMClass=Himotoku

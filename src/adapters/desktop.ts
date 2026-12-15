@@ -9,7 +9,6 @@ import { BrowserFallbackAdapter } from './browser'
 type Listing = { id: number, names: string[] }
 
 export class TauriDesktopAdapter extends BrowserFallbackAdapter {
-  progress?: (percent: number) => void
   private active?: number
 
   private async folder(source: 'launch' | 'dialog' | 'drop') {
@@ -66,7 +65,7 @@ export class TauriDesktopAdapter extends BrowserFallbackAdapter {
     return url ? openIIIF(url) : this.folder('launch')
   }
 
-  override open(file?: File) {
+  override open(file?: File | File[]) {
     return file ? super.open(file) : this.folder('dialog')
   }
 

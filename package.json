@@ -6,6 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "build:pwa": "bun run build && bun scripts/pwa.ts",
+    "build:deb": "tauri build --bundles deb",
+    "build:android": "sh scripts/android.sh",
     "preview": "vite preview",
     "tauri": "tauri"
   },

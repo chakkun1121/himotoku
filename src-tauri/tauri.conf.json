@@ -27,6 +27,10 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "category": "Graphics and Design",
+    "publisher": "himotoku",
+    "shortDescription": "絵巻物ビューワー",
+    "linux": { "deb": { "desktopTemplate": "himotoku.desktop" } },
     "fileAssociations": [
       { "ext": ["jpg", "jpeg"], "mimeType": "image/jpeg", "role": "Viewer" },
       { "ext": ["png"], "mimeType": "image/png", "role": "Viewer" },
