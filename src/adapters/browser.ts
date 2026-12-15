@@ -1,6 +1,17 @@
 import type { BackendAdapter, OpenedImage } from '../../packages/core'
 
 export class BrowserFallbackAdapter implements BackendAdapter {
+  async download(ext: string, data: AsyncIterable<Uint8Array>) {
+    const parts: BlobPart[]=[]
+    for await (const part of data) parts.push(new Uint8Array(part))
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob(parts,{type: ext==='pdf' ? 'application/pdf' : 'image/'+ext}))
+    a.download = 'himotoku.'+ext
+    a.click()
+    setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+    return true
+  }
+
   async open(file?: File): Promise<OpenedImage | undefined> {
     if (!file) {
       file = await new Promise<File | undefined>(resolve => {

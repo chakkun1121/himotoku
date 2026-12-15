@@ -1,3 +1,5 @@
+import { openIIIF } from './iiif'
+import { fullPNG, printPDF, region } from './render'
 import { join, level, original, selection, type Edit, type Point, type Format } from '../core/edit'
 import type { BackendAdapter, OpenedImage, Viewport } from '../core'
 import type { Raster } from '../core/raster'
@@ -6,8 +8,17 @@ import type { TilePainter } from './tiles'
 const button = (key: string, label: string) => `<button class="${key}"><span>${label}</span></button>`
 const number = (key: string, label: string) => `<label>${label}<input class="${key}" inputmode="decimal" value="0"></label>`
 
-export const editTools = button('combine','連結')+button('editing','編集')+button('saving','保存')
+export const editTools = button('combine','連結')+button('editing','編集')+button('saving','保存')+button('printing','印刷')+button('remote','IIIF')
 export const editDrawers = `
+<aside class="drawer remote-panel" hidden>
+  <label>画像情報・目録<input type="url" class="address" placeholder="https://…" spellcheck="false"></label>
+  ${button('connect','開く')}${button('full','原寸保存')}
+</aside>
+<aside class="drawer printing-panel" hidden>
+  ${button('paper','A4')}${button('direction','横長')}
+  ${number('rows','段数')}${number('over','のりしろ㎜')}${number('printheight','絵の高さ㎜・零で自動')}
+  ${button('pdf','PDF保存')}
+</aside>
 <aside class="drawer combine-panel" hidden>
   ${button('plain','並べる')}${button('align','重なり補正')}${button('separate','解除')}
 </aside>
@@ -28,7 +39,7 @@ export const editDrawers = `
 </aside>`
 
 export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: () => void,
-  reset: () => void, viewport: () => Viewport | undefined, closeOthers: () => void) {
+  reset: () => void, viewport: () => Viewport | undefined, closeOthers: () => void, open: (load: () => Promise<OpenedImage>) => Promise<void>) {
   const el = (name: string) => root.querySelector<HTMLElement>('.'+name)!
   const input = (name: string) => el(name) as HTMLInputElement
   const message = root.querySelector<HTMLElement>('[role=alert]')!
@@ -39,7 +50,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
   let first: Point | undefined, last: Point | undefined
   let grid = false, format: Format = 'png'
   let version = 0
-  const panels = ['combine','editing','saving']
+  const panels = ['combine','editing','saving','printing','remote']
   const close = () => {
     panels.forEach(name => { el(name+'-panel').hidden = true })
   }
@@ -81,11 +92,16 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     sync()
     el('combine').hidden = !backend.join || !opened.gallery || opened.gallery.names.length < 2 || !opened.image.source
     el('trim').hidden = !backend.trim || !image.source
-    el('saving').hidden = !backend.save
+    el('full').hidden = !image.remote
+    el('saving').hidden = false
+    if (!image.source && !image.layers?.[0].image.source && format==='tiff') {
+      format='png'
+      el('format').querySelector('span')!.textContent='PNG'
+    }
     el('separate').hidden = !image.layers
-    el('seams').hidden = !image.seams
+    el('seams').hidden = !image.seams?.length
     input('pair').value = '1'
-    if (image.seams) updatePair()
+    if (image.seams?.length) updatePair()
     close()
   }
   function load(value: OpenedImage) {
@@ -165,16 +181,57 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     if (Math.min(x,y,r,b)<0 || w<1 || h<1) throw new Error('余白の指定を確認してください')
     crop({x,y,w,h,angle:edit.angle})
   })
+  el('full').hidden=true
+  input('rows').value='1'
+  input('over').value='5'
+  let paper: [number,number]=[297,210]
+  let landscape=true
+  const progress = (s:string) => { message.textContent=s }
+  bind('connect', () => open(()=>openIIIF(input('address').value.trim())))
+  bind('full', async () => {
+    close()
+    const done=await backend.download('png',fullPNG(image,original(image),progress))
+    progress(done?'保存しました':'')
+  })
+  bind('paper',()=>{
+    paper=paper[0]===297?[420,297]:[297,210]
+    el('paper').querySelector('span')!.textContent=paper[0]===297?'A4':'A3'
+  })
+  bind('direction',()=>{
+    landscape=!landscape
+    el('direction').querySelector('span')!.textContent=landscape?'横長':'縦長'
+  })
+  bind('pdf',async()=>{
+    const rows=read('rows'),overlap=read('over'),height=read('printheight')
+    if(!Number.isInteger(rows)||rows<1||overlap<0||height<0) throw new Error('印刷寸法を確認してください')
+    close()
+    const pdf=printPDF(image,edit,landscape?paper:[paper[1],paper[0]],rows,overlap,height,progress)
+    const done=await backend.download('pdf',pdf)
+    progress(done?'保存しました':'')
+  })
   const formats: Format[] = ['png','webp','jpg','tiff']
   bind('format', () => {
-    format = formats[(formats.indexOf(format)+1)%formats.length]
+    const native=image.source||image.layers?.[0].image.source
+    format = formats[(formats.indexOf(format)+1)%(native?4:3)]
     el('format').querySelector('span')!.textContent = format.toUpperCase()
   })
   async function save(area: Edit) {
     const id = version
     close()
     message.textContent = '保存中'
-    const done = await backend.save!(image,area,format,read('quality'))
+    const quality=read('quality')
+    let done: boolean
+    if(backend.save && (image.source || image.layers?.[0].image.source)) {
+      done=await backend.save(image,area,format,quality)
+    } else if(format==='png') done=await backend.download('png',fullPNG(image,area,progress))
+    else {
+      const canvas=await region(image,area,{x:0,y:0,w:area.w,h:area.h},area.w,area.h)
+      const mime=format==='jpg'?'image/jpeg':'image/webp'
+      const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,mime,quality/100))
+      if (!blob || blob.type!==mime) throw new Error('この形式では保存できません')
+      const bytes=new Uint8Array(await blob.arrayBuffer())
+      done=await backend.download(format,(async function*(){yield bytes})())
+    }
     if (id === version) message.textContent = done ? '保存しました' : ''
   }
   bind('all', () => save(edit))

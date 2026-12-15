@@ -28,6 +28,7 @@ export class Gallery {
 }
 
 export interface BackendAdapter {
+  download(ext: string, data: AsyncIterable<Uint8Array>): Promise<boolean>
   progress?: (percent: number) => void
   join?(image: OpenedImage, align: boolean): Promise<Raster>
   trim?(image: Raster): Promise<Edit>

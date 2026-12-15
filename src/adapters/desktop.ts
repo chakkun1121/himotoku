@@ -1,3 +1,4 @@
+import { openIIIF } from '../../packages/ui/iiif'
 import { join, original, type Edit, type Format } from '../../packages/core/edit'
 import type { Region, Raster, Source } from '../../packages/core/raster'
 import { Channel, invoke } from '@tauri-apps/api/core'
@@ -44,7 +45,26 @@ export class TauriDesktopAdapter extends BrowserFallbackAdapter {
     return invoke<boolean>('export_scene',{layers, edit, format, quality})
   }
 
-  launchImage() { return this.folder('launch') }
+  override async download(ext: string, data: AsyncIterable<Uint8Array>) {
+    if (!await invoke<boolean>('begin_download',{ext})) return false
+    let success=false
+    try {
+      for await (const chunk of data) {
+        for(let i=0;i<chunk.length;i+=1048576) {
+          await invoke('write_chunk',chunk.slice(i,i+1048576))
+        }
+      }
+      success=true
+      return true
+    } finally {
+      await invoke('finish_download',{success})
+    }
+  }
+
+  async launchImage() {
+    const url = await invoke<string|null>('launch_url')
+    return url ? openIIIF(url) : this.folder('launch')
+  }
 
   override open(file?: File) {
     return file ? super.open(file) : this.folder('dialog')

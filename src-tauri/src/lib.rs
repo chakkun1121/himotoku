@@ -1,4 +1,5 @@
 mod align;
+mod download;
 mod edit;
 mod gallery;
 mod raster;
@@ -20,15 +21,27 @@ async fn startup_image(app: tauri::AppHandle) -> Result<Response, String> {
     Ok(Response::new(Vec::new()))
 }
 
+#[tauri::command]
+fn launch_url() -> Option<String> {
+    let arg = std::env::args_os().nth(1)?.into_string().ok()?;
+    let url = tauri::Url::parse(&arg).ok()?;
+    matches!(url.scheme(), "http" | "https").then_some(arg)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(raster::Cache::default())
         .manage(gallery::Gallery::default())
+        .manage(download::Download::default())
         .on_window_event(gallery::on_window_event)
         .invoke_handler(tauri::generate_handler![
             startup_image,
+            launch_url,
+            download::begin_download,
+            download::write_chunk,
+            download::finish_download,
             gallery::open_gallery,
             raster::dimensions,
             edit::sizes,

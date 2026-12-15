@@ -79,7 +79,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     closeOptions()
     help.hidden = true
     get('.help').setAttribute('aria-expanded','false')
-  })
+  },open)
   function draw() {
     if (!view || !current) return
     ctx.clearRect(0, 0, root.clientWidth, root.clientHeight)
@@ -104,7 +104,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     if (!current) return
     const picture = editor.image
     stop()
-    view = new Viewport(root.clientWidth, root.clientHeight, editor.edit.w / editor.edit.h, picture.layers ? 0 : Number(localStorage.getItem('himotoku:threshold')) || 8)
+    view = new Viewport(root.clientWidth, root.clientHeight, editor.edit.w / editor.edit.h, picture.layers || picture.remote ? 0 : Number(localStorage.getItem('himotoku:threshold')) || 8)
     const count = current.gallery?.names.length ?? 0
     next.hidden = prev.hidden = view.isScroll || count < 2
     next.disabled = current.position === count - 1
@@ -184,7 +184,8 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       root.classList.add('reading')
       reset()
       onOpen?.(result.name)
-    } catch {
+    } catch (e) {
+      console.error(e)
       if (request === serial && !signal.aborted) {
         message.textContent = '画像を読み込めませんでした'
       }

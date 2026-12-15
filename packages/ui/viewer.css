@@ -231,3 +231,7 @@
   animation: spin .8s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg) } }
+.himotoku:not(.reading) nav .printing { display:none }
+.himotoku .drawer input.address { height: min(44dvh,360px); text-orientation:mixed }
+.himotoku nav .remote span { font-family:NotoUI,sans-serif; text-orientation:mixed }
+.himotoku nav { font-size: clamp(16px, 2.38vh, 20px) }
