@@ -101,3 +101,7 @@ JDK、Android SDK・NDK、Rustup を用意し、`JAVA_HOME`、`ANDROID_HOME`、`
 ## GitHub での配布
 
 開発ブランチは `dev` です。`main` に変更を反映すると [GitHub Actions](https://github.com/chakkun1121/himotoku/actions/workflows/release.yml) がビルドとテストを実行します。すべて成功すると [Releases](https://github.com/chakkun1121/himotoku/releases) に `build-実行番号` というタグで Linux amd64 の deb、PWA の ZIP、Android ARM64 のデバッグ APK、照合用の SHA256SUMS を公開します。デバッグ APK は動作確認用で、ビルド間で署名鍵の継続性は保証されません。
+
+[ブラウザーで開く](https://chakkun1121.github.io/himotoku/)
+
+PWA のテストとビルドが成功した時点で、ほかのプラットフォームを待たずに配布用 ZIP の内容を GitHub Pages に反映します。`gh-pages` は生成物専用です。ソースの変更は `dev` で行ってください。

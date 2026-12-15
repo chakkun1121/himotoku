@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [linux, web, android]
+        platform: [linux, android]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -26,10 +26,9 @@ jobs:
       - name: Install Linux build dependencies
         if: matrix.platform == 'linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev build-essential pkg-config
+          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev build-essential pkg-config
       - uses: actions/cache@v6
-        if: matrix.platform != 'web'
         with:
           path: |
             ~/.cargo/registry
@@ -43,14 +42,6 @@ jobs:
           bun run build:deb
           mkdir -p artifacts
           cp src-tauri/target/release/bundle/deb/*.deb artifacts/
-      - name: Test and package PWA
-        if: matrix.platform == 'web'
-        run: |
-          bun test
-          bun run build:pwa
-          test -s dist/sw.js
-          mkdir -p artifacts
-          (cd dist && zip -qr ../artifacts/himotoku-pwa.zip .)
       - name: Build Android ARM64 with the runner's SDK and NDK
         if: matrix.platform == 'android'
         run: |
@@ -65,8 +56,67 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  web:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - name: Test and package PWA
+        run: |
+          bun test
+          bun run build:pwa
+          test -s dist/sw.js
+          mkdir -p artifacts
+          (cd dist && zip -qr ../artifacts/himotoku-pwa.zip .)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web
+          path: artifacts/himotoku-pwa.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  pages:
+    needs: web
+    runs-on: ubuntu-24.04
+    concurrency: github-pages
+    permissions:
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: gh-pages
+          path: site
+      - uses: actions/download-artifact@v8
+        with:
+          name: web
+      - name: Publish the tested ZIP to GitHub Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "$(git -C site ls-remote origin refs/heads/main | cut -f1)" != "$GITHUB_SHA" ]]; then
+            echo "Skipping outdated build"
+            exit 0
+          fi
+          unzip -q himotoku-pwa.zip -d public
+          rsync -a --delete --exclude=.git --exclude=.nojekyll public/ site/
+          cd site
+          git add -A
+          if ! git diff --cached --quiet; then
+            git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Publish PWA from $GITHUB_SHA"
+            git push origin HEAD:gh-pages
+          fi
+          # GITHUB_TOKEN pushes do not trigger the branch publisher automatically.
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+
   release:
-    needs: build
+    needs: [build, web]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
