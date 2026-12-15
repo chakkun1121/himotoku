@@ -47,6 +47,7 @@ jobs:
             ~/.cargo/git
             src-tauri/target
           key: cargo-v1-${{ matrix.platform }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: cargo-v1-${{ matrix.platform }}-
       - name: Test and package Linux
         if: matrix.platform == 'linux'
         run: |
@@ -166,7 +167,7 @@ jobs:
             echo "Release $TAG already exists"
             exit 0
           fi
-          gh release create "$TAG" --verify-tag --title "himotoku $TAG" \
+          gh release create "$TAG" --verify-tag --title "$TAG" \
             --notes "Linux amd64、PWA、Android ARM64 動作確認用デバッグ APK。ビルド元 $GITHUB_SHA" \
             *.deb *.zip *.apk InRelease Packages Packages.gz Release SHA256SUMS 2> "$RUNNER_TEMP/release.log" || {
               echo "::error::$(tail -1 "$RUNNER_TEMP/release.log")"

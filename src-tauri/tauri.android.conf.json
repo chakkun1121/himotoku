@@ -3,7 +3,7 @@
     "windows": [
       {
         "title": "ひもとく",
-        "userAgent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36 himotoku/0.1.2",
+        "userAgent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36 himotoku/0.1.7",
         "dragDropEnabled": false
       }
     ]
