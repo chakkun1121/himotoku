@@ -21,6 +21,9 @@ tauri = { version = "2", features = [] }
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 png = "0.18"
+memmap2 = "0.9"
+tempfile = "3"
+fs2 = "0.4"
 webp = { version = "0.3", default-features = false }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "tiff"] }
 tauri-plugin-dialog = "2"

@@ -3,10 +3,10 @@ use crate::{
     gallery::Gallery,
     raster::{Cache, Source},
 };
-use image::{DynamicImage, GenericImageView, GrayImage, Luma};
+use image::{GenericImageView, GrayImage, Luma};
 use tauri::State;
 
-fn thumbnail(img: &DynamicImage, h: u32) -> GrayImage {
+fn thumbnail(img: &impl GenericImageView<Pixel = image::Rgba<u8>>, h: u32) -> GrayImage {
     let w = ((img.width() as f64 * h as f64 / img.height() as f64).round() as u32).max(1);
     GrayImage::from_fn(w, h, |x, y| {
         let [r, g, b, _] = img
@@ -94,7 +94,7 @@ pub async fn align(
         if previous.is_none() {
             scale = image.height() as f64 / 400.;
         }
-        let small = thumbnail(&image, 400);
+        let small = thumbnail(image.as_ref(), 400);
         if let Some(right) = previous {
             let (w, dy) = estimate(&small, &right);
             result.push((

@@ -2,6 +2,7 @@ use crate::gallery::{self, Gallery};
 use image::{DynamicImage, GenericImageView, ImageReader, Limits};
 use std::{
     collections::VecDeque,
+    io::Write,
     path::Path,
     sync::{Arc, Mutex},
 };
@@ -13,8 +14,91 @@ pub struct Source {
     pub index: usize,
 }
 
+pub enum Pixels {
+    Memory(DynamicImage),
+    Mapped {
+        data: memmap2::Mmap,
+        w: u32,
+        h: u32,
+        channels: usize,
+    },
+}
+
+impl Pixels {
+    fn len(&self) -> usize {
+        match self {
+            Self::Memory(image) => image.as_bytes().len(),
+            Self::Mapped { data, .. } => data.len(),
+        }
+    }
+}
+
+impl GenericImageView for Pixels {
+    type Pixel = image::Rgba<u8>;
+    fn dimensions(&self) -> (u32, u32) {
+        match self {
+            Self::Memory(img) => img.dimensions(),
+            Self::Mapped { w, h, .. } => (*w, *h),
+        }
+    }
+    fn get_pixel(&self, x: u32, y: u32) -> Self::Pixel {
+        match self {
+            Self::Memory(img) => img.get_pixel(x, y),
+            Self::Mapped {
+                data,
+                w,
+                h,
+                channels,
+            } => {
+                assert!(x < *w && y < *h);
+                let i = (y as usize * *w as usize + x as usize) * channels;
+                let p = &data[i..i + channels];
+                image::Rgba([p[0], p[1], p[2], p.get(3).copied().unwrap_or(255)])
+            }
+        }
+    }
+}
+
+// Leave headroom for WebKit, tile buffers and other applications. This is a
+// storage decision, not a limit on the number of pixels we can display.
+fn ram_budget() -> usize {
+    let available = std::fs::read_to_string("/proc/meminfo")
+        .ok()
+        .and_then(|text| {
+            text.lines().find_map(|line| {
+                line.strip_prefix("MemAvailable:")?
+                    .split_whitespace()
+                    .next()?
+                    .parse::<usize>()
+                    .ok()
+            })
+        });
+    available
+        .map(|kb| kb.saturating_mul(1024) / 3)
+        .unwrap_or(512 << 20)
+}
+
+const STORAGE_ERROR: &str =
+    "画像の展開に必要な一時ファイルを作成できません。空き容量を確認してください";
+
+fn backing_file(bytes: usize) -> Result<std::fs::File, String> {
+    // /tmp is often a RAM disk. Use an anonymous file on the user's cache volume.
+    let dir = std::env::var_os("XDG_CACHE_HOME")
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| std::env::var_os("HOME").map(|p| Path::new(&p).join(".cache")))
+        .ok_or(STORAGE_ERROR)?;
+    std::fs::create_dir_all(&dir).map_err(|_| STORAGE_ERROR)?;
+    if fs2::available_space(&dir).map_err(|_| STORAGE_ERROR)?
+        < (bytes as u64).saturating_add(256 << 20)
+    {
+        return Err(STORAGE_ERROR.into());
+    }
+    tempfile::tempfile_in(dir).map_err(|_| STORAGE_ERROR.into())
+}
+
 #[derive(Default)]
-pub struct Cache(Mutex<VecDeque<(Source, Arc<DynamicImage>)>>);
+pub struct Cache(Mutex<VecDeque<(Source, Arc<Pixels>)>>);
 
 pub fn reader(path: &Path) -> Result<ImageReader<std::io::BufReader<std::fs::File>>, String> {
     let mut reader = ImageReader::open(path)
@@ -28,8 +112,9 @@ pub fn reader(path: &Path) -> Result<ImageReader<std::io::BufReader<std::fs::Fil
 // The image crate handles other color models, EXIF transforms and interlacing.
 fn scanlines(
     path: &Path,
-    progress: &tauri::ipc::Channel<u8>,
-) -> Result<Option<DynamicImage>, String> {
+    progress: Option<&tauri::ipc::Channel<u8>>,
+    budget: usize,
+) -> Result<Option<Pixels>, String> {
     let input = std::io::BufReader::with_capacity(
         256 * 1024,
         std::fs::File::open(path).map_err(|e| e.to_string())?,
@@ -52,39 +137,60 @@ fn scanlines(
         png::ColorType::Rgba => 4,
         _ => return Ok(None),
     };
+    let bytes = reader.output_buffer_size().ok_or("メモリ不足です")?;
     let mut data = Vec::new();
-    data.try_reserve_exact(reader.output_buffer_size().ok_or("メモリ不足です")?)
-        .map_err(|_| "メモリ不足です")?;
+    let mut file = if bytes > budget || data.try_reserve_exact(bytes).is_err() {
+        Some(backing_file(bytes)?)
+    } else {
+        None
+    };
     let mut last = 0;
     for y in 1..=h {
         let row = reader
             .next_row()
             .map_err(|e| e.to_string())?
             .ok_or("画像が不完全です")?;
-        data.extend_from_slice(row.data());
+        if let Some(f) = &mut file {
+            f.write_all(row.data()).map_err(|_| STORAGE_ERROR)?;
+        } else {
+            data.extend_from_slice(row.data());
+        }
         let percent = (y as u64 * 100 / h as u64) as u8;
         if percent > last {
-            let _ = progress.send(percent);
+            if let Some(channel) = progress {
+                let _ = channel.send(percent);
+            }
             last = percent;
         }
     }
     reader.finish().map_err(|e| e.to_string())?;
+    if let Some(file) = file {
+        file.sync_data().map_err(|_| STORAGE_ERROR)?;
+        // SAFETY: the temporary file has no directory entry, has no other
+        // handles and is never modified after creating this read-only map.
+        let data = unsafe { memmap2::Mmap::map(&file) }.map_err(|_| STORAGE_ERROR)?;
+        if data.len() != bytes {
+            return Err("画像が不完全です".into());
+        }
+        return Ok(Some(Pixels::Mapped {
+            data,
+            w,
+            h,
+            channels,
+        }));
+    }
     Ok(if channels == 3 {
         image::RgbImage::from_raw(w, h, data).map(DynamicImage::ImageRgb8)
     } else {
         image::RgbaImage::from_raw(w, h, data).map(DynamicImage::ImageRgba8)
-    })
+    }
+    .map(Pixels::Memory))
 }
 
-pub fn decode(
-    path: &Path,
-    progress: Option<&tauri::ipc::Channel<u8>>,
-) -> Result<DynamicImage, String> {
-    if let Some(channel) = progress {
-        if reader(path)?.format() == Some(image::ImageFormat::Png) {
-            if let Some(image) = scanlines(path, channel)? {
-                return Ok(image);
-            }
+pub fn decode(path: &Path, progress: Option<&tauri::ipc::Channel<u8>>) -> Result<Pixels, String> {
+    if reader(path)?.format() == Some(image::ImageFormat::Png) {
+        if let Some(image) = scanlines(path, progress, ram_budget())? {
+            return Ok(image);
         }
     }
     let mut decoder = reader(path)?.into_decoder().map_err(|e| e.to_string())?;
@@ -94,11 +200,11 @@ pub fn decode(
     if let Some(o) = orientation {
         pixels.apply_orientation(o);
     }
-    Ok(pixels)
+    Ok(Pixels::Memory(pixels))
 }
 
 impl Cache {
-    pub fn load(&self, gallery: &Gallery, source: Source) -> Result<Arc<DynamicImage>, String> {
+    pub fn load(&self, gallery: &Gallery, source: Source) -> Result<Arc<Pixels>, String> {
         self.with_progress(gallery, source, None)
     }
     fn with_progress(
@@ -106,7 +212,7 @@ impl Cache {
         gallery: &Gallery,
         source: Source,
         progress: Option<&tauri::ipc::Channel<u8>>,
-    ) -> Result<Arc<DynamicImage>, String> {
+    ) -> Result<Arc<Pixels>, String> {
         // Serialize misses so concurrent tile requests don't decode the same scroll twice.
         let mut items = self.0.lock().map_err(|_| "画像を取得できません")?;
         if let Some(i) = items.iter().position(|(key, _)| key == &source) {
@@ -117,7 +223,7 @@ impl Cache {
         }
         let path = gallery::path(gallery, source.id, source.index)?;
         // Limit only retained, inactive buffers. The active image has no pixel ceiling.
-        while items.iter().map(|(_, v)| v.as_bytes().len()).sum::<usize>() > 192 * 1024 * 1024
+        while items.iter().map(|(_, v)| v.len()).sum::<usize>() > 192 * 1024 * 1024
             || items.len() >= 8
         {
             items.pop_back();
@@ -149,7 +255,10 @@ pub struct Region {
     step: u32,
 }
 
-fn sample(image: &DynamicImage, r: Region) -> Result<Vec<u8>, String> {
+fn sample(
+    image: &impl GenericImageView<Pixel = image::Rgba<u8>>,
+    r: Region,
+) -> Result<Vec<u8>, String> {
     let Region { x, y, w, h, step } = r;
     if !step.is_power_of_two()
         || w == 0
@@ -197,12 +306,43 @@ pub async fn tile(
     region: Region,
 ) -> Result<Response, String> {
     let image = cache.load(&gallery, source)?;
-    sample(&image, region).map(Response::new)
+    sample(image.as_ref(), region).map(Response::new)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn mapped_png_matches_memory_at_every_pixel() -> Result<(), String> {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("scan.png");
+        let rgba = image::RgbaImage::from_fn(257, 11, |x, y| {
+            image::Rgba([x as u8, y as u8, 127, (x + y) as u8])
+        });
+        let rgb = DynamicImage::ImageRgba8(rgba.clone()).to_rgb8();
+        for input in [DynamicImage::ImageRgb8(rgb), DynamicImage::ImageRgba8(rgba)] {
+            input.save(&path).unwrap();
+            let ram = scanlines(&path, None, usize::MAX)?.unwrap();
+            let disk = scanlines(&path, None, 0)?.unwrap();
+            assert!(matches!(ram, Pixels::Memory(_)));
+            assert!(matches!(disk, Pixels::Mapped { .. }));
+            assert_eq!(disk.dimensions(), input.dimensions());
+            for (x, y, px) in input.pixels() {
+                assert_eq!(disk.get_pixel(x, y), px);
+                assert_eq!(ram.get_pixel(x, y), px);
+            }
+            let region = || Region {
+                x: 0,
+                y: 0,
+                w: 65,
+                h: 3,
+                step: 4,
+            };
+            assert_eq!(sample(&disk, region())?, sample(&ram, region())?);
+        }
+        Ok(())
+    }
+
     #[test]
     fn right_edge_and_overflow() {
         let mut image = image::RgbImage::new(200001, 2);

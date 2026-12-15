@@ -201,7 +201,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     } catch (e) {
       console.error(e)
       if (request === serial && !signal.aborted) {
-        message.textContent = '画像を読み込めませんでした'
+        message.textContent = typeof e === 'string' && e.startsWith('画像の展開に必要な') ? e : '画像を読み込めませんでした'
       }
     }
     finally { clearTimeout(busy); if (request === serial) loading.hidden = true }

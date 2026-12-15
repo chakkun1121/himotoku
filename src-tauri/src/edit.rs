@@ -48,7 +48,7 @@ pub async fn sizes(
         .collect()
 }
 
-fn bounds(img: &DynamicImage) -> Result<Edit, String> {
+fn bounds(img: &impl GenericImageView<Pixel = image::Rgba<u8>>) -> Result<Edit, String> {
     let (w, h) = img.dimensions();
     let mut x0 = w;
     let mut x1 = 0;
@@ -91,7 +91,7 @@ pub async fn auto_trim(
 
 fn paint_layer(
     dst: &mut RgbaImage,
-    src: &DynamicImage,
+    src: &impl GenericImageView<Pixel = image::Rgba<u8>>,
     layer: &Layer,
     edit: Edit,
     center: (f64, f64),
@@ -238,7 +238,7 @@ pub async fn export_scene(
         let src = cache.load(&gallery, layer.source)?;
         paint_layer(
             &mut pixels,
-            &src,
+            src.as_ref(),
             &layer,
             edit,
             (width as f64 / 2., height as f64 / 2.),
