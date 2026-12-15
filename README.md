@@ -70,7 +70,7 @@ Linux 版の「連結」で「並べる」を選ぶと、フォルダーの画�
 
 ## IIIF と印刷
 
-「IIIF」から Presentation 2・3 の目録または Image API の info.json を指定します。Linux では引数でも開けます。
+[IIIF 公式ロゴ](https://iiif.io/get-involved/outreach-materials/) のボタンから Presentation 2・3 の目録または Image API の info.json を指定します。Linux では引数でも開けます。
 
 ```sh
 himotoku 'https://emuseum.nich.go.jp/iiifapi/100958000/manifest.json'
@@ -92,6 +92,8 @@ himotoku 'https://emuseum.nich.go.jp/iiifapi/100958000/manifest.json'
 
 `bun run build:pwa` の直後に `dist/` 全体を HTTPS または localhost で配信します。他のビルドを行うと dist は再生成されます。初回のキャッシュ完了後はローカル画像をオフラインでも閲覧できます。IIIF 配信元への接続には通信が必要です。
 
+デスクトップの File Handling API 対応ブラウザーで PWA をインストールすると、OS の「このアプリで開く」から JPEG・PNG・WebP・GIF を渡せます。初回にファイルへのアクセス許可が求められる場合があります。既定の画像アプリは変更しません。フォルダー内のほかの画像を見るには一緒に選択してください。
+
 ファイル選択やドロップで複数枚を指定すると、選択した画像の間を自然順に移動できます。大きな非インターレースの 8 ビット RGB・RGBA PNG は対応ブラウザーで行ごとに展開し、タイルに分けます。それ以外はブラウザーの画像形式やサイズの制限を受けます。フォルダー自動取得、重なり補正、原寸の編集書き出しにはデスクトップ版を使います。
 
 ### Android
@@ -102,6 +104,6 @@ JDK、Android SDK・NDK、Rustup を用意し、`JAVA_HOME`、`ANDROID_HOME`、`
 
 開発ブランチは `dev` です。`main` に変更を反映すると [GitHub Actions](https://github.com/chakkun1121/himotoku/actions/workflows/release.yml) がビルドとテストを実行します。すべて成功すると [Releases](https://github.com/chakkun1121/himotoku/releases) に `build-実行番号` というタグで Linux amd64 の deb、PWA の ZIP、Android ARM64 のデバッグ APK、照合用の SHA256SUMS を公開します。デバッグ APK は動作確認用で、ビルド間で署名鍵の継続性は保証されません。
 
-[ブラウザーで開く](https://chakkun1121.github.io/himotoku/)
+[ブラウザーで開く](https://himotoku.chakkun1121.com/)
 
 PWA のテストとビルドが成功した時点で、ほかのプラットフォームを待たずに配布用 ZIP の内容を GitHub Pages に反映します。公開元は `main` で、GitHub Actions の `github-pages` 環境からデプロイします。ソースの変更は `dev` で行ってください。

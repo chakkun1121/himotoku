@@ -1,12 +1,12 @@
 import {
   createElement, type IconNode, X, Square, Copy, Minus, FolderOpen, ChevronLeft, ChevronRight,
-  Scan, ChevronsRight, GalleryHorizontal, Crop, Save, Printer, Globe, Settings, Moon, Sun, CircleHelp
+  Scan, ChevronsRight, GalleryHorizontal, Crop, Save, Printer, Settings, Moon, Sun, CircleHelp
 } from 'lucide'
 import type { BackendAdapter } from '../core'
 
 const icons = {
   open: FolderOpen, next: ChevronLeft, prev: ChevronRight, reset: Scan, combine: GalleryHorizontal,
-  editing: Crop, saving: Save, printing: Printer, remote: Globe, settings: Settings, theme: Moon,
+  editing: Crop, saving: Save, printing: Printer, remote: null, settings: Settings, theme: Moon,
   help: CircleHelp, close: X, maximize: Square, minimize: Minus
 }
 
@@ -14,11 +14,19 @@ export function setupToolbar(nav: HTMLElement, controls: BackendAdapter['windowC
   const button = (key: keyof typeof icons) => nav.querySelector<HTMLButtonElement>('.'+key)!
   const handle = nav.querySelector<HTMLElement>('.window-grip')!
   const hint = nav.querySelector<HTMLElement>('.tool-hint')!
-  function icon(key: keyof typeof icons, glyph: IconNode, label?: string) {
+  function icon(key: keyof typeof icons, glyph: IconNode | null, label?: string) {
     const item = button(key)
     const text = item.querySelector('span')!
     if (label) text.textContent = label
     item.setAttribute('aria-label', text.textContent!)
+    if (!glyph) {
+      const logo = new Image(22, 19)
+      logo.src = import.meta.env.BASE_URL + 'iiif-logo.png'
+      logo.alt = ''
+      logo.draggable = false
+      item.prepend(logo)
+      return
+    }
     item.querySelector('svg')?.remove()
     item.prepend(createElement(glyph, { width: 19, height: 19, 'stroke-width': 1.7, 'aria-hidden': 'true' }))
     if (item.matches(':hover, :focus-visible')) hint.textContent = text.textContent
