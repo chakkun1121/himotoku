@@ -35,3 +35,27 @@ test('ファイル起動、複数選択、再起動時の受信と解除', async
   launch!({files: [handle('別.png')]})
   expect(opens.length).toBe(2)
 })
+
+test('スマホの横向き指定とファイル共有', async () => {
+  const manifest = await Bun.file('public/manifest.webmanifest').json()
+  expect(manifest.orientation).toBe('landscape')
+  expect(manifest.share_target.method).toBe('POST')
+  expect(manifest.share_target.params.files[0].name).toBe('images')
+})
+
+test('Android から分割された複数画像を受け取る', async () => {
+  const {receiveImages} = await import('../src/adapters/android')
+  const {port1, port2} = new MessageChannel()
+  const result = receiveImages(port1)
+  for (const name of ['絵巻.png','続き.png']) {
+    port2.postMessage(JSON.stringify({name, type:'image/png'}))
+    port2.postMessage(btoa('first'))
+    port2.postMessage(btoa('second'))
+    port2.postMessage('file-end')
+  }
+  port2.postMessage('done')
+  const files = await result
+  expect(files.map(f => f.name)).toEqual(['絵巻.png','続き.png'])
+  expect(await files[0].text()).toBe('firstsecond')
+  port2.close()
+})

@@ -8,6 +8,15 @@
   "display": "standalone",
   "background_color": "#fcfaf2",
   "theme_color": "#fcfaf2",
+  "orientation": "landscape",
+  "share_target": {
+    "action": "./share",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "files": [{ "name": "images", "accept": ["image/jpeg", "image/png", "image/webp", "image/gif"] }]
+    }
+  },
   "launch_handler": { "client_mode": "focus-existing" },
   "file_handlers": [
     {
