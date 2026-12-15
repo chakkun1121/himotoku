@@ -97,3 +97,7 @@ himotoku 'https://emuseum.nich.go.jp/iiifapi/100958000/manifest.json'
 ### Android
 
 JDK、Android SDK・NDK、Rustup を用意し、`JAVA_HOME`、`ANDROID_HOME`、`NDK_HOME` を設定します。SDK と NDK は利用規約を確認し同意した環境で使用してください。`bun run build:android` は Tauri の Android プロジェクトを初期化し、ARM64 のデバッグ用 APK を `artifacts/` に出力します。画像処理は Web 版と同じ方式です。
+
+## GitHub での配布
+
+開発ブランチは `dev` です。`main` に変更を反映すると [GitHub Actions](https://github.com/chakkun1121/himotoku/actions/workflows/release.yml) がビルドとテストを実行します。すべて成功すると [Releases](https://github.com/chakkun1121/himotoku/releases) に `build-実行番号` というタグで Linux amd64 の deb、PWA の ZIP、Android ARM64 のデバッグ APK、照合用の SHA256SUMS を公開します。デバッグ APK は動作確認用で、ビルド間で署名鍵の継続性は保証されません。

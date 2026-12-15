@@ -1,0 +1,93 @@
+name: Build and release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [linux, web, android]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - name: Install Linux build dependencies
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev build-essential pkg-config
+      - uses: actions/cache@v6
+        if: matrix.platform != 'web'
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: cargo-v1-${{ matrix.platform }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+      - name: Test and package Linux
+        if: matrix.platform == 'linux'
+        run: |
+          cargo test --locked --lib --manifest-path src-tauri/Cargo.toml
+          bun run build:deb
+          mkdir -p artifacts
+          cp src-tauri/target/release/bundle/deb/*.deb artifacts/
+      - name: Test and package PWA
+        if: matrix.platform == 'web'
+        run: |
+          bun test
+          bun run build:pwa
+          test -s dist/sw.js
+          mkdir -p artifacts
+          (cd dist && zip -qr ../artifacts/himotoku-pwa.zip .)
+      - name: Build Android ARM64 with the runner's SDK and NDK
+        if: matrix.platform == 'android'
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export NDK_HOME="$ANDROID_NDK_HOME"
+          bun run build:android
+          mv artifacts/*.apk artifacts/himotoku-arm64-debug.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.platform }}
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Publish this main commit
+        working-directory: packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="build-${GITHUB_RUN_NUMBER}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists"
+            exit 0
+          fi
+          sha256sum -- *.deb *.zip *.apk > SHA256SUMS
+          gh release create "$tag" --target "$GITHUB_SHA" --title "himotoku #$GITHUB_RUN_NUMBER" \
+            --notes "Linux amd64、PWA、Android ARM64 動作確認用デバッグ APK。ビルド元 $GITHUB_SHA" \
+            -- *.deb *.zip *.apk SHA256SUMS
