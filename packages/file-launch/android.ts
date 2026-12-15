@@ -1,7 +1,4 @@
-import type { BackendAdapter } from '../../packages/core'
-import { BrowserFallbackAdapter } from './browser'
-
-export function receiveImages(port: MessagePort) {
+export function receiveFiles(port: MessagePort) {
   return new Promise<File[]>((resolve, reject) => {
     const files: File[] = []
     let info: { name: string, type: string } | undefined
@@ -35,21 +32,4 @@ export function receiveImages(port: MessagePort) {
       } catch { fail() }
     }
   })
-}
-
-export class AndroidAdapter extends BrowserFallbackAdapter {
-  onDrop: NonNullable<BackendAdapter['onDrop']> = async open => {
-    const host = window as Window & { himotokuReady?: boolean }
-    const receive = (event: MessageEvent) => {
-      const port = event.ports[0]
-      if (event.data === 'himotoku-files' && port && event.source === null)
-        open(async () => this.open(await receiveImages(port)))
-    }
-    window.addEventListener('message', receive)
-    host.himotokuReady = true
-    return () => {
-      delete host.himotokuReady
-      window.removeEventListener('message', receive)
-    }
-  }
 }

@@ -1,17 +1,26 @@
 from pathlib import Path
-import shutil
+import json
+import re
 import xml.etree.ElementTree as ET
 
 root = Path('src-tauri/gen/android/app/src/main')
 activity, = root.rglob('MainActivity.kt')
-shutil.copyfile('android/MainActivity.kt', activity)
+config = json.loads(Path('public/manifest.webmanifest').read_text())
+types = list(config['file_handlers'][0]['accept'])
+if not types or not all(re.fullmatch(r'[a-z0-9.+-]+/[a-z0-9.+-]+', t) for t in types):
+    raise ValueError('Invalid file types')
+package = re.search(r'^package (.+)$', activity.read_text(), re.MULTILINE)[1]
+template = Path(__file__).with_name('MainActivity.kt.in').read_text()
+activity.write_text(template.replace('__PACKAGE__', package)
+                    .replace('__MIME_TYPES__', ', '.join(map(json.dumps, types))))
 ns = 'http://schemas.android.com/apk/res/android'
 ET.register_namespace('android', ns)
 manifest = root / 'AndroidManifest.xml'
 doc = ET.parse(manifest)
 name = f'{{{ns}}}name'
 main = doc.find(f"./application/activity[@{name}='.MainActivity']")
-main.set(f'{{{ns}}}screenOrientation', 'sensorLandscape')
+orientation = {'landscape': 'sensorLandscape', 'portrait': 'sensorPortrait'}
+main.set(f'{{{ns}}}screenOrientation', orientation.get(config.get('orientation'), 'unspecified'))
 for action in ('VIEW', 'SEND', 'SEND_MULTIPLE'):
     value = 'android.intent.action.' + action
     for old in main.findall('intent-filter'):
@@ -20,8 +29,8 @@ for action in ('VIEW', 'SEND', 'SEND_MULTIPLE'):
     intent = ET.SubElement(main, 'intent-filter')
     ET.SubElement(intent, 'action', {name: value})
     ET.SubElement(intent, 'category', {name: 'android.intent.category.DEFAULT'})
-    for fmt in ('jpeg', 'png', 'webp', 'gif'):
-        attrs = {f'{{{ns}}}mimeType': 'image/' + fmt}
+    for fmt in types:
+        attrs = {f'{{{ns}}}mimeType': fmt}
         if action == 'VIEW':
             attrs[f'{{{ns}}}scheme'] = 'content'
         ET.SubElement(intent, 'data', attrs)

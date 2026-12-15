@@ -9,7 +9,7 @@ rustup target add aarch64-linux-android
 if [ ! -f src-tauri/gen/android/gradlew ]; then
   bun run tauri android init --ci --skip-targets-install
 fi
-python3 scripts/android-manifest.py
+python3 packages/file-launch/android.py
 bun run tauri android build --apk --target aarch64 --debug --ci
 mkdir -p artifacts
 find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' -exec cp '{}' artifacts/ \;

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { PwaAdapter } from '../src/adapters/pwa'
+import { FileAdapter } from '../src/adapters/pwa'
 import type { OpenedImage } from '../packages/core'
 
 test('PWA は一つのウィンドウで対応形式を受け取る', async () => {
@@ -14,12 +14,15 @@ test('PWA は一つのウィンドウで対応形式を受け取る', async () =
 test('ファイル起動、複数選択、再起動時の受信と解除', async () => {
   const handle = (name: string) => ({ getFile: async () => new File([], name) })
   let launch: (params: { files?: ReturnType<typeof handle>[] }) => void
-  class Viewer extends PwaAdapter {
+  class Viewer extends FileAdapter {
     protected override async decode() {
       return { naturalWidth: 10, naturalHeight: 20 } as HTMLImageElement
     }
   }
-  const viewer = new Viewer({ setConsumer(callback) { launch = callback } })
+  const viewer = new Viewer('web', {
+    location: {href:'https://example.test/'}, navigator: {},
+    launchQueue: { setConsumer(callback: typeof launch) { launch = callback } }
+  } as unknown as Window)
   const opens: Promise<OpenedImage | undefined>[] = []
   const dispose = await viewer.onDrop(load => opens.push(load()))
   launch!({})
@@ -44,9 +47,9 @@ test('スマホの横向き指定とファイル共有', async () => {
 })
 
 test('Android から分割された複数画像を受け取る', async () => {
-  const {receiveImages} = await import('../src/adapters/android')
+  const {receiveFiles} = await import('../packages/file-launch/android')
   const {port1, port2} = new MessageChannel()
-  const result = receiveImages(port1)
+  const result = receiveFiles(port1)
   for (const name of ['絵巻.png','続き.png']) {
     port2.postMessage(JSON.stringify({name, type:'image/png'}))
     port2.postMessage(btoa('first'))
@@ -58,4 +61,25 @@ test('Android から分割された複数画像を受け取る', async () => {
   expect(files.map(f => f.name)).toEqual(['絵巻.png','続き.png'])
   expect(await files[0].text()).toBe('firstsecond')
   port2.close()
+})
+
+test('実行環境の判定とデスクトップ固有のファイル参照を維持する', async () => {
+  const { platform, listenForFiles } = await import('../packages/file-launch')
+  expect(platform(true, 'Android')).toBe('android')
+  expect(platform(false, 'Android')).toBe('web')
+  expect(platform(true, 'Linux')).toBe('desktop')
+  let result: Promise<number> | undefined
+  let disposed = false
+  const stop = await listenForFiles<number>({
+    platform: 'desktop',
+    files: async () => { throw Error('unreachable') },
+    open: load => { result = load() },
+    desktop: async open => {
+      open(async () => 42)
+      return () => { disposed = true }
+    }
+  })
+  expect(await result).toBe(42)
+  stop()
+  expect(disposed).toBe(true)
 })

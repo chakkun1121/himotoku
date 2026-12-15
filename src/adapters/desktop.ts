@@ -1,3 +1,4 @@
+import { listenForFiles } from '../../packages/file-launch'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { openIIIF } from '../../packages/ui/iiif'
 import { join, original, type Edit, type Format } from '../../packages/core/edit'
@@ -72,7 +73,12 @@ export class TauriDesktopAdapter extends BrowserFallbackAdapter {
   }
 
   onDrop(callback: (load: () => Promise<OpenedImage | undefined>) => void) {
-    return listen('image-dropped', () => callback(() => this.folder('drop')))
+    return listenForFiles({
+      platform: 'desktop',
+      open: callback,
+      files: files => this.open(files),
+      desktop: open => listen('image-dropped', () => open(() => this.folder('drop')))
+    })
   }
 
   async startupImage() {
