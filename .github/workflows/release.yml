@@ -85,59 +85,52 @@ jobs:
     runs-on: ubuntu-24.04
     concurrency: github-pages
     permissions:
-      contents: write
       pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: gh-pages
-          path: site
       - uses: actions/download-artifact@v8
         with:
           name: web
-      - name: Publish the tested ZIP to GitHub Pages
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          if [[ "$(git -C site ls-remote origin refs/heads/main | cut -f1)" != "$GITHUB_SHA" ]]; then
-            echo "Skipping outdated build"
-            exit 0
-          fi
-          unzip -q himotoku-pwa.zip -d public
-          rsync -a --delete --exclude=.git --exclude=.nojekyll public/ site/
-          cd site
-          git add -A
-          if ! git diff --cached --quiet; then
-            git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Publish PWA from $GITHUB_SHA"
-            git push origin HEAD:gh-pages
-          fi
-          # GITHUB_TOKEN pushes do not trigger the branch publisher automatically.
-          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+      - run: unzip -q himotoku-pwa.zip -d site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - uses: actions/deploy-pages@v5
+        id: deployment
 
   release:
     needs: [build, web]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: build-${{ github.run_number }}
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
+          pattern: '{linux,web,android}'
           path: packages
           merge-multiple: true
-      - name: Publish this main commit
+      - name: Verify release files
         working-directory: packages
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+        run: sha256sum -- *.deb *.zip *.apk > SHA256SUMS
+      - name: Tag the tested commit
+        run: git push origin "$GITHUB_SHA:refs/tags/$TAG"
+      - name: Create release and upload packages
+        working-directory: packages
         run: |
-          set -euo pipefail
-          tag="build-${GITHUB_RUN_NUMBER}"
-          if gh release view "$tag" >/dev/null 2>&1; then
-            echo "Release $tag already exists"
+          if gh release view "$TAG" --json isDraft --jq '.isDraft' | grep -qx false; then
+            echo "Release $TAG already exists"
             exit 0
           fi
-          sha256sum -- *.deb *.zip *.apk > SHA256SUMS
-          gh release create "$tag" --target "$GITHUB_SHA" --title "himotoku #$GITHUB_RUN_NUMBER" \
+          gh release create "$TAG" --verify-tag --title "himotoku #$GITHUB_RUN_NUMBER" \
             --notes "Linux amd64、PWA、Android ARM64 動作確認用デバッグ APK。ビルド元 $GITHUB_SHA" \
-            -- *.deb *.zip *.apk SHA256SUMS
+            *.deb *.zip *.apk SHA256SUMS 2> "$RUNNER_TEMP/release.log" || {
+              echo "::error::$(tail -1 "$RUNNER_TEMP/release.log")"
+              exit 1
+            }

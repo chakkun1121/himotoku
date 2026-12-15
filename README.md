@@ -104,4 +104,4 @@ JDK、Android SDK・NDK、Rustup を用意し、`JAVA_HOME`、`ANDROID_HOME`、`
 
 [ブラウザーで開く](https://chakkun1121.github.io/himotoku/)
 
-PWA のテストとビルドが成功した時点で、ほかのプラットフォームを待たずに配布用 ZIP の内容を GitHub Pages に反映します。`gh-pages` は生成物専用です。ソースの変更は `dev` で行ってください。
+PWA のテストとビルドが成功した時点で、ほかのプラットフォームを待たずに配布用 ZIP の内容を GitHub Pages に反映します。公開元は `main` で、GitHub Actions の `github-pages` 環境からデプロイします。ソースの変更は `dev` で行ってください。
