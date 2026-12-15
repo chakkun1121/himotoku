@@ -98,6 +98,7 @@ jobs:
     runs-on: ubuntu-24.04
     concurrency: github-pages
     permissions:
+      actions: read
       pages: write
       id-token: write
     environment:
@@ -111,6 +112,19 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
+      - name: Wait for the Pages artifact to be visible
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in {1..12}; do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" \
+              --jq '.artifacts[] | select(.expired == false) | .name' | grep -qx github-pages; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Pages artifact was not indexed"
+          exit 1
       - uses: actions/deploy-pages@v5
         id: deployment
 
