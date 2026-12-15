@@ -129,8 +129,7 @@
 .himotoku .toggle {
   position: absolute;
   right: 100%;
-  top: 50%;
-  transform: translateY(-50%);
+  bottom: 16px;
   width: 24px;
   height: 30px;
   font-size: 16px;
@@ -172,3 +171,4 @@
   z-index: -1;
   background: radial-gradient(ellipse, var(--paper) 35%, transparent 72%);
 }
+.himotoku nav button:disabled { opacity: .38; cursor: default; color: inherit }

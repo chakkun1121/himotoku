@@ -1,6 +1,32 @@
-export type OpenedImage = { image: HTMLImageElement, name: string }
+export type OpenedImage = {
+  image: HTMLImageElement
+  name: string
+  gallery?: Gallery
+  position?: number
+}
+
+const natural = new Intl.Collator('ja', { numeric: true })
+
+export class Gallery {
+  readonly order: number[]
+  readonly start: number
+
+  constructor(readonly names: string[], private read: (index: number) => Promise<HTMLImageElement>) {
+    this.order = names.map((_, i) => i).sort((a, b) =>
+      natural.compare(names[a], names[b]) || names[a].localeCompare(names[b]))
+    this.start = this.order.indexOf(0)
+  }
+
+  async at(position: number): Promise<OpenedImage | undefined> {
+    const index = this.order[position]
+    if (index === undefined) return
+    const image = await this.read(index)
+    return { image, name: this.names[index], gallery: this, position }
+  }
+}
 
 export interface BackendAdapter {
+  onDrop?(callback: (load: () => Promise<OpenedImage | undefined>) => void): Promise<() => void>
   launchImage?(): Promise<OpenedImage | undefined>
   startupImage?(): Promise<Blob | undefined>
   open(file?: File): Promise<OpenedImage | undefined>

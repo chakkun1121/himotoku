@@ -16,7 +16,7 @@
         "title": "himotoku",
         "width": 1120,
         "height": 720,
-        "dragDropEnabled": false
+        "dragDropEnabled": true
       }
     ],
     "security": {

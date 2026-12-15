@@ -1,7 +1,7 @@
-import type { BackendAdapter } from '../../packages/core'
+import type { BackendAdapter, OpenedImage } from '../../packages/core'
 
 export class BrowserFallbackAdapter implements BackendAdapter {
-  async open(file?: File) {
+  async open(file?: File): Promise<OpenedImage | undefined> {
     if (!file) {
       file = await new Promise<File | undefined>(resolve => {
         const input = document.createElement('input')
@@ -13,11 +13,15 @@ export class BrowserFallbackAdapter implements BackendAdapter {
       })
     }
     if (!file) return
+    return { image: await this.decode(file), name: file.name }
+  }
+
+  protected async decode(file: Blob) {
     const image = new Image()
     image.src = URL.createObjectURL(file)
     try {
       await image.decode()
-      return { image, name: file.name }
+      return image
     } finally {
       URL.revokeObjectURL(image.src)
     }

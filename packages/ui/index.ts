@@ -15,12 +15,14 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     <button class="toggle" aria-expanded="true" aria-label="道具を隠す"><span>&gt;</span></button>
     <nav aria-label="道具">
       <button class="open"><span>開く</span></button>
+      <button class="next" hidden><span>次へ</span></button>
+      <button class="prev" hidden><span>前へ</span></button>
       <button class="reset"><span>巻頭へ</span></button>
       <button class="theme"><span>夜咄</span></button>
       <button class="help" aria-expanded="false"><span>手引き</span></button>
     </nav>
     </div>
-    <aside hidden>下へ回すか左矢印で進む<br>上へ回すか右矢印で戻る<br>紙をつかんで移動<br>＋と－で拡大・縮小<br>空白キーで進む<br>巻頭へ戻るにはＨｏｍｅ</aside>
+    <aside hidden>左矢印で進む・右矢印で戻る<br>単体画像は上で拡大・下で縮小<br>絵巻は下で進む・上で戻る<br>紙をつかんで移動<br>＋と－で拡大・縮小<br>空白キーで進む<br>初期表示に戻るにはＨｏｍｅ</aside>
     <output></output>
     <div role="alert"></div>`
   const get = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!
@@ -47,17 +49,22 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   })
 
   let view: Viewport | undefined
-  let picture: HTMLImageElement | undefined
+  let current: OpenedImage | undefined
+  let requested = 0
+  const next = get<HTMLButtonElement>('.next')
+  const prev = get<HTMLButtonElement>('.prev')
   let animation = 0, serial = 0
   let cursor: { x: number, y: number } | undefined
   let drag: { id: number, x: number, y: number, time: number } | undefined
   let vx = 0, vy = 0
 
   function draw() {
-    if (!view || !picture) return
+    if (!view || !current) return
     ctx.clearRect(0, 0, root.clientWidth, root.clientHeight)
-    ctx.drawImage(picture, view.x, view.y, view.w, view.h)
-    status.textContent = view.isScroll ? (view.progress * 100).toFixed(1) + '％' : ''
+    ctx.drawImage(current.image, view.x, view.y, view.w, view.h)
+    const count = current.gallery?.names.length ?? 0
+    status.textContent = view.isScroll ? (view.progress * 100).toFixed(1) + '％'
+      : count > 1 ? `${(current.position ?? 0) + 1}／${count}` : ''
   }
   function resize() {
     const { clientWidth: w, clientHeight: h } = root
@@ -72,9 +79,14 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   observer.observe(root)
   function stop() { cancelAnimationFrame(animation) }
   function reset() {
-    if (!picture) return
+    if (!current) return
+    const picture = current.image
     stop()
     view = new Viewport(root.clientWidth, root.clientHeight, picture.naturalWidth / picture.naturalHeight)
+    const count = current.gallery?.names.length ?? 0
+    next.hidden = prev.hidden = view.isScroll || count < 2
+    next.disabled = current.position === count - 1
+    prev.disabled = current.position === 0
     get('.reset span').textContent = view.isScroll ? '巻頭へ' : '全体'
     resize()
   }
@@ -98,7 +110,8 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     try {
       const result = await load()
       if (!result || signal.aborted || serial !== request) return
-      picture = result.image
+      current = result
+      requested = result.position ?? 0
       get('.cover').hidden = true
       get('.help').setAttribute('aria-expanded', 'false')
       help.hidden = true
@@ -106,9 +119,28 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       reset()
       onOpen?.(result.name)
     } catch {
-      if (request === serial) message.textContent = '画像を読み込めませんでした'
+      if (request === serial && !signal.aborted) {
+        message.textContent = '画像を読み込めませんでした'
+      }
     }
   }
+  function step(direction: 1 | -1) {
+    if (!view) return
+    stop()
+    if (view.isScroll) {
+      view.move(direction * view.width * .65)
+      draw()
+      return
+    }
+    const gallery = current?.gallery
+    const target = requested + direction
+    if (!gallery || target < 0 || target >= gallery.names.length) return
+    requested = target
+    void open(() => gallery.at(target))
+  }
+  next.onclick = () => step(1)
+  prev.onclick = () => step(-1)
+  const unlisten = backend.onDrop?.(open)
   if (backend.launchImage) void open(backend.launchImage.bind(backend))
   root.querySelectorAll<HTMLButtonElement>('.open').forEach(b => b.onclick = () => open(() => backend.open()))
   get('.reset').onclick = reset
@@ -135,8 +167,9 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     stop()
     cursor = { x: e.offsetX, y: e.offsetY }
     const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? view.width : 1
-    if (e.ctrlKey) zoom(Math.exp(-e.deltaY * unit / 500))
-    else view.move((Math.abs(e.deltaX) > Math.abs(e.deltaY) ? -e.deltaX : e.deltaY) * unit)
+    const horizontal = Math.abs(e.deltaX) > Math.abs(e.deltaY)
+    if (e.ctrlKey || (!view.isScroll && !horizontal)) zoom(Math.exp(-e.deltaY * unit / 500))
+    else view.move((horizontal ? -e.deltaX : e.deltaY) * unit)
     draw()
   }
   window.addEventListener('keydown', e => {
@@ -151,8 +184,8 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     if (!view || (e.key === ' ' && root.querySelector('button:focus-visible'))) return
     stop()
     switch (e.key) {
-      case 'ArrowLeft': case ' ': view.move(view.width * .65); break
-      case 'ArrowRight': view.move(-view.width * .65); break
+      case 'ArrowLeft': case ' ': e.preventDefault(); step(1); return
+      case 'ArrowRight': e.preventDefault(); step(-1); return
       case '+': case '=': zoom(1.25); break
       case '-': zoom(.8); break
       case 'Home': reset(); break
@@ -200,6 +233,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   }
   return () => {
     events.abort()
+    void unlisten?.then(dispose => dispose())
     if (coverUrl) URL.revokeObjectURL(coverUrl)
     root.style.removeProperty('--startup-image')
     observer.disconnect()

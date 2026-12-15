@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { Viewport, inertia } from '../packages/core'
+import { Gallery, Viewport, inertia } from '../packages/core'
 
 test('右端から左端まで移動し、リサイズしても進行率を維持', () => {
   const v = new Viewport(800, 400, 10)
@@ -43,4 +43,19 @@ test('縦横比８から絵巻として右端に合わせる', () => {
   expect(v.isScroll).toBe(true)
   expect(v.h).toBe(600)
   expect(v.x + v.w).toBe(800)
+})
+
+test('開いた画像から自然順に前後へ移動し、範囲外は読み込まない', async () => {
+  const reads: number[] = []
+  const gallery = new Gallery(['場面2.jpg', '場面10.jpg', '場面1.jpg'], async index => {
+    reads.push(index)
+    return {} as HTMLImageElement
+  })
+  expect(gallery.start).toBe(1)
+  expect((await gallery.at(gallery.start))?.name).toBe('場面2.jpg')
+  expect((await gallery.at(gallery.start + 1))?.name).toBe('場面10.jpg')
+  expect((await gallery.at(gallery.start - 1))?.name).toBe('場面1.jpg')
+  expect(await gallery.at(-1)).toBeUndefined()
+  expect(await gallery.at(3)).toBeUndefined()
+  expect(reads).toEqual([0, 1, 2])
 })
