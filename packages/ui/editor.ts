@@ -1,0 +1,258 @@
+import { join, level, original, selection, type Edit, type Point, type Format } from '../core/edit'
+import type { BackendAdapter, OpenedImage, Viewport } from '../core'
+import type { Raster } from '../core/raster'
+import type { TilePainter } from './tiles'
+
+const button = (key: string, label: string) => `<button class="${key}"><span>${label}</span></button>`
+const number = (key: string, label: string) => `<label>${label}<input class="${key}" inputmode="decimal" value="0"></label>`
+
+export const editTools = button('combine','連結')+button('editing','編集')+button('saving','保存')
+export const editDrawers = `
+<aside class="drawer combine-panel" hidden>
+  ${button('plain','並べる')}${button('align','重なり補正')}${button('separate','解除')}
+</aside>
+<aside class="drawer editing-panel" hidden>
+  ${button('level','二点水平')}${number('degrees','角度')}
+  <input type="range" class="angle" min="-5" max="5" step="0.01" value="0" aria-label="微調整">
+  ${button('grid','方眼')}${button('trim','自動余白除去')}${button('crop','範囲指定')}
+  ${number('top','上')}${number('bottom','下')}${number('left','左')}${number('right','右')}
+  ${button('cut','余白適用')}${button('undo','元に戻す')}
+  <section class="seams" hidden>
+    ${number('pair','継ぎ目')}${number('overlap','重なり幅')}${number('offset','上下差')}
+    ${button('adjust','補正適用')}
+  </section>
+</aside>
+<aside class="drawer saving-panel" hidden>
+  ${button('format','PNG')}<label>品質<input class="quality" type="range" min="1" max="100" value="92"></label>
+  ${button('all','全体保存')}${button('visible','表示範囲')}${button('scene','範囲指定')}
+</aside>`
+
+export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: () => void,
+  reset: () => void, viewport: () => Viewport | undefined, closeOthers: () => void) {
+  const el = (name: string) => root.querySelector<HTMLElement>('.'+name)!
+  const input = (name: string) => el(name) as HTMLInputElement
+  const message = root.querySelector<HTMLElement>('[role=alert]')!
+  let opened: OpenedImage
+  let image: Raster
+  let edit: Edit
+  let mode = ''
+  let first: Point | undefined, last: Point | undefined
+  let grid = false, format: Format = 'png'
+  let version = 0
+  const panels = ['combine','editing','saving']
+  const close = () => {
+    panels.forEach(name => { el(name+'-panel').hidden = true })
+  }
+  function cancel() {
+    mode = ''
+    first = last = undefined
+    message.textContent = ''
+    root.classList.remove('selecting')
+  }
+  function bind(name: string, run: () => void | Promise<void>) {
+    el(name).onclick = async () => {
+      message.textContent = ''
+      try { await run() } catch (e) { message.textContent = String(e) }
+    }
+  }
+  for (const name of panels) bind(name, () => {
+    const panel = el(name+'-panel')
+    const show = panel.hidden
+    cancel()
+    closeOthers()
+    close()
+    panel.hidden = !show
+  })
+
+  function sync() {
+    input('degrees').value = String(+edit.angle.toFixed(2))
+    input('angle').value = String(edit.angle)
+    input('left').value = String(edit.x)
+    input('top').value = String(edit.y)
+    input('bottom').value = String(image.naturalHeight - edit.y - edit.h)
+    input('right').value = String(image.naturalWidth - edit.x - edit.w)
+  }
+  function setImage(value: Raster) {
+    version++
+    image = value
+    edit = original(image)
+    cancel()
+    grid = false
+    sync()
+    el('combine').hidden = !backend.join || !opened.gallery || opened.gallery.names.length < 2 || !opened.image.source
+    el('trim').hidden = !backend.trim || !image.source
+    el('saving').hidden = !backend.save
+    el('separate').hidden = !image.layers
+    el('seams').hidden = !image.seams
+    input('pair').value = '1'
+    if (image.seams) updatePair()
+    close()
+  }
+  function load(value: OpenedImage) {
+    opened = value
+    setImage(value.image)
+  }
+  async function combine(align: boolean) {
+    const id = version
+    message.textContent = align ? '継ぎ目を計算中' : '連結中'
+    const joined = await backend.join!(opened, align)
+    if (id !== version) return
+    setImage(joined)
+    reset()
+  }
+  bind('plain', () => combine(false))
+  bind('align', () => combine(true))
+  bind('separate', () => { setImage(opened.image); reset() })
+  function read(name: string) {
+    const result = Number(input(name).value)
+    if (!Number.isFinite(result)) throw new Error('数値を入力してください')
+    return result
+  }
+  const pair = () => Math.trunc(read('pair')) - 1
+  function updatePair() {
+    const index = pair()
+    if (!image.seams?.[index]) throw new Error('継ぎ目の番号を確認してください')
+    const [width,dy] = image.seams[index]
+    input('overlap').value = String(width)
+    input('offset').value = String(dy)
+  }
+  function centerPair() {
+    const view = viewport()
+    if (!view || !image.layers) return
+    const boundary = image.layers[pair()].x
+    view.offset = view.range + view.width / 2 - (boundary-edit.x) * view.w / edit.w
+    view.move(0)
+    draw()
+  }
+  input('pair').onchange = () => {
+    try { updatePair(); centerPair() } catch(e) { message.textContent = String(e) }
+  }
+  bind('adjust', () => {
+    const i = pair()
+    const layers = image.layers!
+    const w = Math.round(read('overlap')), dy = Math.round(read('offset'))
+    if (!image.seams?.[i] || w < 0 || w >= Math.min(layers[i].w,layers[i+1].w) || Math.abs(dy) >= layers[i].h)
+      throw new Error('継ぎ目の指定を確認してください')
+    const seams = image.seams.slice()
+    seams[i] = [w,dy]
+    const old = edit
+    image = join(layers.map(l=>l.image), seams)
+    edit = {...original(image), angle:old.angle}
+    sync()
+    reset()
+    centerPair()
+  })
+  function rotate(value: number) {
+    edit.angle = Math.round(value*100)/100
+    sync()
+    draw()
+  }
+  input('degrees').onchange = () => {
+    try { rotate(read('degrees')) } catch(e) { message.textContent = String(e) }
+  }
+  input('angle').oninput = () => rotate(read('angle'))
+  bind('grid', () => { grid = !grid; draw() })
+  bind('undo', () => { edit = original(image); grid = false; sync(); reset() })
+  function crop(value: Edit) { edit = value; sync(); reset(); close() }
+  bind('trim', async () => {
+    const id = version
+    const rect = await backend.trim!(image)
+    if (id === version) crop({...rect, angle:edit.angle})
+  })
+  bind('cut', () => {
+    const [x,y,r,b] = ['left','top','right','bottom'].map(name=>Math.round(read(name)))
+    const w = image.naturalWidth-x-r, h = image.naturalHeight-y-b
+    if (Math.min(x,y,r,b)<0 || w<1 || h<1) throw new Error('余白の指定を確認してください')
+    crop({x,y,w,h,angle:edit.angle})
+  })
+  const formats: Format[] = ['png','webp','jpg','tiff']
+  bind('format', () => {
+    format = formats[(formats.indexOf(format)+1)%formats.length]
+    el('format').querySelector('span')!.textContent = format.toUpperCase()
+  })
+  async function save(area: Edit) {
+    const id = version
+    close()
+    message.textContent = '保存中'
+    const done = await backend.save!(image,area,format,read('quality'))
+    if (id === version) message.textContent = done ? '保存しました' : ''
+  }
+  bind('all', () => save(edit))
+  function point(p: Point) {
+    const v = viewport()!
+    return { x:(p.x-v.x)*edit.w/v.w, y:(p.y-v.y)*edit.h/v.h }
+  }
+  bind('visible', () => {
+    const v = viewport()!
+    return save(selection(edit,point({x:0,y:0}),point({x:v.width,y:v.height})))
+  })
+  for (const name of ['crop','scene','level']) bind(name, () => {
+    cancel()
+    close()
+    mode = name
+    root.classList.add('selecting')
+    message.textContent = name==='level' ? '水平にする二点を選択' : '範囲をドラッグ'
+  })
+  function pointer(e: PointerEvent) {
+    if (!mode) return false
+    const p={x:e.offsetX,y:e.offsetY}
+    if (e.type==='pointercancel') { cancel(); draw(); return true }
+    if (e.type==='pointerdown') {
+      if (mode==='level' && first) {
+        try { rotate(edit.angle+level(first,p)); cancel() } catch(e) { message.textContent = String(e) }
+      } else first = p
+    } else if (first && e.type==='pointermove') last = p
+    else if (first && mode!=='level' && e.type==='pointerup') {
+      const start = first, action = mode
+      cancel()
+      try {
+        const rect = selection(edit,point(start),point(p))
+        if (action==='crop') crop(rect)
+        else void save(rect).catch(e=>{message.textContent=String(e)})
+      } catch(e) {message.textContent=String(e)}
+    }
+    draw()
+    return true
+  }
+  function paint(ctx:CanvasRenderingContext2D, v:Viewport, painter: TilePainter) {
+    ctx.save()
+    ctx.translate(v.x,v.y)
+    const scale=v.w/edit.w
+    ctx.scale(scale,scale)
+    ctx.beginPath()
+    ctx.rect(0,0,edit.w,edit.h)
+    ctx.clip()
+    const cx=image.naturalWidth/2, cy=image.naturalHeight/2
+    ctx.translate(cx-edit.x,cy-edit.y)
+    ctx.rotate(edit.angle*Math.PI/180)
+    ctx.translate(-cx,-cy)
+    if (image.layers) {
+      for (const l of image.layers) {
+        ctx.save()
+        ctx.translate(l.x,l.y)
+        ctx.scale(l.w/l.image.naturalWidth,l.h/l.image.naturalHeight)
+        painter.paint(ctx,l.image)
+        ctx.restore()
+      }
+    } else painter.paint(ctx,image)
+    ctx.restore()
+    ctx.save()
+    if (grid) {
+      ctx.strokeStyle='#777a'
+      ctx.beginPath()
+      for (let x=0;x<v.width;x+=48){ctx.moveTo(x,0);ctx.lineTo(x,v.height)}
+      for (let y=0;y<v.height;y+=48){ctx.moveTo(0,y);ctx.lineTo(v.width,y)}
+      ctx.stroke()
+    }
+    if (first) {
+      ctx.strokeStyle='#cc3f1b'
+      ctx.lineWidth=2
+      ctx.strokeRect(first.x-3,first.y-3,6,6)
+      if (last && mode==='level') {
+        ctx.beginPath(); ctx.moveTo(first.x,first.y);ctx.lineTo(last.x,last.y);ctx.stroke()
+      } else if (last) ctx.strokeRect(first.x,first.y,last.x-first.x,last.y-first.y)
+    }
+    ctx.restore()
+  }
+  return { close, cancel, load, pointer, paint, get image(){return image}, get edit(){return edit} }
+}

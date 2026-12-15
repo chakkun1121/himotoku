@@ -1,3 +1,5 @@
+mod align;
+mod edit;
 mod gallery;
 mod raster;
 
@@ -29,6 +31,10 @@ pub fn run() {
             startup_image,
             gallery::open_gallery,
             raster::dimensions,
+            edit::sizes,
+            align::align,
+            edit::auto_trim,
+            edit::export_scene,
             raster::tile
         ])
         .run(tauri::generate_context!())

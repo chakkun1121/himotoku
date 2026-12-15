@@ -185,3 +185,49 @@
   font-variant-numeric: tabular-nums;
 }
 .himotoku output { font-size: 14px; letter-spacing: 0; line-height: 1.25 }
+.himotoku:not(.reading) nav :is(.combine,.editing,.saving) { display:none }
+.himotoku .drawer:not([hidden]), .himotoku .seams:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6em;
+  align-items: center;
+  align-content: flex-start;
+}
+.himotoku .drawer {
+  height: min(560px,94%);
+  padding: 12px;
+  font-size: 18px;
+  z-index: 2;
+}
+.himotoku .drawer button { height:auto; min-height:3em; padding: .45em 0 }
+.himotoku .drawer label { display:flex; align-items:center; gap:8px }
+.himotoku .drawer input { width:2em; height:5em }
+.himotoku .drawer input[type=range] { height:8em; accent-color:var(--red) }
+.himotoku.selecting canvas { cursor:crosshair }
+.himotoku [role=alert] { pointer-events:none }
+.himotoku .loading {
+  position: absolute;
+  z-index: 4;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 20px 12px;
+  border: 1px solid var(--edge);
+  background: var(--paper);
+  box-shadow: 0 4px 18px #0002;
+  font-family: NotoUI, Kouzan, serif;
+  text-orientation: upright;
+  pointer-events: none;
+}
+.himotoku .loading::before {
+  content: '';
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--edge);
+  border-top-color: var(--red);
+  border-radius: 50%;
+  margin-bottom: 12px;
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg) } }

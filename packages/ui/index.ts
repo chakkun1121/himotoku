@@ -1,3 +1,4 @@
+import { createEditor, editTools, editDrawers } from './editor'
 import { TilePainter } from './tiles'
 import { inertia, Viewport, type BackendAdapter, type OpenedImage } from '../core'
 import './viewer.css'
@@ -19,11 +20,13 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       <button class="next" hidden><span>次へ</span></button>
       <button class="prev" hidden><span>前へ</span></button>
       <button class="reset"><span>巻頭へ</span></button>
+      ${editTools}
       <button class="settings" aria-expanded="false"><span>設定</span></button>
       <button class="theme"><span>夜咄</span></button>
       <button class="help" aria-expanded="false"><span>手引き</span></button>
     </nav>
     </div>
+    ${editDrawers}
     <aside class="options" hidden>
       <label>絵巻の縦横比<input class="threshold" type="text" inputmode="decimal" value="8"></label>
       <button class="apply"><span>適用</span></button>
@@ -31,12 +34,14 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       <button class="restore"><span>栞へ</span></button>
     </aside>
     <aside class="guide" hidden>左矢印で進む・右矢印で戻る<br>単体画像は上で拡大・下で縮小<br>絵巻は下で進む・上で戻る<br>紙をつかんで移動<br>＋と－で拡大・縮小<br>空白キーで進む<br>初期表示に戻るにはＨｏｍｅ</aside>
+    <div class="loading" role="status" hidden></div>
     <output></output>
     <div role="alert"></div>`
   const get = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!
   const canvas = get<HTMLCanvasElement>('canvas')
   const ctx = canvas.getContext('2d')!
   const message = get('[role=alert]')
+  const loading = get('.loading')
   const status = get('output')
   const nav = get('nav')
   const help = get('.guide')
@@ -70,15 +75,15 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   let drag: { id: number, x: number, y: number, time: number } | undefined
   let vx = 0, vy = 0
 
+  const editor = createEditor(root,backend,draw,reset,()=>view,()=>{
+    closeOptions()
+    help.hidden = true
+    get('.help').setAttribute('aria-expanded','false')
+  })
   function draw() {
     if (!view || !current) return
     ctx.clearRect(0, 0, root.clientWidth, root.clientHeight)
-    ctx.save()
-    ctx.translate(view.x, view.y)
-    const scale = view.w / current.image.naturalWidth
-    ctx.scale(scale, scale)
-    painter.paint(ctx, current.image)
-    ctx.restore()
+    editor.paint(ctx,view,painter)
     const count = current.gallery?.names.length ?? 0
     status.textContent = view.isScroll ? (view.progress * 100).toFixed(1) + '％'
       : count > 1 ? `${(current.position ?? 0) + 1}／${count}` : ''
@@ -97,9 +102,9 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   function stop() { cancelAnimationFrame(animation) }
   function reset() {
     if (!current) return
-    const picture = current.image
+    const picture = editor.image
     stop()
-    view = new Viewport(root.clientWidth, root.clientHeight, picture.naturalWidth / picture.naturalHeight, Number(localStorage.getItem('himotoku:threshold')) || 8)
+    view = new Viewport(root.clientWidth, root.clientHeight, editor.edit.w / editor.edit.h, picture.layers ? 0 : Number(localStorage.getItem('himotoku:threshold')) || 8)
     const count = current.gallery?.names.length ?? 0
     next.hidden = prev.hidden = view.isScroll || count < 2
     next.disabled = current.position === count - 1
@@ -108,10 +113,12 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     resize()
   }
   function closeOptions() {
+    editor.close()
     options.hidden = true
     get('.settings').setAttribute('aria-expanded','false')
   }
   get('.settings').onclick = () => {
+    editor.close()
     help.hidden = true
     get('.help').setAttribute('aria-expanded','false')
     options.hidden = !options.hidden
@@ -158,12 +165,17 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   async function open(load: () => Promise<OpenedImage | undefined>) {
     const request = ++serial
     message.textContent = ''
-    const busy = window.setTimeout(() => { if (request === serial) message.textContent = '読込中' }, 250)
+    loading.textContent = '読み込み中'
+    backend.progress = percent => {
+      if (request === serial) loading.textContent = percent === 100 ? '描画中' : '読み込み中　'+percent+'％'
+    }
+    const busy = window.setTimeout(() => { if (request === serial) loading.hidden = false }, 160)
     try {
       const result = await load()
       if (request === serial) message.textContent = ''
       if (!result || signal.aborted || serial !== request) return
       current = result
+      editor.load(result)
       requested = result.position ?? 0
       get('.cover').hidden = true
       get('.help').setAttribute('aria-expanded', 'false')
@@ -177,7 +189,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
         message.textContent = '画像を読み込めませんでした'
       }
     }
-    finally { clearTimeout(busy) }
+    finally { clearTimeout(busy); if (request === serial) loading.hidden = true }
   }
   function step(direction: 1 | -1) {
     if (!view) return
@@ -232,6 +244,8 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     if (e.target instanceof HTMLInputElement) return
     if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return
     if (e.key === 'Escape') {
+      editor.cancel()
+      draw()
       closeOptions()
       help.hidden = true
       get('.help').setAttribute('aria-expanded', 'false')
@@ -256,12 +270,13 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     if (!view || drag || e.button !== 0) return
     stop()
     canvas.setPointerCapture(e.pointerId)
+    if (editor.pointer(e)) return
     drag = { id: e.pointerId, x: e.offsetX, y: e.offsetY, time: e.timeStamp }
     vx = vy = 0
   }
   canvas.onpointermove = e => {
     cursor = { x: e.offsetX, y: e.offsetY }
-    if (!drag) return
+    if (editor.pointer(e) || !drag) return
     if (drag.id !== e.pointerId) return
     const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y
     const dt = Math.max(8, e.timeStamp - drag.time)
@@ -271,9 +286,9 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     drag = { id: drag.id, ...cursor, time: e.timeStamp }
     draw()
   }
-  canvas.onpointercancel = () => { drag = undefined }
+  canvas.onpointercancel = e => { editor.pointer(e); drag = undefined }
   canvas.onpointerup = e => {
-    if (drag?.id !== e.pointerId) return
+    if (editor.pointer(e) || drag?.id !== e.pointerId) return
     let last = drag.time
     drag = undefined
     if (e.timeStamp - last > 80 || Math.hypot(vx, vy) < .02) return

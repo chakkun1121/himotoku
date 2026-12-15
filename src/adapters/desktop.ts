@@ -1,5 +1,6 @@
-import type { Region } from '../../packages/core/raster'
-import { invoke } from '@tauri-apps/api/core'
+import { join, original, type Edit, type Format } from '../../packages/core/edit'
+import type { Region, Raster, Source } from '../../packages/core/raster'
+import { Channel, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { Gallery, type OpenedImage } from '../../packages/core'
 import { BrowserFallbackAdapter } from './browser'
@@ -7,6 +8,7 @@ import { BrowserFallbackAdapter } from './browser'
 type Listing = { id: number, names: string[] }
 
 export class TauriDesktopAdapter extends BrowserFallbackAdapter {
+  progress?: (percent: number) => void
   private active?: number
 
   private async folder(source: 'launch' | 'dialog' | 'drop') {
@@ -15,22 +17,31 @@ export class TauriDesktopAdapter extends BrowserFallbackAdapter {
     const { id, names } = listing
     const gallery = new Gallery(names, async index => {
       const source = { id, index }
-      const [naturalWidth, naturalHeight] = await invoke<[number, number]>('dimensions', { source })
-      return {
-        source, naturalWidth, naturalHeight,
-        async tile(region: Region) {
-          const bytes = await invoke<ArrayBuffer>('tile', { source, region })
-          const canvas = document.createElement('canvas')
-          canvas.width = region.w
-          canvas.height = region.h
-          canvas.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(bytes), region.w, region.h), 0, 0)
-          return canvas
-        }
-      }
+      const progress = new Channel<number>()
+      progress.onmessage = this.progress ?? (() => {})
+      const [naturalWidth, naturalHeight] = await invoke<[number, number]>('dimensions', { source, progress })
+      return raster(source, naturalWidth, naturalHeight)
     })
     const opened = await gallery.at(gallery.start)
     if (opened) this.active = id
     return opened
+  }
+
+  async join(opened: OpenedImage, align: boolean) {
+    const id = opened.image.source!.id
+    const sources = opened.gallery!.order.map(index => ({id, index}))
+    const sizes = await invoke<[number,number][]>('sizes',{sources})
+    const seams = align ? await invoke<[number,number][]>('align',{sources})
+      : sources.slice(1).map((): [number,number] => [0,0])
+    return join(sources.map((source,i) => raster(source,...sizes[i])),seams)
+  }
+
+  trim(image: Raster) { return invoke<Edit>('auto_trim',{source:image.source}) }
+
+  save(image: Raster, edit: Edit, format: Format, quality: number) {
+    const layers = (image.layers ?? [{image,...original(image)}]).map(({image,x,y,w,h}) =>
+      ({source:image.source,x,y,w,h}))
+    return invoke<boolean>('export_scene',{layers, edit, format, quality})
   }
 
   launchImage() { return this.folder('launch') }
@@ -51,4 +62,18 @@ export class TauriDesktopAdapter extends BrowserFallbackAdapter {
       : header === 0x52 ? 'image/webp' : 'image/svg+xml'
     return new Blob([bytes], { type })
   }
+}
+
+function raster(source: Source, naturalWidth: number, naturalHeight: number): Raster {
+      return {
+        source, naturalWidth, naturalHeight,
+        async tile(region: Region) {
+          const bytes = await invoke<ArrayBuffer>('tile', { source, region })
+          const canvas = document.createElement('canvas')
+          canvas.width = region.w
+          canvas.height = region.h
+          canvas.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(bytes), region.w, region.h), 0, 0)
+          return canvas
+        }
+      }
 }

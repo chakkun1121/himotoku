@@ -67,3 +67,20 @@ test('巨大画像の右端では見えているタイルだけを列挙する',
   expect(tiles.every(t => t.step === 8 && t.w <= 512 && t.h <= 512 && t.x > 210000)).toBe(true)
   expect(tiles.some(t => t.x + t.w * t.step >= 222675)).toBe(true)
 })
+
+import { join, level, original, selection } from '../packages/core/edit'
+test('連結の先頭は右端、重なりと上下差は各継ぎ目で調整', () => {
+  const a = {naturalWidth:100,naturalHeight:50}
+  const b = {naturalWidth:300,naturalHeight:100}
+  const strip = join([a,b],[[10,-3]])
+  expect(strip.naturalWidth).toBe(240)
+  expect(strip.naturalHeight).toBe(53)
+  expect(strip.layers?.map(l=>[l.x,l.y])).toEqual([[140,3],[0,0]])
+})
+test('水平補正はクリック順に依存せず、切り抜きは原寸座標を保持', () => {
+  const a={x:2,y:3}, b={x:5,y:6}
+  expect(level(a,b)).toBe(-45)
+  expect(level(b,a)).toBe(-45)
+  const edit=original({naturalWidth:12,naturalHeight:24})
+  expect(selection(edit,b,a)).toEqual({x:2,y:3,w:3,h:3,angle:0})
+})

@@ -24,7 +24,69 @@ pub fn reader(path: &Path) -> Result<ImageReader<std::io::BufReader<std::fs::Fil
     Ok(reader)
 }
 
-pub fn decode(path: &Path) -> Result<DynamicImage, String> {
+// For conventional 8-bit RGB(A) scans, expose actual decoded scanline progress.
+// The image crate handles other color models, EXIF transforms and interlacing.
+fn scanlines(
+    path: &Path,
+    progress: &tauri::ipc::Channel<u8>,
+) -> Result<Option<DynamicImage>, String> {
+    let input = std::io::BufReader::with_capacity(
+        256 * 1024,
+        std::fs::File::open(path).map_err(|e| e.to_string())?,
+    );
+    let mut reader = png::Decoder::new_with_limits(input, png::Limits { bytes: usize::MAX })
+        .read_info()
+        .map_err(|e| e.to_string())?;
+    let info = reader.info();
+    if info.interlaced
+        || info.bit_depth != png::BitDepth::Eight
+        || info.exif_metadata.is_some()
+        || info.trns.is_some()
+        || info.animation_control.is_some()
+    {
+        return Ok(None);
+    }
+    let (w, h) = (info.width, info.height);
+    let channels = match info.color_type {
+        png::ColorType::Rgb => 3,
+        png::ColorType::Rgba => 4,
+        _ => return Ok(None),
+    };
+    let mut data = Vec::new();
+    data.try_reserve_exact(reader.output_buffer_size().ok_or("メモリ不足です")?)
+        .map_err(|_| "メモリ不足です")?;
+    let mut last = 0;
+    for y in 1..=h {
+        let row = reader
+            .next_row()
+            .map_err(|e| e.to_string())?
+            .ok_or("画像が不完全です")?;
+        data.extend_from_slice(row.data());
+        let percent = (y as u64 * 100 / h as u64) as u8;
+        if percent > last {
+            let _ = progress.send(percent);
+            last = percent;
+        }
+    }
+    reader.finish().map_err(|e| e.to_string())?;
+    Ok(if channels == 3 {
+        image::RgbImage::from_raw(w, h, data).map(DynamicImage::ImageRgb8)
+    } else {
+        image::RgbaImage::from_raw(w, h, data).map(DynamicImage::ImageRgba8)
+    })
+}
+
+pub fn decode(
+    path: &Path,
+    progress: Option<&tauri::ipc::Channel<u8>>,
+) -> Result<DynamicImage, String> {
+    if let Some(channel) = progress {
+        if reader(path)?.format() == Some(image::ImageFormat::Png) {
+            if let Some(image) = scanlines(path, channel)? {
+                return Ok(image);
+            }
+        }
+    }
     let mut decoder = reader(path)?.into_decoder().map_err(|e| e.to_string())?;
     use image::ImageDecoder;
     let orientation = decoder.orientation().ok();
@@ -37,6 +99,14 @@ pub fn decode(path: &Path) -> Result<DynamicImage, String> {
 
 impl Cache {
     pub fn load(&self, gallery: &Gallery, source: Source) -> Result<Arc<DynamicImage>, String> {
+        self.with_progress(gallery, source, None)
+    }
+    fn with_progress(
+        &self,
+        gallery: &Gallery,
+        source: Source,
+        progress: Option<&tauri::ipc::Channel<u8>>,
+    ) -> Result<Arc<DynamicImage>, String> {
         // Serialize misses so concurrent tile requests don't decode the same scroll twice.
         let mut items = self.0.lock().map_err(|_| "画像を取得できません")?;
         if let Some(i) = items.iter().position(|(key, _)| key == &source) {
@@ -52,7 +122,7 @@ impl Cache {
         {
             items.pop_back();
         }
-        let image = Arc::new(decode(&path)?);
+        let image = Arc::new(decode(&path, progress)?);
         items.push_front((source, image.clone()));
         Ok(image)
     }
@@ -63,8 +133,11 @@ pub async fn dimensions(
     gallery: State<'_, Gallery>,
     cache: State<'_, Cache>,
     source: Source,
+    progress: tauri::ipc::Channel<u8>,
 ) -> Result<(u32, u32), String> {
-    Ok(cache.load(&gallery, source)?.dimensions())
+    Ok(cache
+        .with_progress(&gallery, source, Some(&progress))?
+        .dimensions())
 }
 
 #[derive(serde::Deserialize)]

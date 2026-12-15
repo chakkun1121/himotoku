@@ -1,9 +1,12 @@
+import type { Layer } from './edit'
 export type Region = { x: number, y: number, w: number, h: number, step: number }
 export type Source = { id: number, index: number }
 export type Raster = {
   naturalWidth: number
   naturalHeight: number
   source?: Source
+  layers?: Layer[]
+  seams?: [number,number][]
   tile?: (r: Region) => Promise<CanvasImageSource>
 }
 

@@ -1,3 +1,4 @@
+import type { Edit, Format } from './edit'
 import type { Raster } from './raster'
 export type OpenedImage = {
   image: Raster
@@ -27,6 +28,10 @@ export class Gallery {
 }
 
 export interface BackendAdapter {
+  progress?: (percent: number) => void
+  join?(image: OpenedImage, align: boolean): Promise<Raster>
+  trim?(image: Raster): Promise<Edit>
+  save?(image: Raster, edit: Edit, format: Format, quality: number): Promise<boolean>
   onDrop?(callback: (load: () => Promise<OpenedImage | undefined>) => void): Promise<() => void>
   launchImage?(): Promise<OpenedImage | undefined>
   startupImage?(): Promise<Blob | undefined>
