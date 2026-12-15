@@ -2,9 +2,9 @@
 set -eu
 # Build a local flat APT repository. Publishing is a separate operation.
 cd "$(dirname "$0")/.."
-repo=artifacts/apt
+repo=${1:-artifacts/apt}
 mkdir -p "$repo"
-cp src-tauri/target/release/bundle/deb/*.deb "$repo/"
+if [ "$#" -eq 0 ]; then cp src-tauri/target/release/bundle/deb/*.deb "$repo/"; fi
 cd "$repo"
 dpkg-scanpackages --multiversion . /dev/null > Packages
 gzip -9nc Packages > Packages.gz
@@ -14,6 +14,3 @@ gzip -9nc Packages > Packages.gz
     printf ' %s %16d %s\n' "$(sha256sum "$name" | cut -d' ' -f1)" "$(wc -c < "$name")" "$name"
   done
 } > Release
-if [ -n "${APT_SIGNING_KEY:-}" ]; then
-  gpg --local-user "$APT_SIGNING_KEY" --batch --yes --clearsign -o InRelease Release
-fi

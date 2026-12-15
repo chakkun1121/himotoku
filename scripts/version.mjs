@@ -1,0 +1,30 @@
+import { readFileSync, writeFileSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
+
+// Each push to main creates a unique run. Re-running it keeps the same version.
+export function buildVersion(base, firstRun, run) {
+  const [major, minor, patch] = base.split('.').map(Number)
+  const next = patch + run - firstRun
+  if (![major, minor, patch, firstRun, run, next].every(Number.isSafeInteger) || run < firstRun || next < 0)
+    throw new Error('リリースの基準バージョンと実行番号を確認してください')
+  return [major, minor, next].join('.')
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
+  const read = file => readFileSync(file, 'utf8')
+  const pkg = JSON.parse(read('package.json'))
+  const version = buildVersion(pkg.version, pkg.releaseBaseRun, Number(process.argv[2]))
+  const update = (file, pattern, replacement) => {
+    const input = read(file)
+    if (!pattern.test(input)) throw new Error('バージョンが見つかりません ' + file)
+    writeFileSync(file, input.replace(pattern, replacement))
+  }
+  for (const file of ['package.json', 'src-tauri/tauri.conf.json'])
+    update(file, /"version": "[0-9.]+"/, '"version": "' + version + '"')
+  for (const file of ['src-tauri/tauri.conf.json', 'src-tauri/tauri.android.conf.json'])
+    update(file, /himotoku\/[0-9.]+/, 'himotoku/' + version)
+  for (const file of ['src-tauri/Cargo.toml', 'src-tauri/Cargo.lock'])
+    update(file, /name = "himotoku"\nversion = "[0-9.]+"/, 'name = "himotoku"\nversion = "' + version + '"')
+  writeFileSync('public/version.json', JSON.stringify({ version }) + '\n')
+  console.log(version)
+}

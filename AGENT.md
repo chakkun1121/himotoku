@@ -123,3 +123,7 @@
 ## 6. ブランチと配布
 - 日常の開発は `dev` で行う。`main` への反映はリリース時に行う。
 - `main` への push で GitHub Actions が自動ビルドし、全ジョブ成功後に GitHub Release を公開する。
+- `main` に反映するたびにパッチ番号を一つ上げる。**メジャーバージョンはユーザーが明示的に指示した場合だけ上げる。** 自動で桁上がりさせない。
+- 配布版は `package.json` の基準バージョンと `releaseBaseRun`、Actions の実行番号から `scripts/version.mjs` で決める。再実行で同じ番号を使い、失敗した実行の番号は再利用しない。明示的なメジャー更新では基準バージョンを指定の版にし、基準実行番号を次回の番号に合わせる。
+- `dev` から `main` へは fast-forward で反映する。自動採番のために Actions からブランチにコミットを追加しない。
+- APT の署名専用秘密鍵は GitHub Actions の Secret `APT_SIGNING_KEY` で管理し、リポジトリや公開ファイルに含めない。

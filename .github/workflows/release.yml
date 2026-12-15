@@ -23,6 +23,7 @@ jobs:
         with:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
+      - run: node scripts/version.mjs "$GITHUB_RUN_NUMBER"
       - name: Install Linux build dependencies
         if: matrix.platform == 'linux'
         run: |
@@ -66,6 +67,7 @@ jobs:
         with:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
+      - run: node scripts/version.mjs "$GITHUB_RUN_NUMBER"
       - name: Test and package PWA
         run: |
           bun test
@@ -108,7 +110,6 @@ jobs:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
-      TAG: build-${{ github.run_number }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -116,9 +117,21 @@ jobs:
           pattern: '{linux,web,android}'
           path: packages
           merge-multiple: true
-      - name: Verify release files
+      - name: Verify release versions
+        run: |
+          version=$(node scripts/version.mjs "$GITHUB_RUN_NUMBER")
+          test "$(dpkg-deb -f packages/*.deb Version)" = "$version"
+          test "$(unzip -p packages/himotoku-pwa.zip version.json | jq -r .version)" = "$version"
+          echo "TAG=v$version" >> "$GITHUB_ENV"
+      - name: Sign APT index
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: |
+          command -v dpkg-scanpackages || sudo apt-get install -y dpkg-dev
+          scripts/sign-apt.sh packages
+      - name: Checksum release files
         working-directory: packages
-        run: sha256sum -- *.deb *.zip *.apk > SHA256SUMS
+        run: sha256sum -- *.deb *.zip *.apk InRelease Packages Packages.gz Release > SHA256SUMS
       - name: Tag the tested commit
         run: git push origin "$GITHUB_SHA:refs/tags/$TAG"
       - name: Create release and upload packages
@@ -128,9 +141,9 @@ jobs:
             echo "Release $TAG already exists"
             exit 0
           fi
-          gh release create "$TAG" --verify-tag --title "himotoku #$GITHUB_RUN_NUMBER" \
+          gh release create "$TAG" --verify-tag --title "himotoku $TAG" \
             --notes "Linux amd64、PWA、Android ARM64 動作確認用デバッグ APK。ビルド元 $GITHUB_SHA" \
-            *.deb *.zip *.apk SHA256SUMS 2> "$RUNNER_TEMP/release.log" || {
+            *.deb *.zip *.apk InRelease Packages Packages.gz Release SHA256SUMS 2> "$RUNNER_TEMP/release.log" || {
               echo "::error::$(tail -1 "$RUNNER_TEMP/release.log")"
               exit 1
             }

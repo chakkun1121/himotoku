@@ -50,6 +50,21 @@ Web 版だけを確認する場合は `bun run dev` で起動します。
 - `src/adapters` でブラウザーと Tauri の処理を切り替えます。
 - 衡山毛筆フォントは隣接プロジェクト `emakimono/src/assets/fonts` のものを使用しています。
 
+## APT でのインストールと更新
+
+amd64 の Ubuntu・Debian 向けです。APT 2.4 以降では署名の検証に使う公開鍵を含む設定ファイルを一度登録します。
+
+```sh
+curl -fsSL https://himotoku.chakkun1121.com/himotoku.sources -o himotoku.sources
+sudo install -m 0644 himotoku.sources /etc/apt/sources.list.d/himotoku.sources
+sudo apt update
+sudo apt install himotoku
+```
+
+以降は通常の `sudo apt update` と `sudo apt upgrade` で更新できます。ひもとくだけを更新する場合は `sudo apt install --only-upgrade himotoku` を使います。公開鍵のフィンガープリントは `EFCE F87F CA60 055A DD66 EF27 72CD F154 C2AE A947` です。
+
+ユーザー版から移行する場合は、インストール後に `command -v himotoku` で優先される実行ファイルを確認してください。APT 版のパスは `/usr/bin/himotoku` です。
+
 ## Linux へのユーザー単位のインストール
 
 上記のビルド環境と `desktop-file-utils` を用意し、`./scripts/install-linux.sh` を実行します。リリース版を `~/.local/bin/himotoku` に置き、必要な場合だけシェルに PATH を設定します。新しく端末を開くと次のように使えます。
@@ -86,7 +101,7 @@ himotoku 'https://emuseum.nich.go.jp/iiifapi/100958000/manifest.json'
 
 `bun run build:deb` で `src-tauri/target/release/bundle/deb/` にパッケージを作成します。`.deb` は実行ファイルを `/usr/bin` に配置し、画像の「別のアプリで開く」に登録します。ユーザー単位で同じビルドを使う場合は `./scripts/install-linux.sh --from-release` を実行します。両方インストールすると通常はユーザー版が優先されます。
 
-`dpkg-dev` のある環境で `./scripts/apt-index.sh` を実行すると、`artifacts/apt/` にパッケージと APT 用索引を作ります。公開前に `APT_SIGNING_KEY` に GPG 鍵の識別子を指定して実行し、署名済みの InRelease を生成してください。公開処理は含みません。
+`dpkg-dev` のある環境で `./scripts/apt-index.sh` を実行すると、`artifacts/apt/` にパッケージと APT 用索引を作ります。GitHub Actions は専用の ASCII 形式の秘密鍵を Secret `APT_SIGNING_KEY` から受け取り、`scripts/sign-apt.sh` で署名した InRelease とパッケージを同じリリースに公開します。
 
 ### PWA
 
@@ -102,7 +117,7 @@ JDK、Android SDK・NDK、Rustup を用意し、`JAVA_HOME`、`ANDROID_HOME`、`
 
 ## GitHub での配布
 
-開発ブランチは `dev` です。`main` に変更を反映すると [GitHub Actions](https://github.com/chakkun1121/himotoku/actions/workflows/release.yml) がビルドとテストを実行します。すべて成功すると [Releases](https://github.com/chakkun1121/himotoku/releases) に `build-実行番号` というタグで Linux amd64 の deb、PWA の ZIP、Android ARM64 のデバッグ APK、照合用の SHA256SUMS を公開します。デバッグ APK は動作確認用で、ビルド間で署名鍵の継続性は保証されません。
+開発ブランチは `dev` です。`main` に変更を反映すると [GitHub Actions](https://github.com/chakkun1121/himotoku/actions/workflows/release.yml) がビルドとテストを実行します。すべて成功すると [Releases](https://github.com/chakkun1121/himotoku/releases) に `v0.1.1` のようなバージョンタグで Linux amd64 の deb、PWA の ZIP、Android ARM64 のデバッグ APK、照合用の SHA256SUMS を公開します。デバッグ APK は動作確認用で、ビルド間で署名鍵の継続性は保証されません。
 
 [ブラウザーで開く](https://himotoku.chakkun1121.com/)
 
