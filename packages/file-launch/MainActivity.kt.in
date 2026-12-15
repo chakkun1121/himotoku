@@ -1,14 +1,19 @@
 package __PACKAGE__
 
 import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.util.Base64
+import android.view.View
 import android.webkit.WebMessage
 import android.webkit.WebMessagePort
 import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import org.json.JSONObject
 import java.util.concurrent.Executors
 import java.util.concurrent.Semaphore
@@ -22,6 +27,22 @@ class MainActivity : TauriActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // Wry puts its WebView inside this container. Shrink the actual viewport
+        // once, so the canvas, drawers and toolbar all see the same safe bounds.
+        val content = requireNotNull(findViewById<View>(android.R.id.content))
+        val dark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        content.setBackgroundColor(if (dark == Configuration.UI_MODE_NIGHT_YES) Color.BLACK else Color.WHITE)
+        ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
+            val safe = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or
+                WindowInsetsCompat.Type.displayCutout() or
+                WindowInsetsCompat.Type.systemGestures() or
+                WindowInsetsCompat.Type.ime()
+            )
+            view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+        ViewCompat.requestApplyInsets(content)
         receive(intent)
     }
 

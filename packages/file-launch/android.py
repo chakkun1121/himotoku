@@ -19,6 +19,7 @@ manifest = root / 'AndroidManifest.xml'
 doc = ET.parse(manifest)
 name = f'{{{ns}}}name'
 main = doc.find(f"./application/activity[@{name}='.MainActivity']")
+main.set(f'{{{ns}}}windowSoftInputMode', 'adjustResize')
 orientation = {'landscape': 'sensorLandscape', 'portrait': 'sensorPortrait'}
 main.set(f'{{{ns}}}screenOrientation', orientation.get(config.get('orientation'), 'unspecified'))
 for action in ('VIEW', 'SEND', 'SEND_MULTIPLE'):
