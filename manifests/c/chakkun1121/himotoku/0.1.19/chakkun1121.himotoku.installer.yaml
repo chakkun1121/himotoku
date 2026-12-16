@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+
+PackageIdentifier: chakkun1121.himotoku
+PackageVersion: 0.1.19
+InstallerType: portable
+UpgradeBehavior: uninstallPrevious
+Commands:
+  - himotoku
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/chakkun1121/himotoku/releases/download/v0.1.19/himotoku-windows-x64.exe
+    InstallerSha256: F5A9CD5A827F808081FB40E99222DE162E12AD731B18FC24708E5DD1B8E56FDA
+ManifestType: installer
+ManifestVersion: 1.10.0
