@@ -1,5 +1,7 @@
+#[cfg(not(windows))]
 use std::sync::atomic::{AtomicUsize, Ordering};
 const MIB: usize = 1 << 20;
+#[cfg(not(windows))]
 static MOBILE_FREE: AtomicUsize = AtomicUsize::new(usize::MAX);
 #[cfg(target_os = "android")]
 #[tauri::command]
@@ -15,7 +17,23 @@ pub struct Memory {
     pub reserve: usize,
 }
 impl Memory {
-    pub fn current() -> Self {
+    #[cfg(windows)]
+    fn capacity() -> (usize, usize) {
+        use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+        let mut status = MEMORYSTATUSEX {
+            dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
+            ..Default::default()
+        };
+        // SAFETY: the buffer has the expected size and lives for the entire call.
+        if unsafe { GlobalMemoryStatusEx(&mut status) } == 0 {
+            return (768 * MIB, 2048 * MIB);
+        }
+        let free = status.ullAvailPhys.min(status.ullAvailPageFile);
+        (free as usize, status.ullTotalPhys as usize)
+    }
+
+    #[cfg(not(windows))]
+    fn capacity() -> (usize, usize) {
         let text = std::fs::read_to_string("/proc/meminfo").unwrap_or_default();
         let value = |key: &str| {
             text.lines().find_map(|line| {
@@ -55,6 +73,10 @@ impl Memory {
                 }
             }
         }
+        (available, total)
+    }
+    pub fn current() -> Self {
+        let (available, total) = Self::capacity();
         let reserve = (total / 6).clamp(384 * MIB, 4096 * MIB);
         Self { available, reserve }
     }

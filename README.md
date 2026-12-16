@@ -1,8 +1,8 @@
 # himotoku（ひもとく）
 
-絵巻を右端から読むための縦書きビューワー。Linux 版では同じフォルダーの JPEG・PNG・WebP・GIF・TIFF を自然順に閲覧できます。Rust で原寸展開し、表示範囲のタイルを描画します。
+絵巻を右端から読むための縦書きビューワー。Linux・Windows 版では同じフォルダーの JPEG・PNG・WebP・GIF・TIFF を自然順に閲覧できます。Rust で原寸展開し、表示範囲のタイルを描画します。
 
-[Ubuntu・Debian でのインストールと更新](#apt-でのインストールと更新) ・ [Linux 用インストーラーと AppImage](#linux-用インストーラーと-appimage)
+[Windows と WinGet](#windows-と-winget) ・ [Ubuntu・Debian でのインストールと更新](#apt-でのインストールと更新) ・ [Linux 用インストーラーと AppImage](#linux-用インストーラーと-appimage)
 
 ## 大きな PNG を開く
 
@@ -61,6 +61,32 @@ Web 版だけを確認する場合は `bun run dev` で起動します。
 - `packages/ui` の `mount(root, backend)` は表示を組み立て、後片付け用の関数を返します。
 - `src/adapters` でブラウザーと Tauri の処理を切り替えます。
 - 衡山毛筆フォントは隣接プロジェクト `emakimono/src/assets/fonts` のものを使用しています。
+
+## Windows と WinGet
+
+Windows x64 向けです。[最新版のインストーラー](https://github.com/chakkun1121/himotoku/releases/latest/download/himotoku-windows-x64-setup.exe) を実行すると現在のユーザー用にインストールされます。Windows のコード署名証明書は付いていません。起動はスタートメニューから行えます。
+
+WinGet の公式カタログで `winget search --id chakkun1121.himotoku -e --source winget` に表示されるようになったら、以下でインストール・更新できます。
+
+```powershell
+winget install --id chakkun1121.himotoku -e --source winget
+winget upgrade --id chakkun1121.himotoku -e --source winget
+```
+
+### カタログ掲載前に WinGet を使う場合
+
+[ローカルマニフェスト](https://learn.microsoft.com/windows/package-manager/winget/install#local-install) が無効の場合のみ、管理者の PowerShell で `winget settings --enable LocalManifestFiles` を実行します。次に通常の PowerShell で次のコマンドを実行します。インストーラーは WinGet が取得して SHA-256 を照合します。
+
+```powershell
+$dir = Join-Path $env:TEMP (New-Guid).ToString()
+Invoke-WebRequest https://github.com/chakkun1121/himotoku/releases/latest/download/himotoku-winget.zip -OutFile "$dir.zip"
+Expand-Archive "$dir.zip" -DestinationPath $dir
+winget install --manifest $dir
+```
+
+今回だけ有効にした場合は、管理者の PowerShell で `winget settings --disable LocalManifestFiles` を実行すると元に戻せます。
+
+Windows 上でのビルドには Visual Studio の C++ デスクトップ開発環境、WebView2、Rust MSVC と Bun を使います。`bun install --frozen-lockfile`、`bun run build:windows` の順に実行すると `src-tauri/target/release/bundle/nsis/` にインストーラーができます。
 
 ## Linux 用インストーラーと AppImage
 
@@ -182,7 +208,7 @@ JDK、Android SDK・NDK、Rustup を用意し、`JAVA_HOME`、`ANDROID_HOME`、`
 
 ## GitHub での配布
 
-開発ブランチは `dev` です。`main` に変更を反映すると [GitHub Actions](https://github.com/chakkun1121/himotoku/actions/workflows/release.yml) がビルドとテストを実行します。すべて成功すると [Releases](https://github.com/chakkun1121/himotoku/releases) に `v0.1.1` のようなバージョンタグで Linux amd64・arm64 の deb と AppImage、install.sh、PWA の ZIP、Android ARM64 のデバッグ APK、署名付きの SHA256SUMS を公開します。デバッグ APK は動作確認用で、ビルド間で署名鍵の継続性は保証されません。
+開発ブランチは `dev` です。`main` に変更を反映すると [GitHub Actions](https://github.com/chakkun1121/himotoku/actions/workflows/release.yml) がビルドとテストを実行します。すべて成功すると [Releases](https://github.com/chakkun1121/himotoku/releases) に `v0.1.1` のようなバージョンタグで Linux amd64・arm64 の deb と AppImage、install.sh、Windows x64 のインストーラーと WinGet 用 ZIP、PWA の ZIP、Android ARM64 のデバッグ APK、署名付きの SHA256SUMS を公開します。デバッグ APK は動作確認用で、ビルド間で署名鍵の継続性は保証されません。
 
 [ブラウザーで開く](https://himotoku.chakkun1121.com/)
 

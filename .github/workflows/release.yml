@@ -45,6 +45,7 @@ jobs:
         include:
           - {platform: linux-amd64, arch: amd64, runner: ubuntu-24.04}
           - {platform: linux-arm64, arch: arm64, runner: ubuntu-24.04-arm}
+          - {platform: windows-x64, arch: x64, runner: windows-2025}
           - {platform: android, arch: arm64, runner: ubuntu-24.04}
     steps:
       - uses: actions/checkout@v7
@@ -69,12 +70,12 @@ jobs:
           restore-keys: cargo-v2-${{ matrix.platform }}-
       - run: node scripts/version.mjs "$GITHUB_RUN_NUMBER"
       - name: Install Linux build dependencies
-        if: matrix.platform != 'android'
+        if: startsWith(matrix.platform, 'linux-')
         run: |
           sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 update
           sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev build-essential pkg-config file libfuse2t64 patchelf xdg-utils
       - name: Test and package Linux
-        if: matrix.platform != 'android'
+        if: startsWith(matrix.platform, 'linux-')
         env:
           APPIMAGE_EXTRACT_AND_RUN: '1'
           NO_STRIP: 'true'
@@ -92,6 +93,10 @@ jobs:
           "$app" --appimage-extract >/dev/null
           test -x squashfs-root/AppRun
           test -x squashfs-root/usr/bin/himotoku
+      - name: Test, package and install Windows x64
+        if: matrix.platform == 'windows-x64'
+        shell: pwsh
+        run: ./scripts/windows.ps1
       - name: Build Android ARM64 with the runner's SDK and NDK
         if: matrix.platform == 'android'
         run: |
@@ -187,7 +192,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          pattern: '{linux-amd64,linux-arm64,web,android}'
+          pattern: '{linux-amd64,linux-arm64,windows-x64,web,android}'
           path: packages
           merge-multiple: true
       - name: Verify release versions
@@ -200,6 +205,11 @@ jobs:
             test "$(dpkg-deb -f "$deb" Architecture)" = "$arch"
             test -s "packages/himotoku-$arch.AppImage"
           done
+          installer=himotoku-windows-x64-setup.exe
+          manifest=$(unzip -p packages/himotoku-winget.zip chakkun1121.himotoku.installer.yaml)
+          grep -Fqx "    InstallerUrl: https://github.com/$GITHUB_REPOSITORY/releases/download/v$version/$installer" <<< "$manifest"
+          digest=$(sha256sum "packages/$installer" | cut -d' ' -f1)
+          grep -Fqx "    InstallerSha256: ${digest^^}" <<< "$manifest"
           sh -n install.sh
           cp install.sh public/himotoku.sources packages/
           cp src-tauri/icons/128x128.png packages/himotoku.png
@@ -227,8 +237,8 @@ jobs:
             flags+=(--latest=false)
           fi
           gh release create "$TAG" "${flags[@]}" --verify-tag --title "$TAG" \
-            --notes "Linux amd64・arm64（deb、AppImage）、install.sh、PWA、Android ARM64 動作確認用デバッグ APK。ビルド元 $GITHUB_SHA" \
-            *.deb *.zip *.apk *.AppImage install.sh himotoku.png himotoku.sources SHA256SUMS.asc InRelease Packages Packages.gz Release SHA256SUMS 2> "$RUNNER_TEMP/release.log" || {
+            --notes "Linux amd64・arm64（deb、AppImage）、install.sh、Windows x64（NSIS、WinGet マニフェスト）、PWA、Android ARM64 動作確認用デバッグ APK。ビルド元 $GITHUB_SHA" \
+            *.deb *.zip *.exe *.apk *.AppImage install.sh himotoku.png himotoku.sources SHA256SUMS.asc InRelease Packages Packages.gz Release SHA256SUMS 2> "$RUNNER_TEMP/release.log" || {
               echo "::error::$(tail -1 "$RUNNER_TEMP/release.log")"
               exit 1
             }

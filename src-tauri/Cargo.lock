@@ -1227,6 +1227,7 @@ dependencies = [
  "tauri-plugin-dialog",
  "tempfile",
  "webp",
+ "windows-sys 0.61.2",
  "zstd",
 ]
 
