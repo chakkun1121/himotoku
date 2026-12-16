@@ -26,7 +26,7 @@ manifest('defaultLocale', '.locale.ja-JP', [
   'Moniker: himotoku', 'ReleaseNotesUrl: ' + home + '/releases/tag/v' + version
 ])
 manifest('installer', '.installer', [
-  'InstallerType: portable', 'Scope: user', 'UpgradeBehavior: uninstallPrevious', 'Commands:', '  - himotoku',
+  'InstallerType: portable', 'UpgradeBehavior: uninstallPrevious', 'Commands:', '  - himotoku',
   'Installers:', '  - Architecture: x64',
   '    InstallerUrl: ' + home + '/releases/download/v' + version + '/' + installer,
   '    InstallerSha256: ' + sha

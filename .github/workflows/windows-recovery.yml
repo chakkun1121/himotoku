@@ -1,0 +1,94 @@
+name: Recover verified portable Windows packages
+on:
+  push:
+    branches: [dev]
+    paths: [.github/workflows/windows-recovery.yml, scripts/windows.ps1]
+permissions:
+  contents: read
+jobs:
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {version: "0.1.17", number: 21, run: "49701019290"}
+          - {version: "0.1.18", number: 22, run: "49701734980"}
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            src-tauri/target/release
+            !src-tauri/target/release/bundle/**
+          key: cargo-v2-windows-x64-${{ hashFiles('src-tauri/Cargo.lock') }}
+      - run: node scripts/version.mjs ${{ matrix.number }}
+      - run: ./scripts/windows.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-x64-${{ matrix.version }}
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 2
+  publish:
+    needs: windows
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {version: "0.1.17", number: 21, run: "49701019290"}
+          - {version: "0.1.18", number: 22, run: "49701734980"}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: v${{ matrix.version }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          run-id: ${{ matrix.run }}
+          github-token: ${{ github.token }}
+          pattern: '{linux-amd64,linux-arm64,web,android}'
+          path: packages
+          merge-multiple: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-x64-${{ matrix.version }}
+          path: packages
+      - name: Verify packages
+        run: |
+          test -s packages/himotoku_${{ matrix.version }}_amd64.deb
+          test -s packages/himotoku_${{ matrix.version }}_arm64.deb
+          test "$(unzip -p packages/himotoku-pwa.zip version.json | jq -r .version)" = ${{ matrix.version }}
+          digest=$(sha256sum packages/himotoku-windows-x64.exe | cut -d' ' -f1)
+          unzip -p packages/himotoku-winget.zip chakkun1121.himotoku.installer.yaml | grep -Fqx "    InstallerSha256: ${digest^^}"
+      - name: Sign packages
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: |
+          cp install.sh public/himotoku.sources packages/
+          cp src-tauri/icons/128x128.png packages/himotoku.png
+          scripts/sign-apt.sh packages
+      - name: Publish
+        working-directory: packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c SHA256SUMS
+          flags=()
+          if [[ "${{ matrix.number }}" == 21 ]]; then flags+=(--latest=false); fi
+          gh release create v${{ matrix.version }} -R "$GITHUB_REPOSITORY" --verify-tag --title v${{ matrix.version }} "${flags[@]}" \
+            --notes "Windows x64（NSIS、WinGet ポータブル版）、Linux amd64・arm64（deb、AppImage）、install.sh、PWA、Android ARM64 デバッグ APK。" \
+            *.deb *.zip *.exe *.apk *.AppImage install.sh himotoku.png himotoku.sources SHA256SUMS.asc InRelease Packages Packages.gz Release SHA256SUMS
