@@ -1,35 +1,72 @@
-name: Verify Windows package for v0.1.15
+name: Publish verified v0.1.15 packages
 on:
   push:
     branches: [dev]
-    paths: [.github/workflows/windows-recovery.yml, scripts/windows.ps1]
+    paths: [.github/workflows/windows-recovery.yml]
 permissions:
   contents: read
 jobs:
-  windows:
-    runs-on: windows-2025
-    timeout-minutes: 45
+  publish:
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: v0.1.15
           persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/download-artifact@v8
         with:
-          bun-version: 1.4.5
-      - run: bun install --frozen-lockfile
-      - uses: actions/cache@v6
+          run-id: 49696453323
+          github-token: ${{ github.token }}
+          pattern: '{linux-amd64,linux-arm64,web,android}'
+          path: packages
+          merge-multiple: true
+      - uses: actions/download-artifact@v8
         with:
-          path: |
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-            src-tauri/target/release
-            !src-tauri/target/release/bundle/**
-          key: cargo-v2-windows-x64-${{ hashFiles('src-tauri/Cargo.lock') }}
-      - run: node scripts/version.mjs 19
-      - run: ./scripts/windows.ps1
-      - uses: actions/upload-artifact@v7
-        with:
+          run-id: 49696745709
+          github-token: ${{ github.token }}
           name: windows-x64
-          path: artifacts/*
-          if-no-files-found: error
-          retention-days: 2
+          path: packages
+      - name: Verify downloaded files against tested builds
+        working-directory: packages
+        run: |
+          sha256sum -c - <<'SUMS'
+          0de65880ae1173432f1c5c9d7f85f188b3a990b160c702816adac90f1bd46d29  himotoku_0.1.15_amd64.deb
+          6d2208eacb78eff68dc7e2243b13c137bb7413588019ccc0c7c8360bfe31ccde  himotoku_0.1.15_arm64.deb
+          0a695922223da0d5fd6b6beb4bb17ca629bbb462e53c58dca74ac727cd8adccf  himotoku-amd64.AppImage
+          554d70b42e5399397867f4d113f91f1d7b9104acebad5be92e13bad3b9772b89  himotoku-arm64.AppImage
+          d604a7a83083d1df69d50e3ef7d1f6c81c0ca3d1f597ef67075c92822802cc85  himotoku-arm64-debug.apk
+          c3d6ae634875fa1a319cfd49da034a4964be33d1b5f3a3df48411036128a0eab  himotoku-windows-x64-setup.exe
+          5be951832d88012196bda92317384a9629f1bd73eea29b1821256201e30bf74d  himotoku-pwa.zip
+          446043baaa1cce1caa6d6687779c9e069d44388a66f55adf504a2bb31222d434  himotoku-winget.zip
+          SUMS
+      - name: Sign packages
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: |
+          cp install.sh public/himotoku.sources packages/
+          cp src-tauri/icons/128x128.png packages/himotoku.png
+          scripts/sign-apt.sh packages
+      - name: Publish
+        working-directory: packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c SHA256SUMS
+          gh release create v0.1.15 -R "$GITHUB_REPOSITORY" --verify-tag --title v0.1.15 \
+            --notes "Windows x64（NSIS、WinGet）、Linux amd64・arm64（deb、AppImage）、install.sh、PWA、Android ARM64 デバッグ APK。Windows 版は採番処理修正後に同じソースで再ビルド。" \
+            *.deb *.zip *.exe *.apk *.AppImage install.sh himotoku.png himotoku.sources SHA256SUMS.asc InRelease Packages Packages.gz Release SHA256SUMS
+  test:
+    runs-on: windows-2025
+    needs: publish
+    steps:
+      - shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          Invoke-WebRequest https://github.com/chakkun1121/himotoku/releases/download/v0.1.15/himotoku-winget.zip -OutFile winget.zip -MaximumRetryCount 3
+          Expand-Archive winget.zip -DestinationPath manifests
+          winget settings --enable LocalManifestFiles
+          winget install --manifest ./manifests --silent --disable-interactivity --accept-source-agreements --accept-package-agreements
+          if (!(Test-Path "$env:LOCALAPPDATA/himotoku/himotoku.exe")) { throw 'Missing executable' }
