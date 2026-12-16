@@ -20,6 +20,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       <button class="open"><span>絵巻を開く</span></button>
       <small>ここに画像をドロップ</small>
     </section>
+    <small class="build-label"></small>
     <div class="tools">
     <button class="toggle" aria-expanded="true" aria-label="道具を隠す"><span>&gt;</span></button>
     <nav aria-label="道具">
@@ -52,12 +53,15 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       <button class="fit"><span>全体表示</span></button>
       <button class="mark"><span>記す</span></button>
       <button class="restore"><span>栞へ</span></button>
+      <small class="build-label"></small>
     </aside>
     <aside class="guide" hidden>左矢印で進む・右矢印で戻る<br>単体画像は上で拡大・下で縮小<br>絵巻は下で進む・上で戻る<br>紙をつかんで移動<br>＋と－または二本指で拡大・縮小<br>０で全体表示<br>空白キーで進む<br>Ｆ１１で全画面表示<br>初期表示に戻るにはＨｏｍｅ</aside>
     <div class="loading" role="status" hidden></div>
     <output></output>
     <div role="alert"></div>`
   const get = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!
+  for (const label of root.querySelectorAll('.build-label'))
+    label.textContent = import.meta.env.HIMOTOKU_VERSION
   const canvas = get<HTMLCanvasElement>('canvas')
   const preview = get<HTMLCanvasElement>('.preview')
   const ctx = canvas.getContext('2d')!

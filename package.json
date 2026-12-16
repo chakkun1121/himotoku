@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "beta": "node scripts/beta.mjs",
     "build:pwa": "bun run build && bun scripts/pwa.ts",
     "build:deb": "tauri build --bundles deb",
     "build:windows": "tauri build --bundles nsis",

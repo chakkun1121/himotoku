@@ -134,6 +134,8 @@
 - `main` に反映するたびにパッチ番号を一つ上げる。**メジャーバージョンはユーザーが明示的に指示した場合だけ上げる。** 自動で桁上がりさせない。
 - 配布版は `package.json` の基準バージョンと `releaseBaseRun`、Actions の実行番号から `scripts/version.mjs` で決める。再実行で同じ番号を使い、失敗した実行の番号は再利用しない。明示的なメジャー更新では基準バージョンを指定の版にし、基準実行番号を次回の番号に合わせる。
 - `dev` から `main` へは fast-forward で反映する。自動採番のために Actions からブランチにコミットを追加しない。
+- ベータ版はユーザーが公開を明示した場合のみ、同期済みの `dev` から `bun run beta --publish` で専用タグを送る。番号の確認には `bun run beta` を使う。ベータ版は GitHub のプレリリースに限定し、`main`・正式版の採番・Latest・APT・WinGet・Pages は変更しない。
+- 起動画面と設定にビルド時の版番号または開発版の識別情報を縦書きで表示し、正式版とベータ版を区別する。
 - PWA は GitHub Pages でのみ配信する。PWA 配布用 ZIP は作成せず、GitHub Releases に添付しない。WinGet 用 ZIP は引き続き配布する。
 - APT の署名専用秘密鍵は GitHub Actions の Secret `APT_SIGNING_KEY` で管理し、リポジトリや公開ファイルに含めない。
 

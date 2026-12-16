@@ -22,6 +22,8 @@ Linux 版では `~/.config/com.chakkun1121.himotoku/` に **startup.png** とい
 
 ## 操作
 
+バージョンは起動画面の左下と、右端の歯車を開いた「設定」に表示されます。正式版は `v0.1.20`、ベータ版は `ベータ版 v0.1.20-beta.1` のように表示します。開発時は「開発版」とビルド元の短いコミット番号を表示します。
+
 幅が高さの8倍未満の画像は、道具を除く領域に余白を取って全体表示します。8倍以上の絵巻は高さを合わせて右端から表示します。デスクトップ版では右端に開いたファイル名が表示されます。
 
 右端のアイコンにポインターを重ねると機能名が表示されます。デスクトップ版の上から三つは「閉じる」「最大化／元に戻す」「最小化」です。ファイル名やその周囲の余白をドラッグするとウィンドウを移動できます。高さが足りない場合は道具のアイコンをスクロールできます。
@@ -85,6 +87,8 @@ Invoke-WebRequest https://github.com/chakkun1121/himotoku/releases/latest/downlo
 Expand-Archive "$dir.zip" -DestinationPath $dir
 winget install --manifest $dir
 ```
+
+このリポジトリを取得済みの場合は、保存済みの [v0.1.19 用マニフェスト](manifests/c/chakkun1121/himotoku/0.1.19) を直接指定できます。リポジトリのルートで `winget install --manifest .\manifests\c\chakkun1121\himotoku\0.1.19` を実行します。フォークは不要です。新しい正式版のマニフェストは各 GitHub Release の `himotoku-winget.zip` に含まれます。
 
 今回だけ有効にした場合は、管理者の PowerShell で `winget settings --disable LocalManifestFiles` を実行すると元に戻せます。
 
@@ -214,7 +218,15 @@ JDK、Android SDK・NDK、Rustup を用意し、`JAVA_HOME`、`ANDROID_HOME`、`
 
 [ブラウザーで開く](https://himotoku.chakkun1121.com/)
 
-PWA のテストとビルドが成功した時点で、ほかのプラットフォームを待たずに`dist/` を直接 GitHub Pages に反映します。PWA は GitHub Pages のみで配信します。公開元は `main` で、GitHub Actions の `github-pages` 環境からデプロイします。ソースの変更は `dev` で行ってください。
+PWA のテストとビルドが成功した時点で、ほかのプラットフォームを待たずに `dist/` を直接 GitHub Pages に反映します。PWA は GitHub Pages のみで配信します。公開元は `main` で、GitHub Actions の `github-pages` 環境からデプロイします。ソースの変更は `dev` で行ってください。
+
+### ベータ版を公開する
+
+通常の `dev` への push では公開されません。まず変更をコミットして `origin/dev` に反映し、ローカルの `dev` で `bun run beta` を実行すると、次のベータタグだけを確認できます。
+
+公開する場合に限り、`bun run beta --publish` を実行します。未コミットの変更がある場合や、手元とリモートの `dev` が異なる場合は中止します。最新の正式版タグが `v0.1.19` なら、`v0.1.20-beta.1`、`v0.1.20-beta.2` の順にタグを送信します。
+
+[ベータ版のワークフロー](.github/workflows/beta.yml) がテストとビルドを行い、GitHub Releases のプレリリースとして Linux amd64・arm64 の AppImage、Windows x64 のポータブル版、Android ARM64 のデバッグ APK と SHA256SUMS を公開します。ベータ版のアプリ ID は正式版と別です。正式版の採番、Latest、APT、WinGet、GitHub Pages は更新しません。
 
 ### スマートフォンで開く
 

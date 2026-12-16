@@ -306,3 +306,26 @@
 .himotoku .scrollbar::before { content:''; position:absolute; inset:8px 0; background:var(--edge) }
 .himotoku .scrollbar i { top:6px; height:8px; border-radius:4px; background:var(--red) }
 .himotoku output { bottom:calc(12px + var(--dock-height,0px)) }
+
+.himotoku .build-label {
+  font: 14px/1.4 NotoUI, Kouzan, serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .04em;
+  white-space: nowrap;
+  color: var(--ink);
+  user-select: text;
+}
+.himotoku > .build-label {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  padding: 6px 2px;
+  border-radius: 4px;
+}
+.himotoku .cover[hidden] + .build-label { display: none }
+.himotoku .options .build-label { margin: 4px 8px; align-self: center }
+.himotoku:has(.options:not([hidden])) > .build-label { display: none }
+@media (max-width: 420px) {
+  .himotoku .options { height: 94%; padding: 10px; font-size: 17px }
+}

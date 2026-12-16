@@ -1,11 +1,26 @@
 import { defineConfig } from "vite";
 // @ts-expect-error type error without @types/node package
 import process from "node:process";
+// @ts-expect-error Vite runs the config in Node without @types/node
+import { execFileSync } from "node:child_process";
+import build from "./public/version.json";
+
+function versionLabel() {
+  if (build.channel === "stable") return "v" + build.version
+  if (build.channel === "beta") return "ベータ版 v" + build.version
+  try {
+    return "開発版 " + execFileSync("git", ["rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim()
+  } catch {
+    return "開発版"
+  }
+}
+
 const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
 export default defineConfig(() => ({
   base: "./",
+  define: { "import.meta.env.HIMOTOKU_VERSION": JSON.stringify(versionLabel()) },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //
