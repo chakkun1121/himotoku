@@ -1,13 +1,22 @@
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { verifyMachine } from './windows-arch.mjs'
 
 const version = JSON.parse(readFileSync('package.json', 'utf8')).version
 if (!/^\d+\.\d+\.\d+$/.test(version)) throw Error('Invalid version')
 const id = 'chakkun1121.himotoku'
 const home = 'https://github.com/chakkun1121/himotoku'
-const installer = 'himotoku-windows-x64.exe'
-const sha = createHash('sha256').update(readFileSync(join('artifacts', installer))).digest('hex').toUpperCase()
+const installers = ['x64', 'arm64'].flatMap(arch => {
+  const name = 'himotoku-windows-' + arch + '.exe'
+  const bytes = readFileSync(join('artifacts', name))
+  verifyMachine(bytes, arch)
+  return [
+    '  - Architecture: ' + arch,
+    '    InstallerUrl: ' + home + '/releases/download/v' + version + '/' + name,
+    '    InstallerSha256: ' + createHash('sha256').update(bytes).digest('hex').toUpperCase()
+  ]
+})
 const dir = 'winget'
 mkdirSync(dir, { recursive: true })
 function manifest(type, suffix, fields) {
@@ -27,7 +36,5 @@ manifest('defaultLocale', '.locale.ja-JP', [
 ])
 manifest('installer', '.installer', [
   'InstallerType: portable', 'UpgradeBehavior: uninstallPrevious', 'Commands:', '  - himotoku',
-  'Installers:', '  - Architecture: x64',
-  '    InstallerUrl: ' + home + '/releases/download/v' + version + '/' + installer,
-  '    InstallerSha256: ' + sha
+  'Installers:', ...installers
 ])

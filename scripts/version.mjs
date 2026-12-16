@@ -23,7 +23,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   if (beta)
     update('src-tauri/tauri.conf.json', /"identifier": "com\.chakkun1121\.himotoku"/, '"identifier": "com.chakkun1121.himotokubeta"')
   if (process.platform === 'win32')
-    update('src-tauri/tauri.conf.json', /X11; Linux x86_64/, 'Windows NT 10.0; Win64; x64')
+    update('src-tauri/tauri.conf.json', /X11; Linux x86_64/, 'Windows NT 10.0; Win64; ' + (process.env.RUNNER_ARCH === 'ARM64' || process.arch === 'arm64' ? 'ARM64' : 'x64'))
   if (process.platform === 'darwin')
     update('src-tauri/tauri.conf.json', /X11; Linux x86_64/, 'Macintosh; Intel Mac OS X 10_15_7')
   writeFileSync('public/version.json', JSON.stringify({ version, channel: beta ? 'beta' : 'stable' }) + '\n')
