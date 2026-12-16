@@ -15,9 +15,13 @@ timeout 240 adb wait-for-device
 timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
 # Freeform support is read at system-server startup. This AVD is disposable.
 adb shell settings put global enable_freeform_support 1
+# SettingsProvider persists writes asynchronously.
+sleep 5
+adb shell sync
 adb reboot
 timeout 240 adb wait-for-device
 timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+test "$(adb shell settings get global enable_freeform_support | tr -d '\r')" = 1
 adb shell input keyevent 82
 # Allow the launcher to finish first-boot setup before driving touch input.
 sleep 12

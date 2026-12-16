@@ -7,6 +7,7 @@ import java.io.File
 import java.util.UUID
 import android.content.res.Configuration
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.util.Base64
@@ -50,6 +51,41 @@ class MainActivity : TauriActivity() {
         refreshWindow()
     }
 
+    // Android 15 can report the full display to WebView while the system
+    // compositor still clips this task to its old freeform caption and bounds.
+    private var wasMultiWindow = false
+    private val repairDesktopCrop = Runnable {
+        if (Build.VERSION.SDK_INT < 30 || isFinishing || isDestroyed ||
+            isInMultiWindowMode || !hasWindowFocus()) return@Runnable
+        val insets = ViewCompat.getRootWindowInsets(window.decorView) ?: return@Runnable
+        if (insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.captionBar()).top == 0)
+            return@Runnable
+        // Reassert only our already focused task. Keep the Activity, WebView
+        // and any open document intact, even when multiple tasks exist.
+        try {
+            val current = taskId
+            getSystemService(ActivityManager::class.java).appTasks
+                .firstOrNull { it.taskInfo?.taskId == current }?.moveToFront()
+        } catch (e: RuntimeException) {
+            // The task can disappear during the Binder calls on display removal.
+            android.util.Log.w("Himotoku", "Cannot refresh desktop task", e)
+        }
+    }
+
+    private fun trackWindowMode(decor: View) {
+        val multi = isInMultiWindowMode
+        if (multi == wasMultiWindow) return
+        wasMultiWindow = multi
+        decor.removeCallbacks(repairDesktopCrop)
+        // Give the shell time to remove its own decoration on normal maximize.
+        if (!multi) decor.postDelayed(repairDesktopCrop, 800)
+    }
+
+    override fun onPause() {
+        window.decorView.removeCallbacks(repairDesktopCrop)
+        super.onPause()
+    }
+
     private val exitSettings = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
             browser?.evaluateJavascript("window.dispatchEvent(new Event('himotoku-close-settings'))", null)
@@ -83,6 +119,7 @@ class MainActivity : TauriActivity() {
             refreshPending = false
             if (isDestroyed || isFinishing) return@postOnAnimation
             // Read mode and display together, after both callbacks have run.
+            trackWindowMode(decor)
             updateOrientation()
             val fill = ViewGroup.LayoutParams.MATCH_PARENT
             if (window.attributes.width != fill || window.attributes.height != fill) {

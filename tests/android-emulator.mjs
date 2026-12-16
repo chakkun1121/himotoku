@@ -131,10 +131,11 @@ try {
   const component='com.chakkun1121.himotoku/.MainActivity'
   const launch=mode=>console.log(adb('shell','am','start','-W','--windowingMode',mode,
     '--activity-single-top','-n',component).toString())
+  await evaluate('window.__desktopSession = true')
   launch('5')
   await delay(1800)
-  const task=adb('shell','dumpsys','activity','activities').toString().split('\n')
-    .find(line=>line.includes('Task{') && line.includes('com.chakkun1121.himotoku') && line.includes('mode=freeform'))
+  const task=await wait(()=>adb('shell','dumpsys','activity','activities').toString().split('\n')
+    .find(line=>line.includes('Task{') && line.includes('com.chakkun1121.himotoku') && line.includes('mode=freeform')))
   console.log('desktop task',task)
   assert(task,'the test activity must be in a freeform task')
   const taskId=task.match(/#(\d+)/)[1]
@@ -154,7 +155,20 @@ try {
   await wait(async()=>Math.abs((await viewport()).width-original.width)<=1)
   await delay(1200)
   await checkSize('phone')
-  console.log('PASS: Android landscape, fullscreen, desktop resize, restore and Back')
+  // Repeat through the platform path that leaves a stale freeform crop.
+  launch('5')
+  await wait(async()=> (await viewport()).width < original.width-20)
+  await delay(1200)
+  await checkSize('desktop-again',true)
+  launch('1')
+  await wait(async()=>Math.abs((await viewport()).width-original.width)<=1)
+  await delay(1200)
+  await checkSize('forced-phone')
+  assert.equal(await evaluate('window.__desktopSession'),true)
+  const button=await bounds()
+  adb('shell','input','tap',String(Math.round(button.x*button.scale)),String(Math.round(button.y*button.scale)))
+  await wait(()=>evaluate("document.querySelector('nav').hidden"))
+  console.log('PASS: Android desktop maximize, forced restore, WebView continuity and touch')
 } finally {
   ws.close()
 }
