@@ -32,6 +32,7 @@ export interface BackendAdapter {
   readonly browserHistory?: boolean
   settingsPage?(show:boolean): void
   setFullscreen?(enabled:boolean): Promise<void>
+  fitWindow?(width: number, height: number): Promise<void>
   windowControls?: {
     isFullscreen(): Promise<boolean>
     setFullscreen(enabled:boolean): Promise<void>

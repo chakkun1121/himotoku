@@ -1,0 +1,22 @@
+import { expect, test } from 'bun:test'
+import { imageWindow } from '../src/adapters/window-size'
+
+const area = {position:{x:0,y:32},size:{width:1280,height:768}}
+
+test('単体画像の原寸を使い、画面に収まる位置を維持する',()=>{
+  expect(imageWindow({width:640,height:480},area,1,{x:100,y:80}))
+    .toEqual({width:640,height:480,x:100,y:80})
+})
+
+test('横長の絵巻と巨大画像では作業領域を軸ごとに上限にする',()=>{
+  expect(imageWindow({width:160000,height:350},area,1,{x:120,y:480}))
+    .toEqual({width:1280,height:350,x:0,y:450})
+  expect(imageWindow({width:8000,height:6000},area,1,{x:120,y:0}))
+    .toEqual({width:1280,height:768,x:0,y:32})
+})
+
+test('左の高 DPI モニターで小さな画像を開いても操作領域を残す',()=>{
+  const left = {...area,position:{x:-1280,y:-200}}
+  expect(imageWindow({width:16,height:16},left,2,{x:-400,y:100}))
+    .toEqual({width:640,height:560,x:-640,y:8})
+})

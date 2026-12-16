@@ -1,5 +1,6 @@
 import { listenForFiles } from '../../packages/file-launch'
-import { getCurrentWindow } from '@tauri-apps/api/window'
+import { imageWindow } from './window-size'
+import { getCurrentWindow, currentMonitor, PhysicalSize, PhysicalPosition } from '@tauri-apps/api/window'
 import { openIIIF } from '../../packages/ui/iiif'
 import { join, original, type Edit, type Format } from '../../packages/core/edit'
 import type { Region, Raster, Source } from '../../packages/core/raster'
@@ -15,6 +16,22 @@ export class TauriDesktopAdapter extends BrowserFallbackAdapter {
   readonly windowControls = getCurrentWindow()
   private active?: number
   private listening?: Promise<() => void>
+
+  private resizeRequest = 0
+  async fitWindow(width: number, height: number) {
+    const request = ++this.resizeRequest
+    const win = this.windowControls
+    const [monitor, origin, maximized, fullscreen] = await Promise.all([
+      currentMonitor(), win.outerPosition().catch(() => null), win.isMaximized(), win.isFullscreen()
+    ])
+    if (!monitor || maximized || fullscreen || request !== this.resizeRequest) return
+    const area = monitor.workArea
+    if (!area.size.width || !area.size.height) return
+    const bounds = imageWindow({width,height}, area, monitor.scaleFactor, origin ?? area.position)
+    await win.setSize(new PhysicalSize(bounds.width, bounds.height))
+    if (origin && request === this.resizeRequest && (origin.x !== bounds.x || origin.y !== bounds.y))
+      await win.setPosition(new PhysicalPosition(bounds.x, bounds.y))
+  }
 
   private async folder(source: 'launch' | 'dialog' | 'drop') {
     const listing = await invoke<Listing | null>('open_gallery', { source, active: this.active })

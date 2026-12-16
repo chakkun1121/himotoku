@@ -70,6 +70,24 @@ async function run() {
   console.log('OK  通常版の配布リンクとベータ版の有無')
 
   await page.goto(origin+'/app/')
+  async function checkRail(inset=0) {
+    const toggle = await find('.toggle').boundingBox()
+    const rail = await find('nav').boundingBox()
+    assert.equal(toggle.x,rail.x)
+    assert.equal(toggle.width+inset,rail.width)
+    assert.equal(await find('.toggle').evaluate(el=>getComputedStyle(el).boxShadow),'none')
+    return toggle
+  }
+  await session.send('Emulation.setTouchEmulationEnabled',{enabled:false})
+  await size(1280,800)
+  const desktop = await checkRail()
+  assert.equal(desktop.y+desktop.height,800)
+  await click('.toggle')
+  assert.deepEqual(await find('.toggle').boundingBox(),desktop)
+  await click('.toggle')
+  await session.send('Emulation.setTouchEmulationEnabled',{enabled:true})
+  await size(844,390)
+  console.log('OK  PC の開閉ボタンがバーの幅と下端に一致し、畳んでも動かない')
   const png = await page.evaluate(()=>{
     const canvas=document.createElement('canvas')
     canvas.width=2400
@@ -115,8 +133,10 @@ async function run() {
       document.documentElement.style.setProperty('--native-right',right+'px')
       document.documentElement.style.setProperty('--native-bottom',bottom+'px')
     },[right,bottom])
+    const closed = await find('.toggle').boundingBox()
     for(const open of [false,true]) {
       const toggle = await find('.toggle').boundingBox()
+      if (open) assert.deepEqual(await checkRail(Math.max(right,24)),closed)
       const map = await find('.minimap').boundingBox()
       assert(toggle.x+toggle.width <= width-Math.max(right,24))
       assert(toggle.y+toggle.height <= map.y+.5)

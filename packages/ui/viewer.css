@@ -109,6 +109,9 @@
   border-radius: 3px;
 }
 .himotoku .tools {
+  --toggle-height: 34px;
+  --toggle-right: var(--safe-right, env(safe-area-inset-right, 0px));
+  --toggle-bottom: max(var(--dock-height, 0px), var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
   z-index: 3;
   position: absolute;
   inset: 0 0 0 auto;
@@ -117,9 +120,11 @@
 .himotoku .tools nav {
   position: relative;
   display: flex;
-  width: 42px;
+  width: calc(42px + var(--toggle-right));
   height: 100%;
-  padding-bottom: 44px;
+  padding-right: var(--toggle-right);
+  padding-top: var(--safe-top, 0px);
+  padding-bottom: calc(var(--toggle-height) + var(--toggle-bottom));
   border-width: 0 0 0 1px;
   border-radius: 0;
 }
@@ -170,19 +175,35 @@
   pointer-events: none;
   box-shadow: 0 2px 8px #0001;
 }
-.himotoku .toggle {
+.himotoku .tools .toggle {
   position: absolute;
-  right: 9px;
-  bottom: 8px;
+  right: var(--toggle-right);
+  bottom: var(--toggle-bottom);
   z-index: 2;
-  width: 24px;
-  height: 30px;
+  width: 42px;
+  height: var(--toggle-height);
   font-size: 16px;
-  border-radius: 15px 0 0 15px;
-  background: color-mix(in srgb, var(--edge) 90%, transparent);
-  box-shadow: 0 1px 3px #0002;
+  touch-action: manipulation;
 }
-.himotoku .toggle span { text-orientation: upright }
+/* The open button is a row of the rail. The closed tab extends to the
+   screen edge even when the arrow must stay clear of a gesture inset. */
+.himotoku .toggle::before {
+  content: '';
+  position: absolute;
+  inset: 0 calc(-1 * var(--toggle-right)) 0 0;
+  border-top: 1px solid var(--edge);
+  pointer-events: none;
+}
+.himotoku .collapsed .toggle::before {
+  background: color-mix(in srgb, var(--paper) 90%, transparent);
+  border: 1px solid var(--edge);
+  border-right: 0;
+}
+.himotoku .toggle span {
+  position: relative;
+  text-orientation: upright;
+  letter-spacing: 0;
+}
 .himotoku .collapsed .toggle span { transform: rotate(180deg) }
 .himotoku aside {
   top: 50%;
@@ -287,7 +308,7 @@
 .himotoku:not(.reading) nav .printing { display:none }
 .himotoku .drawer input.address { height: min(44dvh,360px); text-orientation:mixed }
 
-.himotoku .collapsed .toggle { right: 0 }
+
 /* Android reports physical insets separately from the WebView. In a PWA the
    browser supplies env(). Keep a touch margin even when both report zero. */
 .himotoku.touch-fullscreen {
@@ -315,36 +336,7 @@
   bottom: calc(8px + max(var(--dock-height, 0px), var(--safe-bottom)));
 }
 @media (any-pointer: coarse), (max-height: 500px), (max-width: 500px) {
-  /* Keep the same touch target when nav disappears, above the scroll controls. */
-  .himotoku .tools {
-    --toggle-bottom: max(var(--dock-height, 0px), var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
-    --toggle-right: var(--safe-right, env(safe-area-inset-right, 0px));
-  }
-  .himotoku .tools nav {
-    width: calc(42px + var(--toggle-right));
-    padding-right: var(--toggle-right);
-    padding-top: var(--safe-top, 0px);
-    padding-bottom: calc(46px + var(--toggle-bottom));
-  }
-  .himotoku .tools .toggle {
-    right: var(--toggle-right);
-    bottom: var(--toggle-bottom);
-    width: 42px;
-    height: 46px;
-    background: transparent;
-    box-shadow: none;
-    touch-action: manipulation;
-  }
-  .himotoku .toggle span {
-    display: grid;
-    place-items: center;
-    width: 24px;
-    height: 30px;
-    letter-spacing: 0;
-    border-radius: 15px 0 0 15px;
-    background: color-mix(in srgb, var(--edge) 90%, transparent);
-    box-shadow: 0 1px 3px #0002;
-  }
+  .himotoku .tools { --toggle-height: 46px }
 }
 .himotoku > canvas.preview {
   width: calc(100% - var(--tool-width,42px));

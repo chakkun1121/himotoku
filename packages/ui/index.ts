@@ -322,6 +322,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       root.classList.add('reading')
       reset()
       onOpen?.(result.name)
+      void backend.fitWindow?.(result.image.naturalWidth, result.image.naturalHeight).catch(console.error)
     } catch (e) {
       console.error(e)
       if (request === serial && !signal.aborted) {
