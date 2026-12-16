@@ -87,6 +87,17 @@ pub fn run() {
             edit::export_scene,
             raster::tile
         ]);
-    app.run(tauri::generate_context!())
+    let app = app
+        .build(tauri::generate_context!())
         .expect("アプリを起動できませんでした");
+    #[cfg(target_os = "macos")]
+    app.run(|handle, event| {
+        if let tauri::RunEvent::Opened { urls } = event {
+            if let Some(path) = urls.iter().find_map(|url| url.to_file_path().ok()) {
+                gallery::finder_open(handle, path);
+            }
+        }
+    });
+    #[cfg(not(target_os = "macos"))]
+    app.run(|_, _| {});
 }

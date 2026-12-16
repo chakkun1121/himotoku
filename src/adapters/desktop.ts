@@ -13,6 +13,7 @@ type Listing = { id: number, names: string[] }
 export class TauriDesktopAdapter extends BrowserFallbackAdapter {
   readonly windowControls = getCurrentWindow()
   private active?: number
+  private listening?: Promise<() => void>
 
   private async folder(source: 'launch' | 'dialog' | 'drop') {
     const listing = await invoke<Listing | null>('open_gallery', { source, active: this.active })
@@ -61,6 +62,7 @@ export class TauriDesktopAdapter extends BrowserFallbackAdapter {
   }
 
   async launchImage() {
+    await this.listening
     const url = await invoke<string|null>('launch_url')
     return url ? openIIIF(url) : this.folder('launch')
   }
@@ -70,12 +72,13 @@ export class TauriDesktopAdapter extends BrowserFallbackAdapter {
   }
 
   onDrop(callback: (load: () => Promise<OpenedImage | undefined>) => void) {
-    return listenForFiles({
+    this.listening = listenForFiles({
       platform: 'desktop',
       open: callback,
       files: files => this.open(files),
       desktop: open => listen('image-dropped', () => open(() => this.folder('drop')))
     })
+    return this.listening
   }
 
   async startupImage() {

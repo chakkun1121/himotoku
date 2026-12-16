@@ -1219,6 +1219,7 @@ version = "0.2.0"
 dependencies = [
  "fs2",
  "image",
+ "libc",
  "png",
  "serde",
  "serde_json",

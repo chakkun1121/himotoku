@@ -1,7 +1,7 @@
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 use std::sync::atomic::{AtomicUsize, Ordering};
 const MIB: usize = 1 << 20;
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 static MOBILE_FREE: AtomicUsize = AtomicUsize::new(usize::MAX);
 #[cfg(target_os = "android")]
 #[tauri::command]
@@ -17,6 +17,39 @@ pub struct Memory {
     pub reserve: usize,
 }
 impl Memory {
+    #[cfg(target_os = "macos")]
+    fn capacity() -> (usize, usize) {
+        // Keep one host port for the lifetime of the process, including repeated trim checks.
+        static HOST: std::sync::OnceLock<libc::mach_port_t> = std::sync::OnceLock::new();
+        let host = *HOST.get_or_init(|| unsafe { libc::mach_host_self() });
+        let mut count = libc::HOST_VM_INFO64_COUNT;
+        // SAFETY: vm_statistics64 is a zero-initializable C struct. The count is
+        // the size in integer_t units, not bytes. Older kernels fill a prefix.
+        let mut stats: libc::vm_statistics64 = unsafe { std::mem::zeroed() };
+        let (page, pages, result) = unsafe {
+            (
+                libc::sysconf(libc::_SC_PAGESIZE),
+                libc::sysconf(libc::_SC_PHYS_PAGES),
+                libc::host_statistics64(
+                    host,
+                    libc::HOST_VM_INFO64,
+                    std::ptr::addr_of_mut!(stats).cast(),
+                    &mut count,
+                ),
+            )
+        };
+        if result != libc::KERN_SUCCESS || page <= 0 || pages <= 0 {
+            return (768 * MIB, 2048 * MIB);
+        }
+        // Free includes speculative pages. Count only cleanable inactive file pages.
+        let reusable = stats.inactive_count.min(stats.external_page_count);
+        let free = stats.free_count as usize + reusable as usize;
+        (
+            free.saturating_mul(page as usize),
+            (pages as usize).saturating_mul(page as usize),
+        )
+    }
+
     #[cfg(windows)]
     fn capacity() -> (usize, usize) {
         use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
@@ -32,7 +65,7 @@ impl Memory {
         (free as usize, status.ullTotalPhys as usize)
     }
 
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     fn capacity() -> (usize, usize) {
         let text = std::fs::read_to_string("/proc/meminfo").unwrap_or_default();
         let value = |key: &str| {
@@ -100,6 +133,13 @@ impl Memory {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn macos_reports_system_memory() {
+        let (available, total) = Memory::capacity();
+        assert!(total > 2048 * MIB && available <= total);
+    }
+
     #[test]
     fn ample_ram_and_sudden_pressure() {
         let high = Memory {

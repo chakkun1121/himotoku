@@ -1,0 +1,28 @@
+name: Check macOS universal app
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev]
+    paths: [.github/workflows/check-macos.yml]
+permissions:
+  contents: read
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - run: bun run build:macos
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-universal-dev
+          path: artifacts/himotoku-macos-universal.zip
+          retention-days: 2
+          compression-level: 0
+          if-no-files-found: error

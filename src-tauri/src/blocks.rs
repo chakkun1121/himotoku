@@ -184,9 +184,9 @@ impl Blocks {
             .get()
             .ok_or(STORAGE_ERROR)?
             .clone();
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "macos"))]
         let dir = std::env::temp_dir();
-        #[cfg(not(any(windows, target_os = "android")))]
+        #[cfg(not(any(windows, target_os = "macos", target_os = "android")))]
         let dir = std::env::var_os("XDG_CACHE_HOME")
             .map(std::path::PathBuf::from)
             .filter(|p| p.is_absolute())

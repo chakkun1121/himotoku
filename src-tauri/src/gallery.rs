@@ -9,6 +9,8 @@ use tauri_plugin_dialog::DialogExt;
 #[derive(Default)]
 pub struct Gallery {
     dropped: Mutex<Option<PathBuf>>,
+    #[cfg(target_os = "macos")]
+    finder: Mutex<Finder>,
     files: Mutex<Selections>,
 }
 
@@ -34,6 +36,42 @@ pub fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
         }
         let _ = window.emit("image-dropped", ());
     }
+}
+
+// Finder may open a document before the webview has registered its listener.
+#[cfg(target_os = "macos")]
+#[derive(Default)]
+struct Finder {
+    ready: bool,
+    pending: Option<PathBuf>,
+}
+
+#[cfg(target_os = "macos")]
+pub fn finder_open(app: &tauri::AppHandle, path: PathBuf) {
+    let gallery = app.state::<Gallery>();
+    let Ok(mut finder) = gallery.finder.lock() else {
+        return;
+    };
+    if !finder.ready {
+        finder.pending = Some(path);
+        return;
+    }
+    drop(finder);
+    if let Ok(mut dropped) = gallery.dropped.lock() {
+        *dropped = Some(path);
+    }
+    let _ = app.emit("image-dropped", ());
+}
+
+fn launch_path(_gallery: &Gallery) -> Option<PathBuf> {
+    #[cfg(target_os = "macos")]
+    if let Ok(mut finder) = _gallery.finder.lock() {
+        finder.ready = true;
+        if let Some(path) = finder.pending.take() {
+            return Some(path);
+        }
+    }
+    std::env::args_os().nth(1).map(PathBuf::from)
 }
 
 // Entry zero is always the user's selection. Natural ordering is done in core.
@@ -70,7 +108,7 @@ pub async fn open_gallery(
     active: Option<u64>,
 ) -> Result<Option<Listing>, String> {
     let selected = match source {
-        "launch" => std::env::args_os().nth(1).map(PathBuf::from),
+        "launch" => launch_path(&state),
         "drop" => state.dropped.lock().map_err(|_| "読込エラー")?.take(),
         "dialog" => window
             .dialog()
@@ -128,6 +166,17 @@ pub fn path(state: &Gallery, id: u64, index: usize) -> Result<PathBuf, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn finder_delivers_launch_file_before_webview_start() {
+        let gallery = Gallery::default();
+        let file = PathBuf::from("/tmp/絵 1.png");
+        gallery.finder.lock().unwrap().pending = Some(file.clone());
+        assert_eq!(launch_path(&gallery), Some(file));
+        let finder = gallery.finder.lock().unwrap();
+        assert!(finder.ready && finder.pending.is_none());
+    }
 
     #[test]
     fn indexes_only_sibling_images_and_preserves_selection() -> std::io::Result<()> {

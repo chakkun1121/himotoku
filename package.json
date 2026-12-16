@@ -10,6 +10,7 @@
     "build:pwa": "bun run build && bun scripts/pwa.ts",
     "build:deb": "tauri build --bundles deb",
     "build:windows": "tauri build --bundles nsis",
+    "build:macos": "bash scripts/macos.sh",
     "build:linux": "tauri build --bundles deb,appimage",
     "build:android": "sh scripts/android.sh",
     "preview": "vite preview",
