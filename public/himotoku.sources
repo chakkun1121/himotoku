@@ -1,7 +1,7 @@
 Types: deb
 URIs: https://github.com/chakkun1121/himotoku/releases/latest/download/
 Suites: ./
-Architectures: amd64
+Architectures: amd64 arm64
 Signed-By:
  -----BEGIN PGP PUBLIC KEY BLOCK-----
  .

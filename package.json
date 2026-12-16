@@ -9,6 +9,7 @@
     "build": "tsc && vite build",
     "build:pwa": "bun run build && bun scripts/pwa.ts",
     "build:deb": "tauri build --bundles deb",
+    "build:linux": "tauri build --bundles deb,appimage",
     "build:android": "sh scripts/android.sh",
     "preview": "vite preview",
     "tauri": "tauri"

@@ -2,7 +2,7 @@
 
 絵巻を右端から読むための縦書きビューワー。Linux 版では同じフォルダーの JPEG・PNG・WebP・GIF・TIFF を自然順に閲覧できます。Rust で原寸展開し、表示範囲のタイルを描画します。
 
-[Ubuntu・Debian でのインストールと更新](#apt-でのインストールと更新)
+[Ubuntu・Debian でのインストールと更新](#apt-でのインストールと更新) ・ [Linux 用インストーラーと AppImage](#linux-用インストーラーと-appimage)
 
 ## 大きな PNG を開く
 
@@ -62,11 +62,31 @@ Web 版だけを確認する場合は `bun run dev` で起動します。
 - `src/adapters` でブラウザーと Tauri の処理を切り替えます。
 - 衡山毛筆フォントは隣接プロジェクト `emakimono/src/assets/fonts` のものを使用しています。
 
+## Linux 用インストーラーと AppImage
+
+APT で更新する場合は次節の手順だけを使います。以下のインストーラーは Linux の x86_64 と ARM64 を自動判別します。`curl`、`gpg`、`gpgv`、`sha256sum` が必要です。
+
+```sh
+curl -fL https://github.com/chakkun1121/himotoku/releases/latest/download/install.sh -o install.sh &&
+sh install.sh
+```
+
+署名とハッシュの検証後、sudo で管理者権限を求めます。許可されれば `/usr/local`、権限が得られなければ `~/.local` にインストールし、アプリ一覧と画像の「別のアプリで開く」に登録します。最初から自分だけに入れるには `sh install.sh --user` を使います。端末を開き直すと `himotoku` で起動できます。更新時は同じ方法で再実行してください。
+
+直接起動する場合は [最新版](https://github.com/chakkun1121/himotoku/releases/latest) から x86_64 用の `himotoku-amd64.AppImage` または ARM64 用の `himotoku-arm64.AppImage` を取得し、保存先で以下を実行します。ARM64 ではファイル名の `amd64` を `arm64` に置き換えてください。
+
+```sh
+chmod +x himotoku-amd64.AppImage
+./himotoku-amd64.AppImage
+```
+
+FUSE が使えないときは `APPIMAGE_EXTRACT_AND_RUN=1 ./himotoku-amd64.AppImage` で一時展開して起動できます。
+
 ## APT でのインストールと更新
 
 ### 初回インストール
 
-Ubuntu・Debian 系の amd64、APT 2.4 以降が対象です。`dpkg --print-architecture` で `amd64` と表示されることを確認してください。`curl` がない場合は先に `sudo apt install curl` を実行します。
+Ubuntu・Debian 系の amd64・arm64、APT 2.4 以降が対象です。`dpkg --print-architecture` で `amd64` または `arm64` と表示されることを確認してください。`curl` がない場合は先に `sudo apt install curl` を実行します。
 
 署名の検証に使う公開鍵を含む設定ファイルを一度だけ登録します。
 
@@ -144,7 +164,7 @@ himotoku 'https://emuseum.nich.go.jp/iiifapi/100958000/manifest.json'
 
 ### Linux
 
-`bun run build:deb` で `src-tauri/target/release/bundle/deb/` にパッケージを作成します。`.deb` は実行ファイルを `/usr/bin` に配置し、画像の「別のアプリで開く」に登録します。ユーザー単位で同じビルドを使う場合は `./scripts/install-linux.sh --from-release` を実行します。両方インストールすると通常はユーザー版が優先されます。
+`bun run build:linux` で実行環境の CPU 向けに deb と AppImage の両方を作成します。`bun run build:deb` で `src-tauri/target/release/bundle/deb/` にパッケージを作成します。`.deb` は実行ファイルを `/usr/bin` に配置し、画像の「別のアプリで開く」に登録します。ユーザー単位で同じビルドを使う場合は `./scripts/install-linux.sh --from-release` を実行します。両方インストールすると通常はユーザー版が優先されます。
 
 `dpkg-dev` のある環境で `./scripts/apt-index.sh` を実行すると、`artifacts/apt/` にパッケージと APT 用索引を作ります。GitHub Actions は専用の ASCII 形式の秘密鍵を Secret `APT_SIGNING_KEY` から受け取り、`scripts/sign-apt.sh` で署名した InRelease とパッケージを同じリリースに公開します。
 
@@ -162,7 +182,7 @@ JDK、Android SDK・NDK、Rustup を用意し、`JAVA_HOME`、`ANDROID_HOME`、`
 
 ## GitHub での配布
 
-開発ブランチは `dev` です。`main` に変更を反映すると [GitHub Actions](https://github.com/chakkun1121/himotoku/actions/workflows/release.yml) がビルドとテストを実行します。すべて成功すると [Releases](https://github.com/chakkun1121/himotoku/releases) に `v0.1.1` のようなバージョンタグで Linux amd64 の deb、PWA の ZIP、Android ARM64 のデバッグ APK、照合用の SHA256SUMS を公開します。デバッグ APK は動作確認用で、ビルド間で署名鍵の継続性は保証されません。
+開発ブランチは `dev` です。`main` に変更を反映すると [GitHub Actions](https://github.com/chakkun1121/himotoku/actions/workflows/release.yml) がビルドとテストを実行します。すべて成功すると [Releases](https://github.com/chakkun1121/himotoku/releases) に `v0.1.1` のようなバージョンタグで Linux amd64・arm64 の deb と AppImage、install.sh、PWA の ZIP、Android ARM64 のデバッグ APK、署名付きの SHA256SUMS を公開します。デバッグ APK は動作確認用で、ビルド間で署名鍵の継続性は保証されません。
 
 [ブラウザーで開く](https://himotoku.chakkun1121.com/)
 

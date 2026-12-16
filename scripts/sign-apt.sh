@@ -25,3 +25,10 @@ fi
 gpg --local-user "$key" --batch --yes --no-tty --pinentry-mode loopback --passphrase '' --clearsign -o InRelease Release ||
   fail 'Could not sign the APT Release file'
 gpgv --keyring "$GNUPGHOME/public.gpg" InRelease || fail 'APT signature verification failed'
+
+if [[ "$1" != --check && -f install.sh ]]; then
+  sha256sum -- *.deb *.zip *.apk *.AppImage install.sh himotoku.sources himotoku.png InRelease Packages Packages.gz Release > SHA256SUMS
+  gpg --local-user "$key" --batch --yes --no-tty --pinentry-mode loopback --passphrase '' \
+    --armor --detach-sign -o SHA256SUMS.asc SHA256SUMS
+  gpgv --keyring "$GNUPGHOME/public.gpg" SHA256SUMS.asc SHA256SUMS
+fi
