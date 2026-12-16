@@ -374,7 +374,7 @@
     max-width: calc(100% - var(--tool-width, 42px) - 12px);
     top: calc((100% - var(--panel-bottom)) / 2);
     max-height: var(--panel-space);
-    padding: 8px;
+    padding: 8px clamp(5px, calc(10vw - 23px), 8px);
     font-size: clamp(16px, 4.4vw, 18px);
     line-height: 1.5;
     scrollbar-width: thin;
