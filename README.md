@@ -88,7 +88,7 @@ Expand-Archive "$dir.zip" -DestinationPath $dir
 winget install --manifest $dir
 ```
 
-このリポジトリを取得済みの場合は、保存済みの [v0.1.19 用マニフェスト](manifests/c/chakkun1121/himotoku/0.1.19) を直接指定できます。リポジトリのルートで `winget install --manifest .\manifests\c\chakkun1121\himotoku\0.1.19` を実行します。フォークは不要です。新しい正式版のマニフェストは各 GitHub Release の `himotoku-winget.zip` に含まれます。
+このリポジトリを取得済みの場合は、保存済みの [v0.2.0 用マニフェスト](manifests/c/chakkun1121/himotoku/0.2.0) を直接指定できます。リポジトリのルートで `winget install --manifest .\manifests\c\chakkun1121\himotoku\0.2.0` を実行します。フォークは不要です。新しい正式版のマニフェストは各 GitHub Release の `himotoku-winget.zip` に含まれます。
 
 今回だけ有効にした場合は、管理者の PowerShell で `winget settings --disable LocalManifestFiles` を実行すると元に戻せます。
 
