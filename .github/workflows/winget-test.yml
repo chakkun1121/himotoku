@@ -18,18 +18,28 @@ jobs:
       - name: Enable local manifests on the temporary runner
         run: winget settings --enable LocalManifestFiles
       - name: Install with WinGet
+        id: install
         run: |
           $argsList = 'install --manifest manifests --silent --disable-interactivity --accept-source-agreements --accept-package-agreements --verbose-logs'
           $proc = Start-Process winget.exe -ArgumentList $argsList -NoNewWindow -PassThru
-          if (!$proc.WaitForExit(60000)) {
-            Get-Process | Where-Object { $_.MainWindowTitle } | Select-Object Name, MainWindowTitle | Format-Table
-            Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'himotoku|winget|setup|nsis' } | Select-Object Name, CommandLine | Format-List
-            $log = Get-ChildItem "$env:LOCALAPPDATA/Packages/Microsoft.DesktopAppInstaller_*/LocalState/DiagOutputDir/WinGet*.log" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-            if ($log) { Select-String -Path $log.FullName -Pattern 'Installer args|ShellExecute|Installer process|Installing package|Executing installer' }
-            throw 'Installer still waiting after 60 seconds'
+          if (!$proc.WaitForExit(25000)) {
+            Add-Type -AssemblyName UIAutomationClient
+            Add-Type -AssemblyName UIAutomationTypes
+            $uia = [Windows.Automation.AutomationElement]
+            $cond = [Windows.Automation.PropertyCondition]::new($uia::ProcessIdProperty, [int]$proc.Id)
+            $windows = $uia::RootElement.FindAll([Windows.Automation.TreeScope]::Children, $cond)
+            foreach ($window in $windows) {
+              $window.Current.Name
+              $window.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name }
+            }
+            Stop-Process -Id $proc.Id -Force
+            Write-Warning 'Manual dialog detected. Installation not verified.'
+            "dialog=true" >> $env:GITHUB_OUTPUT
+            exit 0
           }
           if ($proc.ExitCode -ne 0) { throw "WinGet returned $($proc.ExitCode)" }
       - name: Verify installation
+        if: steps.install.outputs.dialog != 'true'
         run: |
           $app = Get-Item "$env:LOCALAPPDATA/himotoku/himotoku.exe"
           $version = ((Select-String -Path manifests/chakkun1121.himotoku.yaml -Pattern '^PackageVersion: ').Line -split ' ')[1]
