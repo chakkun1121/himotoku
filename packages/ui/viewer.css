@@ -238,6 +238,8 @@
   padding: 4px 8px;
 }
 .himotoku:not(.reading) nav :is(.combine,.editing,.saving) { display:none }
+.himotoku:not(.edit-mode) nav .adjustments,
+.himotoku.edit-mode .actions > button:not(.fullscreen,.reset,.editing,.adjustments,.saving) { display:none }
 .himotoku .drawer:not([hidden]), .himotoku .seams:not([hidden]) {
   display: flex;
   flex-wrap: wrap;

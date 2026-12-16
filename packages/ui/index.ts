@@ -297,6 +297,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       draw()
       return
     }
+    if (root.classList.contains('edit-mode')) return
     const gallery = current?.gallery
     const target = requested + direction
     if (!gallery || target < 0 || target >= gallery.names.length) return
@@ -354,7 +355,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       return
     }
     if (e.key === 'Escape') {
-      editor.cancel()
+      editor.exitEditing()
       draw()
       closeOptions()
       help.hidden = true

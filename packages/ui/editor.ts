@@ -8,7 +8,7 @@ import type { TilePainter } from './tiles'
 const button = (key: string, label: string) => `<button class="${key}"><span>${label}</span></button>`
 const number = (key: string, label: string) => `<label>${label}<input class="${key}" inputmode="decimal" value="0"></label>`
 
-export const editTools = button('combine','連結')+button('editing','編集')+button('saving','保存')+button('printing','印刷')+button('remote','IIIF')
+export const editTools = button('combine','連結')+button('editing','編集モード')+button('adjustments','編集道具')+button('saving','保存')+button('printing','印刷')+button('remote','IIIF')
 export const editDrawers = `
 <aside class="drawer remote-panel" hidden>
   <label>画像情報・目録<input type="url" class="address" placeholder="https://…" spellcheck="false"></label>
@@ -22,7 +22,7 @@ export const editDrawers = `
 <aside class="drawer combine-panel" hidden>
   ${button('plain','並べる')}${button('align','重なり補正')}${button('separate','解除')}
 </aside>
-<aside class="drawer editing-panel" hidden>
+<aside class="drawer adjustments-panel" hidden>
   ${button('level','二点水平')}${number('degrees','角度')}
   <input type="range" class="angle" min="-5" max="5" step="0.01" value="0" aria-label="微調整">
   ${button('grid','方眼')}${button('trim','自動余白除去')}${button('crop','範囲指定')}${button('scene','範囲を書き出す')}
@@ -50,7 +50,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
   let first: Point | undefined, last: Point | undefined
   let grid = false, format: Format = 'png'
   let version = 0
-  const panels = ['combine','editing','saving','printing','remote']
+  const panels = ['combine','adjustments','saving','printing','remote']
   const close = () => {
     panels.forEach(name => { el(name+'-panel').hidden = true })
   }
@@ -59,7 +59,11 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     first = last = undefined
     message.textContent = ''
     root.classList.remove('selecting')
-    el('editing').setAttribute('aria-pressed','false')
+  }
+  function setEditing(active: boolean) {
+    root.classList.toggle('edit-mode', active)
+    el('editing').setAttribute('aria-pressed', String(active))
+    if (!active) grid = false
   }
   function bind(name: string, run: () => void | Promise<void>) {
     el(name).onclick = async () => {
@@ -67,6 +71,15 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
       try { await run() } catch (e) { message.textContent = String(e) }
     }
   }
+  setEditing(false)
+  bind('editing', () => {
+    const enter = !root.classList.contains('edit-mode')
+    closeOthers()
+    cancel()
+    setEditing(enter)
+    el('adjustments-panel').hidden = !enter
+    draw()
+  })
   for (const name of panels) bind(name, () => {
     const panel = el(name+'-panel')
     const show = panel.hidden
@@ -89,7 +102,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     image = value
     edit = original(image)
     cancel()
-    grid = false
+    setEditing(false)
     sync()
     el('combine').hidden = !backend.join || !opened.gallery || opened.gallery.names.length < 2 || !opened.image.source
     el('trim').hidden = !backend.trim || !image.source
@@ -249,7 +262,6 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     close()
     mode = name
     root.classList.add('selecting')
-    el('editing').setAttribute('aria-pressed','true')
     message.textContent = name==='level' ? '水平にする二点を選択' : '範囲をドラッグ'
   })
   function pointer(e: PointerEvent) {
@@ -321,5 +333,5 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
   return { close() {
     close()
     if (mode) { cancel(); draw() }
-  }, cancel, load, pointer, paint, interruptSelection, get image(){return image}, get edit(){return edit} }
+  }, exitEditing() { cancel(); setEditing(false) }, load, pointer, paint, interruptSelection, get image(){return image}, get edit(){return edit} }
 }
