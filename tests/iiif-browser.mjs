@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict'
+import {setTimeout as delay} from 'node:timers/promises'
+
+export async function testIIIF(page,origin) {
+  await page.goto(origin+'/app/')
+  await page.evaluate(()=>localStorage.setItem('himotoku:minimap','1'))
+  await page.reload()
+  const tile = Buffer.from(await page.evaluate(()=>{
+    const canvas=document.createElement('canvas')
+    canvas.width=canvas.height=256
+    const ctx=canvas.getContext('2d')
+    ctx.fillStyle='#176535'
+    ctx.fillRect(0,0,256,256)
+    return canvas.toDataURL().split(',')[1]
+  }),'base64')
+  const pages=18
+  const base='https://iiif.example.org/'
+  const calls=[]
+  await page.route(base+'**',route=>{
+    const path=route.request().url().slice(base.length)
+    const headers={'access-control-allow-origin':'*'}
+    if (path==='manifest.json') {
+      const items=Array.from({length:pages},(_,i)=>({width:256,height:256,
+        items:[{items:[{body:{width:256,height:256,service:[{id:base+i}]}}]}]}))
+      return route.fulfill({headers,json:{items}})
+    }
+    if (path.endsWith('/info.json'))
+      return route.fulfill({headers,json:{width:256,height:256,tiles:[{width:256,scaleFactors:[1]}]}})
+    calls.push(path)
+    return route.fulfill({headers,body:tile,contentType:'image/png'})
+  })
+  await page.locator('nav .remote').click()
+  await page.locator('.address').fill(base+'manifest.json')
+  await page.locator('.connect').click()
+  await page.waitForSelector('.reading .minimap')
+  const filled=()=>page.evaluate(count=>{
+    const c=document.querySelector('.minimap canvas')
+    const ctx=c.getContext('2d')
+    return Array.from({length:count},(_,i)=>ctx.getImageData((i+.5)*c.width/count,c.height/2,1,1).data[3]).every(a=>a===255)
+  },pages)
+  for(let i=0;i<100 && calls.length<=pages*2 && !await filled();i++) await delay(60)
+  const visible=()=>page.evaluate(()=>{
+    const c=document.querySelector('.reading > canvas')
+    return c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data[3]===255
+  })
+  assert(await visible(),'the initial IIIF view is painted')
+  const loaded=calls.length
+  await delay(350)
+  assert(calls.length<=pages*2,'IIIF tile requests: '+calls.length+' for '+pages+' pages')
+  assert(await filled(),'all minimap tiles visible')
+  await page.evaluate(()=>window.dispatchEvent(new Event('himotoku-iiif-trim')))
+  await delay(250)
+  assert(await filled(),'memory pressure does not erase the minimap')
+  assert(await visible(),'memory pressure does not erase the visible canvas')
+  assert.equal(calls.length,loaded)
+  await page.keyboard.press('0')
+  await page.waitForFunction(count=>{
+    const c=document.querySelector('.reading > canvas')
+    const ctx=c.getContext('2d')
+    const width=c.width-48*c.width/c.clientWidth
+    return Array.from({length:count},(_,i)=>ctx.getImageData((c.width-width)/2+(i+.5)*width/count,c.height/2,1,1).data[3]).every(a=>a===255)
+  },pages)
+  const overview=calls.length
+  await delay(350)
+  assert.equal(calls.length,overview,'fitting all pages must also stop fetching')
+  await page.evaluate(()=>{
+    const canvas=document.querySelector('.reading > canvas')
+    for (let i=0;i<80;i++) {
+      canvas.dispatchEvent(new WheelEvent('wheel',{deltaY:i%2?-60:60,ctrlKey:i%4<2,
+        clientX:100,clientY:120,cancelable:true}))
+    }
+  })
+  await delay(600)
+  assert(calls.length-overview<=pages,'one burst of wheel events must not fetch intermediate views')
+  assert(await visible(),'the final view is painted after a burst of wheel events')
+  console.log('OK  IIIF 目録のミニマップ描画完了と再取得の停止',loaded)
+}

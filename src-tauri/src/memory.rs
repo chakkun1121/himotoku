@@ -113,6 +113,10 @@ impl Memory {
         let reserve = (total / 6).clamp(384 * MIB, 4096 * MIB);
         Self { available, reserve }
     }
+    #[cfg(target_os = "linux")]
+    pub fn tight_for_webkit(&self) -> bool {
+        self.available < self.reserve.max(1536 * MIB)
+    }
     pub fn low(&self) -> bool {
         self.available < self.reserve
     }
@@ -133,6 +137,21 @@ impl Memory {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn webkit_headroom() {
+        let mut mem = Memory {
+            available: 1024 * MIB,
+            reserve: 384 * MIB,
+        };
+        assert!(mem.tight_for_webkit());
+        mem.available = 8192 * MIB;
+        assert!(!mem.tight_for_webkit());
+        mem.reserve = 4096 * MIB;
+        mem.available = 3072 * MIB;
+        assert!(mem.tight_for_webkit());
+    }
     #[cfg(target_os = "macos")]
     #[test]
     fn macos_reports_system_memory() {

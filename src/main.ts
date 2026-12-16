@@ -1,11 +1,15 @@
 import { isTauri, invoke } from "@tauri-apps/api/core"
 import { TauriDesktopAdapter } from "./adapters/desktop"
+import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { mount } from '../packages/ui'
 import { FileAdapter } from './adapters/pwa'
 import { platform } from '../packages/file-launch'
 const native = isTauri()
 const target = platform(native)
+if (target==='desktop') {
+  void listen('iiif-trim',()=>window.dispatchEvent(new Event('himotoku-iiif-trim'))).catch(console.error)
+}
 if(target==='android'){
   const host=window as Window & {
     himotokuMemory?:(freeMiB:number,trim:boolean)=>void

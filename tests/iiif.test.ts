@@ -33,3 +33,29 @@ test('PNGの走査行を復元できる',async()=>{
   for await(const chunk of png(1,1,(async function*(){yield row})())) chunks.push(chunk)
   expect(unzlibSync(chunks[2].slice(8,-4))).toEqual(row)
 })
+
+import {serviceEntries} from '../packages/core/iiif'
+import {visibleTiles} from '../packages/core/raster'
+
+test('e国宝型の原寸目録は各ページの追加照会を省き、縮小タイルだけ取得する',()=>{
+  const id='https://example.org/iiif/?IIIF=/test.tif'
+  const resource={'@id':id+'/full/full/0/default.jpg',width:5000,height:2748,
+    service:{'@id':id,profile:['http://iiif.io/api/image/2/level1.json',{}]}}
+  const doc={sequences:[{canvases:[{images:[{resource}]}]}]}
+  const [entry]=serviceEntries(doc,'https://example.org/manifest.json')
+  expect(entry.info).toBeDefined()
+  const image=parseInfo(entry.info,entry.url)
+  const tiles=visibleTiles(image,1/3,0,0,4300,2748)
+  expect(tiles.length).toBe(6)
+  expect(image.request(tiles[0])).toBe(id+'/0,0,1536,1536/512,/0/default.jpg')
+  expect(visibleTiles(image,1,0,0,512,512)[0].step).toBe(1)
+  resource['@id']=id+'/full/300,/0/default.jpg'
+  expect(serviceEntries(doc,entry.url)[0].info).toBeUndefined()
+})
+
+test('固定タイルしかない巨大画像の全体表示は列挙前に件数を制限する',()=>{
+  const image=parseInfo({width:200000,height:70000,tiles:[{width:256,scaleFactors:[1]}]},'https://example.org/info.json')
+  expect(visibleTiles(image,.001,0,0,200000,70000,1024)).toBeUndefined()
+  expect(visibleTiles(image,1,0,0,256,256,1)?.length).toBe(1)
+  expect(()=>parseInfo({width:200000,height:70000,tiles:[{width:200000}]},'https://example.org/info.json')).toThrow()
+})

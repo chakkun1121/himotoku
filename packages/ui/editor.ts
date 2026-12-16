@@ -39,7 +39,7 @@ export const editDrawers = `
 </aside>`
 
 export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: () => void,
-  reset: () => void, viewport: () => Viewport | undefined, closeOthers: () => void, open: (load: () => Promise<OpenedImage>) => Promise<void>) {
+  reset: () => void, viewport: () => Viewport | undefined, closeOthers: () => void, open: (load: (signal:AbortSignal) => Promise<OpenedImage>) => Promise<void>) {
   const el = (name: string) => root.querySelector<HTMLElement>('.'+name)!
   const input = (name: string) => el(name) as HTMLInputElement
   const message = root.querySelector<HTMLElement>('[role=alert]')!
@@ -253,7 +253,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
   let paper: [number,number]=[297,210]
   let landscape=true
   const progress = (s:string) => { message.textContent=s }
-  bind('connect', () => open(()=>openIIIF(input('address').value.trim())))
+  bind('connect', () => open(signal=>openIIIF(input('address').value.trim(),signal)))
   bind('full', async () => {
     close()
     const done=await backend.download('png',fullPNG(image,original(image),progress))
@@ -339,10 +339,21 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     return true
   }
   function paint(ctx:CanvasRenderingContext2D, v:Viewport, painter: TilePainter, overview=false) {
+    const remote=image.remote || image.layers?.[0].image.remote
+    // Unedited IIIF pages can be drawn directly into the visible canvas.
+    // Avoid a full-surface copy for each decoded tile on HiDPI WebKit.
+    const direct=remote && !overview && !first && !grid && !edit.angle && !edit.x && !edit.y &&
+      edit.w===image.naturalWidth && edit.h===image.naturalHeight
+    if (!direct) ctx.clearRect(0,0,v.width,v.height)
     ctx.save()
     ctx.translate(v.x,v.y)
     const scale=v.w/edit.w
     ctx.scale(scale,scale)
+    if (direct) {
+      painter.remote.paint(ctx,image,true)
+      ctx.restore()
+      return
+    }
     ctx.beginPath()
     ctx.rect(0,0,edit.w,edit.h)
     ctx.clip()
@@ -350,7 +361,8 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     ctx.translate(cx-edit.x,cy-edit.y)
     ctx.rotate(edit.angle*Math.PI/180)
     ctx.translate(-cx,-cy)
-    if (image.layers) {
+    if (remote) painter.remote.paint(ctx,image)
+    else if (image.layers) {
       for (const l of image.layers) {
         ctx.save()
         ctx.translate(l.x,l.y)

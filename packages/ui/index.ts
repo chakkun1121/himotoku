@@ -122,15 +122,20 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   },open)
   const navigatorUI=navigation(root,draw,resize,stop,(context,v,p)=>editor.paint(context,v,p,true))
   function trim() {
+    if (!document.hidden && current?.image.remote) {
+      painter.remote.trim()
+      navigatorUI.trim()
+      return
+    }
     painter.clear()
     navigatorUI.clear()
     if(!document.hidden) draw()
   }
   window.addEventListener('himotoku-trim',trim,{signal})
+  window.addEventListener('himotoku-iiif-trim',()=>{if (current?.image.remote) trim()},{signal})
   document.addEventListener('visibilitychange',()=>{if(document.hidden) trim(); else draw()},{signal})
   function draw() {
     if (!view || !current) return
-    ctx.clearRect(0, 0, root.clientWidth, root.clientHeight)
     editor.paint(ctx,view,painter)
     navigatorUI.draw(view)
     const count = current.gallery?.names.length ?? 0
@@ -145,9 +150,10 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     root.style.setProperty('--tool-width',nav.offsetWidth+'px')
     root.style.setProperty('--dock-height',root.clientHeight-h+'px')
     if (!w || !h) return
-    const ratio=Math.min(devicePixelRatio,Math.sqrt((/Android|iPhone|iPad/.test(navigator.userAgent)?2400000:8400000)/(w*h)))
-    canvas.width = Math.round(w * ratio)
-    canvas.height = Math.round(h * ratio)
+    const pixels=/Android|iPhone|iPad/.test(navigator.userAgent)?2400000:current?.image.remote?4000000:8400000
+    const ratio=Math.min(devicePixelRatio,Math.sqrt(pixels/(w*h)))
+    if (canvas.width!==Math.round(w*ratio)) canvas.width=Math.round(w*ratio)
+    if (canvas.height!==Math.round(h*ratio)) canvas.height=Math.round(h*ratio)
     ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0)
     if (view) view.resize(w, h)
     draw()
@@ -283,7 +289,10 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     window.addEventListener('himotoku-exit-fullscreen',()=>syncFullscreen(false),{signal})
   }
 
-  async function open(load: () => Promise<OpenedImage | undefined>) {
+  let opening:AbortController|undefined
+  async function open(load: (signal:AbortSignal) => Promise<OpenedImage | undefined>) {
+    opening?.abort()
+    opening=new AbortController()
     const request = ++serial
     let accepting=true
     preview.hidden=true
@@ -306,7 +315,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     }
     const busy = window.setTimeout(() => { if (request === serial) loading.hidden = false }, 160)
     try {
-      const result = await load()
+      const result = await load(opening.signal)
       if (request === serial) message.textContent = ''
       if (!result || signal.aborted || serial !== request) { result?.image.dispose?.(); return }
       current?.image.dispose?.()
@@ -324,10 +333,9 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       onOpen?.(result.name)
       void backend.fitWindow?.(result.image.naturalWidth, result.image.naturalHeight).catch(console.error)
     } catch (e) {
+      if (request !== serial || signal.aborted) return
       console.error(e)
-      if (request === serial && !signal.aborted) {
-        message.textContent = typeof e === 'string' && (e.startsWith('画像の展開に必要な') || e.includes('メモリが足りません')) ? e : '画像を読み込めませんでした'
-      }
+      message.textContent = typeof e === 'string' && (e.startsWith('画像の展開に必要な') || e.includes('メモリが足りません')) ? e : '画像を読み込めませんでした'
     }
     finally {
       accepting=false
@@ -385,6 +393,16 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     if (!view) return
     view.scale(factor, cursor?.x ?? view.width / 2, cursor?.y ?? view.height / 2)
   }
+  // A trackpad can deliver many wheel/pointer events per display refresh.
+  // Apply every delta but render only the latest viewport.
+  let motionFrame=0
+  function drawMotion() {
+    if (!current?.image.remote) return draw()
+    if (!motionFrame) motionFrame=requestAnimationFrame(()=>{
+      motionFrame=0
+      if (!document.hidden) draw()
+    })
+  }
   canvas.onwheel = e => {
     e.preventDefault()
     if (!view) return
@@ -394,7 +412,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     const horizontal = Math.abs(e.deltaX) > Math.abs(e.deltaY)
     if (e.ctrlKey || (!view.isScroll && !horizontal)) zoom(Math.exp(-e.deltaY * unit / 500))
     else view.move((horizontal ? -e.deltaX : e.deltaY) * unit)
-    draw()
+    drawMotion()
   }
   window.addEventListener('keydown', e => {
     if (!options.hidden) {
@@ -460,7 +478,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       if (before && touches.size === 2) {
         const [a, b] = touches.values()
         view?.pinch(before, a === cursor ? b : a, cursor)
-        draw()
+        drawMotion()
       }
       return
     }
@@ -472,7 +490,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     vy = dy / dt
     view?.move(dx, dy)
     drag = { id: drag.id, ...cursor, time: e.timeStamp }
-    draw()
+    drawMotion()
   }
   // Consume both releases so a pinch cannot commit a crop or start inertia.
   function endPinch(e: PointerEvent) {
@@ -511,12 +529,14 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   }
   return () => {
     current?.image.dispose?.()
+    opening?.abort()
     navigatorUI.dispose()
     painter.dispose()
     events.abort()
     void unlisten?.then(dispose => dispose())
     if (coverUrl) URL.revokeObjectURL(coverUrl)
     root.style.removeProperty('--startup-image')
+    cancelAnimationFrame(motionFrame)
     observer.disconnect()
     stop()
     root.ondrop = root.ondragover = null

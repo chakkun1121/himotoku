@@ -79,10 +79,10 @@ export class TauriDesktopAdapter extends BrowserFallbackAdapter {
     }
   }
 
-  async launchImage() {
+  async launchImage(signal?:AbortSignal) {
     await this.listening
     const url = await invoke<string|null>('launch_url')
-    return url ? openIIIF(url) : this.folder('launch')
+    return url ? openIIIF(url,signal) : this.folder('launch')
   }
 
   override open(file?: File | File[]) {

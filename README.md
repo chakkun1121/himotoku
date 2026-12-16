@@ -240,6 +240,14 @@ himotoku /home/ubuntu/Pictures/scroll.jpg
 himotoku 'https://emuseum.nich.go.jp/iiifapi/100958000/manifest.json'
 ```
 
+Linux 版は起動時の空きメモリが 1.5 GiB または OS 用の予約量のどちらかを下回ると、WebKit の DMA-BUF 描画を自動で無効にします。環境変数での明示的な指定を優先します。
+
+Linux で高解像度の画面を使っていて IIIF 表示時にメモリ消費が大きい場合は、次のコマンドで今回の起動だけ WebKit の DMA-BUF 描画を無効にできます。効果は GPU やドライバーによって異なります。通常の起動方法に戻すと設定も元に戻ります。
+
+```sh
+WEBKIT_DISABLE_DMABUF_RENDERER=1 himotoku 'https://emuseum.nich.go.jp/iiifapi/100951000/manifest.json'
+```
+
 画像は WebView から直接取得するため配信元の CORS 設定が必要です。デスクトップ版は Chrome 互換の UA に himotoku とバージョンを併記します。複数の画像サービスは目録の順に右から左へ並べ、先頭の高さに合わせます。「原寸保存」は PNG に結合します。高さが異なる画像はリサイズされます。
 
 「印刷」では A4／A3、向き、段数、のりしろ、印刷時の高さを指定します。既存 Astro サイトの分割アルゴリズムを `packages/core/printing.ts` に切り出しています。PDF は右端から順に生成し、各領域は最大 300 dpi で画像化します。

@@ -1,0 +1,169 @@
+import { visibleTiles, type Raster, type Region } from '../core/raster'
+import { original } from '../core/edit'
+
+type Job = {image: Raster, region: Region, matrix: DOMMatrix}
+type Tile = ImageBitmap | HTMLCanvasElement
+
+function release(tile: Tile) {
+  if (tile instanceof HTMLCanvasElement) tile.width=0
+  else tile.close()
+}
+
+// Composite once per viewport. Eviction from the pan cache must not erase
+// pixels from the current frame or cause another download on every redraw.
+export class RemoteTiles {
+  private buffer = document.createElement('canvas')
+  private direct?: CanvasRenderingContext2D
+  private image?: Raster
+  private transform = ''
+  private jobs = new Map<string,Job>()
+  private pending = new Map<string,AbortController>()
+  private cache = new Map<string,Tile>()
+  private pixels = 0
+  private frame = 0
+  private fetchTimer = 0
+  private lastBatch = 0
+  private mobile = /Android|iPhone|iPad/.test(navigator.userAgent)
+
+  constructor(private redraw:()=>void, private error:()=>void, private overview:boolean) {}
+
+  paint(ctx:CanvasRenderingContext2D, image:Raster, direct=false) {
+    const {width,height}=ctx.canvas
+    const m=ctx.getTransform()
+    const transform=[direct,width,height,m.a,m.b,m.c,m.d,m.e,m.f].join('/')
+    if (this.image!==image || transform!==this.transform) {
+      if (this.image!==image) this.clear()
+      this.image=image
+      this.transform=transform
+      this.jobs.clear()
+      this.direct=direct?ctx:undefined
+      if (direct) {
+        if (this.buffer.width) this.buffer.width=0
+        ctx.save()
+        ctx.resetTransform()
+        ctx.clearRect(0,0,width,height)
+        ctx.restore()
+      } else {
+        if (this.buffer.width!==width) this.buffer.width=width
+        if (this.buffer.height!==height) this.buffer.height=height
+        this.buffer.getContext('2d')!.clearRect(0,0,width,height)
+      }
+      const layers=image.layers ?? [{image,...original(image)}]
+      for (const [i,layer] of layers.entries()) {
+        const part=layer.image
+        const matrix=m.translate(layer.x,layer.y).scale(layer.w/part.naturalWidth,layer.h/part.naturalHeight)
+        const inv=matrix.inverse()
+        const corners=[[0,0],[width,0],[0,height],[width,height]].map(([x,y])=>inv.transformPoint({x,y}))
+        const xs=corners.map(p=>p.x),ys=corners.map(p=>p.y)
+        const regions=visibleTiles(part,Math.hypot(matrix.a,matrix.b),
+          Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys),1024-this.jobs.size)
+        if (!regions) { this.error(); break }
+        for (const region of regions) {
+          const key=[i,region.step,region.x,region.y].join('/')
+          const job={image:part,region,matrix}
+          const tile=this.cache.get(key)
+          if (!tile) this.jobs.set(key,job)
+          else {
+            this.cache.delete(key)
+            this.cache.set(key,tile)
+            this.blit(job,tile)
+          }
+        }
+      }
+      for (const [key,controller] of this.pending)
+        if (!this.jobs.has(key)) controller.abort()
+      // Coalesce intermediate zoom levels, but keep loading during long pans.
+      clearTimeout(this.fetchTimer)
+      const delay=Math.min(85,Math.max(0,this.lastBatch+180-performance.now()))
+      this.fetchTimer=window.setTimeout(()=>{
+        this.fetchTimer=0
+        this.pump()
+      },delay)
+    }
+    if (direct) return
+    ctx.save()
+    ctx.resetTransform()
+    ctx.drawImage(this.buffer,0,0)
+    ctx.restore()
+  }
+
+  private blit({matrix:m,region:r,image}:Job, tile:Tile) {
+    const ctx=this.direct ?? this.buffer.getContext('2d')!
+    const right=Math.min(image.naturalWidth,r.x+r.w*r.step)
+    const bottom=Math.min(image.naturalHeight,r.y+r.h*r.step)
+    if (!m.b && !m.c) {
+      // Snap adjacent tiles to the same physical edge, including partial tiles.
+      const x=Math.round(m.a*r.x+m.e), y=Math.round(m.d*r.y+m.f)
+      ctx.save()
+      ctx.resetTransform()
+      ctx.drawImage(tile,x,y,Math.round(m.a*right+m.e)-x,Math.round(m.d*bottom+m.f)-y)
+      ctx.restore()
+    } else {
+      ctx.save()
+      ctx.setTransform(m)
+      const pad=.5/Math.hypot(m.a,m.b)
+      ctx.drawImage(tile,r.x-pad,r.y-pad,right-r.x+2*pad,bottom-r.y+2*pad)
+      ctx.restore()
+    }
+  }
+
+  private pump() {
+    if (this.fetchTimer) return
+    const limit=this.overview?1:this.mobile?2:4
+    for (const [key,job] of this.jobs) {
+      if (this.pending.size>=limit) break
+      if (this.pending.has(key)) continue
+      this.lastBatch=performance.now()
+      const controller=new AbortController()
+      this.pending.set(key,controller)
+      void this.load(key,job,controller)
+    }
+  }
+
+  private async load(key:string, job:Job, controller:AbortController) {
+    try {
+      const tile=await job.image.tile!(job.region,controller.signal) as Tile
+      const target=this.jobs.get(key)
+      if (!target || controller.signal.aborted) { release(tile); return }
+      this.jobs.delete(key)
+      this.blit(target,tile)
+      this.cache.set(key,tile)
+      this.pixels+=tile.width*tile.height
+      const budget=(this.overview?1:this.mobile?4:12)*1024*1024
+      while (this.pixels>budget || this.cache.size>256) {
+        const oldest=this.cache.keys().next().value!
+        const old=this.cache.get(oldest)!
+        this.pixels-=old.width*old.height
+        this.cache.delete(oldest)
+        release(old)
+      }
+      if (!this.direct && !this.frame) this.frame=requestAnimationFrame(()=>{this.frame=0;this.redraw()})
+    } catch {
+      if (!controller.signal.aborted) { this.jobs.delete(key); this.error() }
+    } finally {
+      if (this.pending.get(key)===controller) this.pending.delete(key)
+      this.pump()
+    }
+  }
+
+  trim() {
+    for (const tile of this.cache.values()) release(tile)
+    this.cache.clear()
+    this.pixels=0
+  }
+
+  clear() {
+    clearTimeout(this.fetchTimer)
+    this.fetchTimer=0
+    this.lastBatch=0
+    cancelAnimationFrame(this.frame)
+    this.frame=0
+    this.image=undefined
+    this.direct=undefined
+    this.jobs.clear()
+    for (const c of this.pending.values()) c.abort()
+    this.pending.clear()
+    this.trim()
+    this.buffer.width=0
+  }
+}

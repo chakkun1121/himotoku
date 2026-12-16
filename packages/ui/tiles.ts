@@ -1,3 +1,4 @@
+import { RemoteTiles } from './remote-tiles'
 import { visibleTiles, type Raster } from '../core/raster'
 
 // The caller sets the transform from image pixels to physical canvas pixels.
@@ -16,7 +17,10 @@ export class TilePainter {
   private disposed = false
   private epoch=0
   private mobile=/Android|iPhone|iPad/.test(navigator.userAgent)
-  constructor(private redraw: () => void, private error: () => void, private overview=false) {}
+  constructor(private redraw: () => void, private error: () => void, private overview=false) {
+    this.remote=new RemoteTiles(redraw,error,overview)
+  }
+  readonly remote: RemoteTiles
 
   paint(ctx: CanvasRenderingContext2D, image: Raster) {
     if (!image.tile) {
@@ -77,6 +81,7 @@ export class TilePainter {
     ctx.drawImage(this.buffer, x, y, w*step, h*step)
   }
   clear() {
+    this.remote.clear()
     cancelAnimationFrame(this.frame)
     this.frame=0
     ++this.epoch

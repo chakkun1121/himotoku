@@ -133,11 +133,14 @@ impl Cache {
         }
         Some(false)
     }
-    pub fn watch(&self) {
+    pub fn watch(&self, notify_pressure: impl Fn()) {
         let _ = self.3.set(std::thread::current());
         let mut trimmed = false;
         loop {
             let low = Memory::current().low();
+            if low && !trimmed {
+                notify_pressure();
+            }
             let requested = self.2.swap(false, Ordering::AcqRel);
             let delay = if requested || (low && !trimmed) {
                 if self.reclaim(false).is_none() {

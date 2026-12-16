@@ -1,3 +1,4 @@
+import { testIIIF } from './iiif-browser.mjs'
 // Run against the production bundle on a fresh loopback origin. No external files
 // or remote releases are necessary, and the test never installs a package.
 import assert from 'node:assert/strict'
@@ -184,6 +185,7 @@ async function run() {
   revision = 'new'
   assert.equal(await update(),'activated')
   assert.equal(await find('.degrees').inputValue(),'2')
+  await testIIIF(page,origin)
   revision = 'offline'
   for (const [path,selector] of [['/','.intro'],['/download/','#linux'],['/app','.cover'],['/app/','.cover']]) {
     await page.goto(origin+path)

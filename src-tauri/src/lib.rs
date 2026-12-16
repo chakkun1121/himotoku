@@ -46,8 +46,27 @@ fn launch_url() -> Option<String> {
     matches!(url.scheme(), "http" | "https").then_some(arg)
 }
 
+// WebKit chooses its Linux renderer before the first window is created.
+// Preserve explicit overrides and keep the fallback local to this process.
+#[cfg(target_os = "linux")]
+fn prefer_small_renderer() {
+    use std::os::unix::process::CommandExt;
+    const KEY: &str = "WEBKIT_DISABLE_DMABUF_RENDERER";
+    if std::env::var_os(KEY).is_some() || !memory::Memory::current().tight_for_webkit() {
+        return;
+    }
+    // Re-exec once with the flag instead of mutating a shared process environment.
+    let error = std::process::Command::new("/proc/self/exe")
+        .args(std::env::args_os().skip(1))
+        .env(KEY, "1")
+        .exec();
+    eprintln!("WebKit の省メモリ起動に失敗しました: {error}");
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "linux")]
+    prefer_small_renderer();
     let app = tauri::Builder::default();
     #[cfg(any(desktop, target_os = "android"))]
     let app = app
@@ -56,7 +75,12 @@ pub fn run() {
             #[cfg(target_os = "android")]
             gallery::CACHE_DIR.set(app.path().app_cache_dir()?).ok();
             let handle = app.handle().clone();
-            std::thread::spawn(move || handle.state::<raster::Cache>().watch());
+            std::thread::spawn(move || {
+                handle.state::<raster::Cache>().watch(|| {
+                    #[cfg(desktop)]
+                    let _ = tauri::Emitter::emit(&handle, "iiif-trim", ());
+                });
+            });
             Ok(())
         })
         .manage(gallery::Gallery::default());
