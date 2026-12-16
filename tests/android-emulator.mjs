@@ -3,7 +3,7 @@ import {execFileSync} from 'node:child_process'
 import {writeFileSync} from 'node:fs'
 import {setTimeout as delay} from 'node:timers/promises'
 
-const adb = (...args)=>execFileSync('adb',args,{timeout:15000})
+const adb = (...args)=>execFileSync('adb',args,{timeout:15000,maxBuffer:16*1024*1024})
 async function wait(check) {
   for (let i=0;i<80;i++) {
     const result = await check()
@@ -81,18 +81,22 @@ try {
       h:root.height+parseFloat(body.top)+parseFloat(body.bottom)}
   })()`)
   const original=await viewport()
-  async function checkSize(name) {
+  async function checkSize(name, floating=false) {
     const frame=await viewport()
     console.log(name,frame)
     assert(Math.abs(frame.width-frame.w)<=1 && Math.abs(frame.height-frame.h)<=1)
     assert((await bounds()).hit)
-    const screen=adb('exec-out','screencap','-p')
-    writeFileSync('emulator-results/'+name+'.png',screen)
-    // The fullscreen WebView must cover the actual display, not only its
-    // own (possibly stale) CSS viewport. Allow for rounding to whole dp.
+    // SurfaceFlinger may still serve the previous display frame after wm size.
+    // Poll for the matching frame, keeping the real pixel-size assertions.
     const tolerance=Math.ceil(frame.scale)+1
-    assert(Math.abs(frame.width*frame.scale-screen.readUInt32BE(16))<=tolerance)
-    assert(Math.abs(frame.height*frame.scale-screen.readUInt32BE(20))<=tolerance)
+    const screen=await wait(()=>{
+      const png=adb('exec-out','screencap','-p')
+      const width=png.readUInt32BE(16), height=png.readUInt32BE(20)
+      const w=frame.width*frame.scale,h=frame.height*frame.scale
+      if (floating) return w<width && h<=height+tolerance && png
+      return Math.abs(w-width)<=tolerance && Math.abs(h-height)<=tolerance && png
+    })
+    writeFileSync('emulator-results/'+name+'.png',screen)
   }
   try {
     adb('shell','wm','size','900x1800')
@@ -107,7 +111,32 @@ try {
   await checkSize('restored')
   adb('shell','input','keyevent','4')
   await wait(()=>evaluate("!document.querySelector('.touch-fullscreen') && document.querySelector('nav')?.hidden===false"))
-  console.log('PASS: Android landscape, fullscreen, native taps and Back')
+  // Keep the same live WebView while entering a freeform desktop window.
+  adb('shell','wm','user-rotation','lock','1')
+  const component='com.chakkun1121.himotoku/.MainActivity'
+  const launch=mode=>console.log(adb('shell','am','start','-W','--windowingMode',mode,
+    '--activity-single-top','-n',component).toString())
+  launch('5')
+  await delay(1800)
+  const task=adb('shell','dumpsys','activity','activities').toString().split('\n')
+    .find(line=>line.includes('Task{') && line.includes('com.chakkun1121.himotoku') && line.includes('mode=freeform'))
+  console.log('desktop task',task)
+  assert(task,'the test activity must be in a freeform task')
+  const taskId=task.match(/#(\d+)/)[1]
+  for (const width of [1200,1680]) {
+    adb('shell','am','task','resize',taskId,'120','100',String(120+width),'950')
+    await wait(async()=>{
+      const frame=await viewport()
+      return Math.abs(frame.width*frame.scale-width)<=4
+    })
+    await delay(1000)
+    await checkSize('desktop-'+width,true)
+  }
+  launch('1')
+  await wait(async()=>Math.abs((await viewport()).width-original.width)<=1)
+  await delay(1200)
+  await checkSize('phone')
+  console.log('PASS: Android landscape, fullscreen, desktop resize, restore and Back')
 } finally {
   ws.close()
 }

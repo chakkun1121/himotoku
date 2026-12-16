@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.util.Base64
+import android.view.Display
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebMessage
@@ -28,8 +29,12 @@ import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 
 class MainActivity : TauriActivity() {
-    private fun updateOrientation(multiWindow: Boolean = isInMultiWindowMode) {
-        val flexible = multiWindow || resources.configuration.smallestScreenWidthDp >= 600
+    private fun updateOrientation() {
+        val config = resources.configuration
+        val displayId = window.decorView.display?.displayId ?: Display.DEFAULT_DISPLAY
+        val desktop = (config.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_DESK
+        val flexible = isInMultiWindowMode || desktop || displayId != Display.DEFAULT_DISPLAY ||
+            config.smallestScreenWidthDp >= 600
         val desired = if (flexible) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         if (requestedOrientation != desired) requestedOrientation = desired
@@ -37,13 +42,11 @@ class MainActivity : TauriActivity() {
 
     override fun onMultiWindowModeChanged(inMultiWindow: Boolean, config: Configuration) {
         super.onMultiWindowModeChanged(inMultiWindow, config)
-        updateOrientation(inMultiWindow)
         refreshWindow()
     }
 
     override fun onConfigurationChanged(config: Configuration) {
         super.onConfigurationChanged(config)
-        updateOrientation()
         refreshWindow()
     }
 
@@ -71,14 +74,24 @@ class MainActivity : TauriActivity() {
 
     // WebView can be attached after the first dispatch, and Android may deliver
     // configuration changes before the new content bounds have been laid out.
+    private var refreshPending = false
     private fun refreshWindow() {
+        if (refreshPending) return
+        refreshPending = true
         val decor = window.decorView
-        decor.requestLayout()
         decor.postOnAnimation {
+            refreshPending = false
+            if (isDestroyed || isFinishing) return@postOnAnimation
+            // Read mode and display together, after both callbacks have run.
+            updateOrientation()
+            val fill = ViewGroup.LayoutParams.MATCH_PARENT
+            if (window.attributes.width != fill || window.attributes.height != fill) {
+                window.setLayout(fill, fill)
+            }
+            decor.requestLayout()
             ViewCompat.requestApplyInsets(decor)
             browser?.let { view ->
                 val params = view.layoutParams ?: return@let
-                val fill = ViewGroup.LayoutParams.MATCH_PARENT
                 if (params.width != fill || params.height != fill) {
                     params.width = fill
                     params.height = fill
@@ -88,6 +101,11 @@ class MainActivity : TauriActivity() {
                 view.postInvalidateOnAnimation()
             }
         }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) refreshWindow()
     }
 
     override fun onResume() {
@@ -156,7 +174,7 @@ class MainActivity : TauriActivity() {
         super.onCreate(savedInstanceState)
         onBackPressedDispatcher.addCallback(this, exitFullscreen)
         onBackPressedDispatcher.addCallback(this, exitSettings)
-        updateOrientation()
+        refreshWindow()
         // In fullscreen the canvas can reach the edges. Only interactive controls
         // need to avoid the cutout, transient system bars and gesture areas.
         val content = requireNotNull(findViewById<View>(android.R.id.content))
