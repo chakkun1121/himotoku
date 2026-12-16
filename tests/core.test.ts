@@ -112,3 +112,29 @@ test('二本指の距離で倍率が変わり、静止した指の下の絵は�
   expect(v.zoom).toBeCloseTo(1)
   expect(v.offset).toBeCloseTo(1600)
 })
+
+test('単体画像は全体が収まった状態でもドラッグでき、全体表示で中央へ戻る', () => {
+  const v = new Viewport(900, 600, 1)
+  const { x, y } = v
+  v.move(140, -80)
+  expect([v.x, v.y]).toEqual([x + 140, y - 80])
+  v.resize(900, 600)
+  expect([v.x, v.y]).toEqual([x + 140, y - 80])
+  v.fit()
+  expect([v.x, v.y]).toEqual([x, y])
+})
+
+test('移動した単体画像もマウス直下を中心にズームし、画面外へ消えない', () => {
+  const v = new Viewport(800, 600, 1.5)
+  v.move(-70, 60)
+  const u = (320 - v.x) / v.w, t = (230 - v.y) / v.h
+  v.scale(2, 320, 230)
+  expect((320 - v.x) / v.w).toBeCloseTo(u)
+  expect((230 - v.y) / v.h).toBeCloseTo(t)
+  v.move(1e5, -1e5)
+  expect(v.x).toBeLessThan(v.width)
+  expect(v.y + v.h).toBeGreaterThan(0)
+  v.move(-1e5, 1e5)
+  expect(v.x + v.w).toBeGreaterThan(0)
+  expect(v.y).toBeLessThan(v.height)
+})

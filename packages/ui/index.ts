@@ -433,6 +433,13 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   canvas.onpointerup = e => {
     if (endPinch(e)) return
     if (editor.pointer(e) || drag?.id !== e.pointerId) return
+    if (e.pointerType === 'mouse' && view && !view.isScroll) {
+      // A quick drag can end before the final pointermove reaches the WebView.
+      view.move(e.offsetX - drag.x, e.offsetY - drag.y)
+      drag = undefined
+      draw()
+      return
+    }
     let last = drag.time
     drag = undefined
     if (e.timeStamp - last > 80 || Math.hypot(vx, vy) < .02) return
