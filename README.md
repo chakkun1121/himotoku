@@ -248,6 +248,12 @@ Linux で高解像度の画面を使っていて IIIF 表示時にメモリ消�
 WEBKIT_DISABLE_DMABUF_RENDERER=1 himotoku 'https://emuseum.nich.go.jp/iiifapi/100951000/manifest.json'
 ```
 
+ほかの作業に CPU を残したいときは、systemd のユーザーセッションが使える Linux で、今回起動するアプリと子プロセスの CPU 時間を合わせて論理 CPU 1.5 個分までに制限できます。操作が重く感じる場合は上限を緩めてください。
+
+```sh
+systemd-run --user --scope -p CPUQuota=150% env WEBKIT_DISABLE_DMABUF_RENDERER=1 himotoku
+```
+
 画像は WebView から直接取得するため配信元の CORS 設定が必要です。デスクトップ版は Chrome 互換の UA に himotoku とバージョンを併記します。複数の画像サービスは目録の順に右から左へ並べ、先頭の高さに合わせます。「原寸保存」は PNG に結合します。高さが異なる画像はリサイズされます。
 
 「印刷」では A4／A3、向き、段数、のりしろ、印刷時の高さを指定します。既存 Astro サイトの分割アルゴリズムを `packages/core/printing.ts` に切り出しています。PDF は右端から順に生成し、各領域は最大 300 dpi で画像化します。

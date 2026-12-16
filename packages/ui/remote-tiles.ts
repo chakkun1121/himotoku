@@ -48,15 +48,20 @@ export class RemoteTiles {
         if (this.buffer.height!==height) this.buffer.height=height
         this.buffer.getContext('2d')!.clearRect(0,0,width,height)
       }
+      // Invert once for the entire scroll. Layers differ only by translation
+      // and scale, so a page outside these bounds needs no matrix or tile list.
+      const inv=m.inverse()
+      const corners=[[0,0],[width,0],[0,height],[width,height]].map(([x,y])=>inv.transformPoint({x,y}))
+      const xs=corners.map(p=>p.x),ys=corners.map(p=>p.y)
+      const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys)
       const layers=image.layers ?? [{image,...original(image)}]
       for (const [i,layer] of layers.entries()) {
+        if (layer.x>=right || layer.x+layer.w<=left || layer.y>=bottom || layer.y+layer.h<=top) continue
         const part=layer.image
-        const matrix=m.translate(layer.x,layer.y).scale(layer.w/part.naturalWidth,layer.h/part.naturalHeight)
-        const inv=matrix.inverse()
-        const corners=[[0,0],[width,0],[0,height],[width,height]].map(([x,y])=>inv.transformPoint({x,y}))
-        const xs=corners.map(p=>p.x),ys=corners.map(p=>p.y)
+        const sx=layer.w/part.naturalWidth, sy=layer.h/part.naturalHeight
+        const matrix=m.translate(layer.x,layer.y).scale(sx,sy)
         const regions=visibleTiles(part,Math.hypot(matrix.a,matrix.b),
-          Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys),1024-this.jobs.size)
+          (left-layer.x)/sx,(top-layer.y)/sy,(right-layer.x)/sx,(bottom-layer.y)/sy,1024-this.jobs.size)
         if (!regions) { this.error(); break }
         for (const region of regions) {
           const key=[i,region.step,region.x,region.y].join('/')
@@ -74,11 +79,14 @@ export class RemoteTiles {
         if (!this.jobs.has(key)) controller.abort()
       // Coalesce intermediate zoom levels, but keep loading during long pans.
       clearTimeout(this.fetchTimer)
-      const delay=Math.min(85,Math.max(0,this.lastBatch+180-performance.now()))
-      this.fetchTimer=window.setTimeout(()=>{
-        this.fetchTimer=0
-        this.pump()
-      },delay)
+      if (!this.jobs.size) this.fetchTimer=0
+      else {
+        const delay=Math.min(100,Math.max(0,this.lastBatch+260-performance.now()))
+        this.fetchTimer=window.setTimeout(()=>{
+          this.fetchTimer=0
+          this.pump()
+        },delay)
+      }
     }
     if (direct) return
     ctx.save()

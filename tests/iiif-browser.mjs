@@ -44,6 +44,21 @@ export async function testIIIF(page,origin) {
     return c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data[3]===255
   })
   assert(await visible(),'the initial IIIF view is painted')
+  // No redraws or progress updates when the user scrolls past the right edge.
+  const updates=await page.evaluate(async()=>{
+    const canvas=document.querySelector('.reading > canvas')
+    const progress=document.querySelector('output')
+    let mutations=0
+    const observer=new MutationObserver(()=>mutations++)
+    observer.observe(progress,{childList:true})
+    for (let i=0;i<10;i++) {
+      canvas.dispatchEvent(new WheelEvent('wheel',{deltaY:-100,cancelable:true}))
+      await new Promise(requestAnimationFrame)
+    }
+    observer.disconnect()
+    return mutations
+  })
+  assert.equal(updates,0)
   const loaded=calls.length
   await delay(350)
   assert(calls.length<=pages*2,'IIIF tile requests: '+calls.length+' for '+pages+' pages')
@@ -74,4 +89,26 @@ export async function testIIIF(page,origin) {
   assert(calls.length-overview<=pages,'one burst of wheel events must not fetch intermediate views')
   assert(await visible(),'the final view is painted after a burst of wheel events')
   console.log('OK  IIIF 目録のミニマップ描画完了と再取得の停止',loaded)
+  await page.keyboard.press('Home')
+  await delay(350)
+  const motion=await page.evaluate(async()=>{
+    const canvas=document.querySelector('.reading > canvas')
+    const progress=document.querySelector('output')
+    const ctx=canvas.getContext('2d')
+    const clear=ctx.clearRect
+    let draws=0
+    ctx.clearRect=function(...args){draws++;return clear.apply(this,args)}
+    const start=performance.now()
+    for(let i=0;i<24;i++){
+      canvas.dispatchEvent(new WheelEvent('wheel',{deltaY:10,cancelable:true}))
+      await new Promise(requestAnimationFrame)
+    }
+    await new Promise(resolve=>setTimeout(resolve,120))
+    delete ctx.clearRect
+    return {draws,elapsed:performance.now()-start,actual:progress.textContent,
+      expected:(24000/(canvas.clientHeight*18-canvas.clientWidth)).toFixed(1)+'%'}
+  })
+  assert.equal(motion.actual,motion.expected)
+  assert(motion.draws>0 && motion.draws<=Math.ceil(motion.elapsed/32)+1,JSON.stringify(motion))
+  console.log('OK  右端で再描画を停止し、連続スクロールの移動量を維持',motion)
 }

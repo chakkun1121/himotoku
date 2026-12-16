@@ -135,12 +135,13 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   window.addEventListener('himotoku-iiif-trim',()=>{if (current?.image.remote) trim()},{signal})
   document.addEventListener('visibilitychange',()=>{if(document.hidden) trim(); else draw()},{signal})
   function draw() {
-    if (!view || !current) return
+    if (!view || !current || document.hidden) return
     editor.paint(ctx,view,painter)
     navigatorUI.draw(view)
     const count = current.gallery?.names.length ?? 0
-    status.textContent = view.isScroll ? (view.progress * 100).toFixed(1) + '%'
+    const text = view.isScroll ? (view.progress * 100).toFixed(1) + '%'
       : count > 1 ? `${(current.position ?? 0) + 1}／${count}` : ''
+    if (status.textContent!==text) status.textContent=text
   }
   function resize() {
     const w = Math.max(1, root.clientWidth-nav.offsetWidth)
@@ -393,26 +394,39 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     if (!view) return
     view.scale(factor, cursor?.x ?? view.width / 2, cursor?.y ?? view.height / 2)
   }
-  // A trackpad can deliver many wheel/pointer events per display refresh.
-  // Apply every delta but render only the latest viewport.
-  let motionFrame=0
+  // Keep input and inertia in real time, even if a large IIIF canvas takes
+  // longer to composite than the interval between successive input events.
+  let motionFrame=0, motionTimer=0, lastMotion=-Infinity
   function drawMotion() {
     if (!current?.image.remote) return draw()
-    if (!motionFrame) motionFrame=requestAnimationFrame(()=>{
+    if (motionFrame || motionTimer || document.hidden) return
+    function render(now:number) {
       motionFrame=0
-      if (!document.hidden) draw()
-    })
+      if (document.hidden || signal.aborted) return
+      lastMotion=now
+      draw()
+    }
+    // A pending timeout sleeps between frames instead of waking WebKit on
+    // every refresh. The last delta is rendered even when input has stopped.
+    const interval=canvas.width*canvas.height>3000000 ? 60 : 1000/30
+    const wait=interval-(performance.now()-lastMotion)
+    if (wait<=0) motionFrame=requestAnimationFrame(render)
+    else motionTimer=window.setTimeout(()=>{
+      motionTimer=0
+      if (!document.hidden) motionFrame=requestAnimationFrame(render)
+    },wait)
   }
   canvas.onwheel = e => {
     e.preventDefault()
     if (!view) return
     stop()
     cursor = { x: e.offsetX, y: e.offsetY }
+    const {offset,top,zoom:oldZoom}=view
     const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? view.width : 1
     const horizontal = Math.abs(e.deltaX) > Math.abs(e.deltaY)
     if (e.ctrlKey || (!view.isScroll && !horizontal)) zoom(Math.exp(-e.deltaY * unit / 500))
     else view.move((horizontal ? -e.deltaX : e.deltaY) * unit)
-    drawMotion()
+    if (offset!==view.offset || top!==view.top || oldZoom!==view.zoom) drawMotion()
   }
   window.addEventListener('keydown', e => {
     if (!options.hidden) {
@@ -519,10 +533,13 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       const dt = Math.max(0, now - last)
       last = now
       const x = inertia(vx, dt), y = inertia(vy, dt)
-      view?.move(x.distance, y.distance)
-      vx = x.speed
-      vy = y.speed
-      draw()
+      if (!view || document.hidden) return
+      const {offset,top}=view
+      view.move(x.distance,y.distance)
+      // An axis that has reached its end cannot contribute more motion.
+      vx = offset===view.offset && dt>0 ? 0 : x.speed
+      vy = top===view.top && dt>0 ? 0 : y.speed
+      if (offset!==view.offset || top!==view.top) drawMotion()
       if (Math.hypot(vx, vy) > .02) animation = requestAnimationFrame(frame)
     }
     animation = requestAnimationFrame(frame)
@@ -536,6 +553,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     void unlisten?.then(dispose => dispose())
     if (coverUrl) URL.revokeObjectURL(coverUrl)
     root.style.removeProperty('--startup-image')
+    clearTimeout(motionTimer)
     cancelAnimationFrame(motionFrame)
     observer.disconnect()
     stop()
