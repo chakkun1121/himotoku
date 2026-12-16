@@ -38,21 +38,21 @@ jobs:
             echo "Recovering $tag from run $run"
             test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .head_sha)" = "$sha"
             dir=$(mktemp -d)
-            gh run download "$run" -n linux -n web -n android -D "$dir"
+            gh run download "$run" -n linux -n android -D "$dir"
             mkdir "$dir/out"
-            cp "$dir/linux/himotoku_${version}_amd64.deb" "$dir/web/himotoku-pwa.zip" "$dir/android/himotoku-arm64-debug.apk" "$dir/out/"
-            jq -r '.files | to_entries[] | .value + "  " + .key' <<<"$row" | (cd "$dir/out" && sha256sum -c -)
+            cp "$dir/linux/himotoku_${version}_amd64.deb" "$dir/android/himotoku-arm64-debug.apk" "$dir/out/"
+            jq -r '.files | to_entries[] | select(.key | endswith(".deb") or endswith(".apk")) | .value + "  " + .key' <<<"$row" | (cd "$dir/out" && sha256sum -c -)
             scripts/sign-apt.sh "$dir/out"
             (
               cd "$dir/out"
-              sha256sum *.deb *.zip *.apk InRelease Packages Packages.gz Release > SHA256SUMS
+              sha256sum *.deb *.apk InRelease Packages Packages.gz Release > SHA256SUMS
               latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
               flags=()
               if [[ "$latest" == v* ]] && dpkg --compare-versions "${latest#v}" gt "$version"; then
                 flags+=(--latest=false)
               fi
               gh release create "$tag" -R "$GITHUB_REPOSITORY" --verify-tag --title "$tag" "${flags[@]}" \
-                --notes "Linux amd64・PWA・Android ARM64 動作確認用 APK。ビルド元 $sha" \
-                *.deb *.zip *.apk InRelease Packages Packages.gz Release SHA256SUMS
+                --notes "Linux amd64・Android ARM64 動作確認用 APK。ビルド元 $sha" \
+                *.deb *.apk InRelease Packages Packages.gz Release SHA256SUMS
             )
           done < <(jq -c '.[]' .github/recover.json)

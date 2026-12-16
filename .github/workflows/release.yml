@@ -131,20 +131,15 @@ jobs:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
       - run: node scripts/version.mjs "${{ github.run_number }}"
-      - name: Test and package PWA
+      - name: Test and build PWA for Pages
         run: |
           bun test
           bun run build:pwa
           test -s dist/sw.js
-          mkdir -p artifacts
-          (cd dist && zip -qr ../artifacts/himotoku-pwa.zip .)
-      - uses: actions/upload-artifact@v7
+          test "$(jq -r .version dist/version.json)" = "$(node -p 'require("./package.json").version')"
+      - uses: actions/upload-pages-artifact@v5
         with:
-          name: web
-          path: artifacts/himotoku-pwa.zip
-          if-no-files-found: error
-          retention-days: 2
-          compression-level: 0
+          path: dist
 
   pages:
     needs: web
@@ -158,13 +153,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: web
-      - run: unzip -q himotoku-pwa.zip -d site
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: site
       - name: Wait for the Pages artifact to be visible
         env:
           GH_TOKEN: ${{ github.token }}
@@ -192,7 +180,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          pattern: '{linux-amd64,linux-arm64,windows-x64,web,android}'
+          pattern: '{linux-amd64,linux-arm64,windows-x64,android}'
           path: packages
           merge-multiple: true
       - name: Verify release versions
@@ -214,7 +202,6 @@ jobs:
           sh -n install.sh
           cp install.sh public/himotoku.sources packages/
           cp src-tauri/icons/128x128.png packages/himotoku.png
-          test "$(unzip -p packages/himotoku-pwa.zip version.json | jq -r .version)" = "$version"
           echo "TAG=v$version" >> "$GITHUB_ENV"
       - name: Sign APT index
         env:
@@ -238,8 +225,8 @@ jobs:
             flags+=(--latest=false)
           fi
           gh release create "$TAG" "${flags[@]}" --verify-tag --title "$TAG" \
-            --notes "Linux amd64・arm64（deb、AppImage）、install.sh、Windows x64（NSIS、WinGet マニフェスト）、PWA、Android ARM64 動作確認用デバッグ APK。ビルド元 $GITHUB_SHA" \
-            *.deb *.zip *.exe *.apk *.AppImage install.sh himotoku.png himotoku.sources SHA256SUMS.asc InRelease Packages Packages.gz Release SHA256SUMS 2> "$RUNNER_TEMP/release.log" || {
+            --notes "Linux amd64・arm64（deb、AppImage）、install.sh、Windows x64（NSIS、WinGet マニフェスト）、Android ARM64 動作確認用デバッグ APK。ビルド元 $GITHUB_SHA" \
+            *.deb himotoku-winget.zip *.exe *.apk *.AppImage install.sh himotoku.png himotoku.sources SHA256SUMS.asc InRelease Packages Packages.gz Release SHA256SUMS 2> "$RUNNER_TEMP/release.log" || {
               echo "::error::$(tail -1 "$RUNNER_TEMP/release.log")"
               exit 1
             }
