@@ -1,5 +1,9 @@
 /* 「紐解く絵巻物」の global.css、ja.css、SiteHeader と Layout から移植。
    Tailwind の指定を静的ページ用の CSS に展開する。 */
+@font-face {
+  font-family: NotoUI; src: local("Noto Sans CJK JP"), url("/assets/__NOTO__") format("woff2");
+  unicode-range: U+0021-007E, U+FF01-FF5E; font-display: swap;
+}
 @font-face { font-family: Kouzan; src: url("/assets/__FONT__") format("truetype"); font-display: swap }
 :root {
   --color-washi: #fcfaf2;
@@ -14,7 +18,7 @@
 html, body {
   width: 100%; height: 100dvh; writing-mode: vertical-rl; text-orientation: upright;
   overflow-y: hidden; overflow-x: auto; background-color: var(--color-emaki-bg);
-  color: var(--color-sumi); font: 110% Kouzan, serif;
+  color: var(--color-sumi); font: 110% NotoUI, Kouzan, serif;
 }
 body, header, main, section { display: flex; flex-direction: column; flex: none }
 header {
@@ -54,4 +58,29 @@ p { text-indent: 1em }
   .intro p { font-size: min(5vw, 19px) }
   .intro .open { font-size: min(6vw, 23px) }
   main { padding-right: 14px }
+}
+.start { display: flex; align-items: center; gap: 1.4em }
+.start .open { align-self: center }
+.download header h1 a { color: inherit; text-decoration: none }
+.download section { scroll-margin-right: 2em }
+.download nav { display: flex; flex-wrap: wrap; gap: .65em; align-content: flex-start }
+.download nav a {
+  white-space: nowrap; padding: .6em .18em; border: 1px solid var(--color-washi-border);
+  text-decoration: none; border-radius: 3px; background: #fffffc; line-height: 2;
+}
+.download nav a:hover, .download nav a:focus-visible { background: var(--color-enji); color: #fff }
+@media (max-height: 520px) {
+  .start { flex-direction: column; align-items: flex-start; justify-content: flex-start }
+  .start a { margin: 0; align-self: flex-start }
+  .download nav { font-size: 16px }
+}
+@media (max-width: 360px) {
+  .intro p { display: none }
+}
+.download code, .download button { font: inherit; writing-mode: inherit }
+.download button { border: 1px solid var(--color-enji); background: var(--color-washi); color: var(--color-enji); padding: .6em .3em; cursor: pointer }
+
+@media (orientation: portrait) and (max-width: 500px) {
+  .download main { font-size: 17px; padding-right: 12px }
+  .download nav { font-size: 16px }
 }

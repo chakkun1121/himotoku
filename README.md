@@ -2,7 +2,31 @@
 
 絵巻を右端から読むための縦書きビューワー。Linux・Windows・macOS 版では同じフォルダーの JPEG・PNG・WebP・GIF・TIFF を自然順に閲覧できます。Rust で原寸展開し、表示範囲のタイルを描画します。
 
-[Windows と WinGet](#windows-と-winget) ・ [Ubuntu・Debian でのインストールと更新](#apt-でのインストールと更新) ・ [Linux 用インストーラーと AppImage](#linux-用インストーラーと-appimage)
+[アプリを開く](https://himotoku.chakkun1121.com/app/) ・ [ダウンロード](https://himotoku.chakkun1121.com/download/) ・ [Windows と WinGet](#windows-と-winget) ・ [APT](#apt-でのインストールと更新) ・ [macOS](#macos) ・ [スマートフォン](#スマートフォンで開く)
+
+手元の画像や博物館などの IIIF 対応資料を開くアプリです。作品画像は提供していません。絵巻を探す方は [紐解く絵巻物](https://emakimono.chakkun1121.com/) をご覧ください。
+
+通常版と、試験公開時に提供するベータ版があります。[ベータ版の公開状況](https://himotoku.chakkun1121.com/download/#beta) はダウンロードページで確認できます。APT の `himotoku-dev` は開発版で、ベータ版とは別に更新します。
+
+## Linux 用インストーラーと AppImage
+
+APT で更新する場合は [APT の手順](#apt-でのインストールと更新) だけを使います。[install.sh](https://github.com/chakkun1121/himotoku/releases/latest/download/install.sh) は Linux の x86_64 と ARM64 を自動判別します。`curl`、`gpg`、`gpgv`、`sha256sum` が必要です。
+
+```sh
+curl -fL https://github.com/chakkun1121/himotoku/releases/latest/download/install.sh -o install.sh &&
+sh install.sh
+```
+
+署名とハッシュの検証後、sudo で管理者権限を求めます。許可されれば `/usr/local`、権限が得られなければ `~/.local` にインストールし、アプリ一覧と画像の「別のアプリで開く」に登録します。最初から自分だけに入れるには `sh install.sh --user` を使います。端末を開き直すと `himotoku` で起動できます。更新時は同じ方法で再実行してください。
+
+直接起動する場合は [ダウンロードページ](https://himotoku.chakkun1121.com/download/#linux) から x86_64 用の `himotoku-amd64.AppImage` または ARM64 用の `himotoku-arm64.AppImage` を取得し、保存先で以下を実行します。ARM64 ではファイル名の `amd64` を `arm64` に置き換えてください。
+
+```sh
+chmod +x himotoku-amd64.AppImage
+./himotoku-amd64.AppImage
+```
+
+FUSE が使えないときは `APPIMAGE_EXTRACT_AND_RUN=1 ./himotoku-amd64.AppImage` で一時展開して起動できます。
 
 ## 大きな PNG を開く
 
@@ -34,7 +58,7 @@ Linux 版では `~/.config/com.chakkun1121.himotoku/` に **startup.png** とい
 - 絵巻では下ホイールで左へ進み、上ホイールで右へ戻ります。
 - 二本指のピンチで拡大・縮小します。「設定」→「全体表示」または `0` キーで長い絵巻も両端まで表示できます。
 - 右の全画面ボタンまたは `F11` で全画面にし、`Esc` や同じボタンで解除できます。道具バーは全画面に入ると畳まれ、右下の「<」で戻せます。Android では端からスワイプするとシステムバーが一時表示され、戻る操作で全画面を解除できます。
-- 「設定」の「ミニマップ」「スクロールバー」は独立して切り替えられ、初期値は両方オフです。絵巻の下側に表示され、タップやドラッグで移動できます。右端が巻頭です。
+- 歯車で設定画面に移動します。「戻る」で読み進めた位置と倍率を保って鑑賞に戻ります。「ミニマップ」「スクロールバー」は独立して切り替えられ、初期値は両方オフです。絵巻の下側に表示され、タップやドラッグで移動できます。右端が巻頭です。
 - 単体画像は拡大前でもマウスの左ボタンでドラッグして上下左右に動かせます。離した位置で止まり、0 キーで中央に戻ります。絵巻のドラッグやタッチ操作には慣性が付きます。＋／－または Ctrl とホイールで拡大縮小し、Home で初期表示に戻ります。右端の「>」で道具を隠し、「<」か Esc で再表示できます。
 
 ## 開発
@@ -66,7 +90,7 @@ Web 版だけを確認する場合は `bun run dev` で起動します。
 
 ## macOS
 
-`dev` で Apple Silicon と Intel の両方に対応する Universal 版を開発しています。v0.2.0 の配布物には含まれません。Finder の「このアプリケーションで開く」、ドラッグ＆ドロップ、同一フォルダー内の画像送り、連結はデスクトップ版の機能を使用します。
+v0.3.0 から [Apple Silicon・Intel 共通版](https://himotoku.chakkun1121.com/download/#mac) を配布します。Finder の「このアプリケーションで開く」、ドラッグ＆ドロップ、同一フォルダー内の画像送り、連結はデスクトップ版の機能を使用します。
 
 macOS で Xcode のコマンドラインツール、Rustup、Bun を用意し、リポジトリ直下で以下を実行します。
 
@@ -79,7 +103,7 @@ bun run build:macos
 
 ## Windows と WinGet
 
-正式版 v0.2.0 は x64 向けです。`dev` では ARM64 にも対応し、次の正式版から CPU ごとに `himotoku-windows-x64-setup.exe` と `himotoku-windows-arm64-setup.exe` を配布します。
+v0.3.0 から ARM64 にも対応し、 CPU ごとに `himotoku-windows-x64-setup.exe` と `himotoku-windows-arm64-setup.exe` を配布します。
 
 [最新版の x64 インストーラー](https://github.com/chakkun1121/himotoku/releases/latest/download/himotoku-windows-x64-setup.exe) を実行すると現在のユーザー用にインストールされます。Windows のコード署名証明書は付いていません。起動はスタートメニューから行えます。
 
@@ -90,7 +114,7 @@ Get-Command himotoku
 himotoku "C:\画像\第一巻.png"
 ```
 
-次の正式版からは共通の WinGet マニフェストで x64 と ARM64 を自動選択します。画像の関連付けやスタートメニューへの登録が必要なら上記インストーラーを選んでください。両方の導入は不要です。
+v0.3.0 から共通の WinGet マニフェストで x64 と ARM64 を自動選択します。画像の関連付けやスタートメニューへの登録が必要なら上記インストーラーを選んでください。両方の導入は不要です。
 
 WinGet の公式カタログで `winget search --id chakkun1121.himotoku -e --source winget` に表示されるようになったら、以下でインストール・更新できます。
 
@@ -115,26 +139,6 @@ winget install --manifest $dir
 今回だけ有効にした場合は、管理者の PowerShell で `winget settings --disable LocalManifestFiles` を実行すると元に戻せます。
 
 Windows 上でのビルドには Visual Studio の C++ デスクトップ開発環境、WebView2、Rust MSVC と Bun を使います。`bun install --frozen-lockfile`、`bun run build:windows` の順に実行すると `src-tauri/target/release/bundle/nsis/` にインストーラーができます。
-
-## Linux 用インストーラーと AppImage
-
-APT で更新する場合は次節の手順だけを使います。以下のインストーラーは Linux の x86_64 と ARM64 を自動判別します。`curl`、`gpg`、`gpgv`、`sha256sum` が必要です。
-
-```sh
-curl -fL https://github.com/chakkun1121/himotoku/releases/latest/download/install.sh -o install.sh &&
-sh install.sh
-```
-
-署名とハッシュの検証後、sudo で管理者権限を求めます。許可されれば `/usr/local`、権限が得られなければ `~/.local` にインストールし、アプリ一覧と画像の「別のアプリで開く」に登録します。最初から自分だけに入れるには `sh install.sh --user` を使います。端末を開き直すと `himotoku` で起動できます。更新時は同じ方法で再実行してください。
-
-直接起動する場合は [最新版](https://github.com/chakkun1121/himotoku/releases/latest) から x86_64 用の `himotoku-amd64.AppImage` または ARM64 用の `himotoku-arm64.AppImage` を取得し、保存先で以下を実行します。ARM64 ではファイル名の `amd64` を `arm64` に置き換えてください。
-
-```sh
-chmod +x himotoku-amd64.AppImage
-./himotoku-amd64.AppImage
-```
-
-FUSE が使えないときは `APPIMAGE_EXTRACT_AND_RUN=1 ./himotoku-amd64.AppImage` で一時展開して起動できます。
 
 ## APT でのインストールと更新
 
@@ -224,7 +228,7 @@ himotoku /home/ubuntu/Pictures/scroll.jpg
 
 デスクトップ版の「連結」で「並べる」を選ぶと、フォルダーの画像を自然順で右から左へ仮想連結します。「重なり補正」は縮小した画像で相関を調べ、全解像度での再検索は行いません。「編集」の継ぎ目番号は右から数えます。重なり幅と上下差を画素単位で指定して「補正適用」を押してください。上下のずれで生じた余白は切り抜きで調整できます。
 
-右バーの鉛筆を押すと編集モードに入り、編集道具が開きます。編集中は IIIF 読み込みや画像切り替えを隠します。道具を開き直すにはスライダーのアイコンを押します。鉛筆をもう一度押すと編集結果を保ったまま鑑賞に戻ります。
+右バーの鉛筆を押すと編集モードに入り、編集道具が開きます。編集中は IIIF 読み込みや画像切り替えを隠します。道具を開き直すにはスライダーのアイコンを押します。右バーのチェック（Web 版の「適用」）またはフロッピー（アプリ版の「保存」）で確定します。Web 版では適用後に保存ボタンでファイルに書き出せます。キャンセルで編集開始前の画像と表示位置に戻ります。
 
 「二点水平」は画像の水平にしたい線の両端を選びます。「編集道具」から「範囲指定」を選んでドラッグすると、選んだ部分を切り抜きます。「編集道具」の「範囲を書き出す」では表示を変えずに選択部分だけを保存できます。編集結果はメモリ内のプレビューで、画像を切り替えると破棄されます。「保存」で形式ボタンを押すと PNG、WebP、JPEG、非圧縮 TIFF の順に切り替わります。連結後の「全体保存」で一枚に結合します。既存ファイルは上書きしません。WebP は一辺 16,383 px までです。
 
@@ -264,9 +268,9 @@ JDK、Android SDK・NDK、Rustup を用意し、`JAVA_HOME`、`ANDROID_HOME`、`
 
 開発ブランチは `dev` です。`main` に変更を反映すると [GitHub Actions](https://github.com/chakkun1121/himotoku/actions/workflows/release.yml) がビルドとテストを実行します。すべて成功すると [Releases](https://github.com/chakkun1121/himotoku/releases) に `v0.1.1` のようなバージョンタグで Linux amd64・arm64 の deb と AppImage、install.sh、Windows x64・ARM64 のインストーラーと共通の WinGet 用 ZIP、macOS Universal 版、Android ARM64 のデバッグ APK、署名付きの SHA256SUMS を公開します。デバッグ APK は動作確認用で、ビルド間で署名鍵の継続性は保証されません。
 
-[ブラウザーで開く](https://himotoku.chakkun1121.com/)
+[説明](https://himotoku.chakkun1121.com/) ・ [ブラウザーで開く](https://himotoku.chakkun1121.com/app/) ・ [ダウンロード](https://himotoku.chakkun1121.com/download/)
 
-PWA のテストとビルドが成功した時点で、ほかのプラットフォームを待たずに `dist/` を直接 GitHub Pages に反映します。PWA は GitHub Pages のみで配信します。公開元は `main` で、GitHub Actions の `github-pages` 環境からデプロイします。ソースの変更は `dev` で行ってください。
+配布ファイルが揃ってから、正式版の版番号でリンクを生成した `dist/` を GitHub Pages に反映します。サービスワーカーは画面とアプリの資材をキャッシュから読み込みます。新しい一式の取得と検証に成功すると次回の起動で切り替わります。作業中の画像を自動で再読み込みしません。PWA は GitHub Pages のみで配信します。公開元は `main` で、GitHub Actions の `github-pages` 環境からデプロイします。ソースの変更は `dev` で行ってください。
 
 ### 版番号の決め方
 
@@ -282,7 +286,7 @@ PWA のテストとビルドが成功した時点で、ほかのプラットフ�
 
 ### iPhone・iPad
 
-iOS・iPadOS では Safari で [Web 版](https://himotoku.chakkun1121.com/) を開き、共有メニューの「ホーム画面に追加」で使います。署名付き IPA は配布しません。画像はアプリ内の「絵巻を開く」で選択してください。PWA ではフォルダー連結や OS 全体のメモリ監視は利用できません。
+iOS・iPadOS では Safari で [Web 版](https://himotoku.chakkun1121.com/app/) を開き、共有メニューの「ホーム画面に追加」で使います。署名付き IPA は配布しません。画像はアプリ内の「絵巻を開く」で選択してください。PWA ではフォルダー連結や OS 全体のメモリ監視は利用できません。
 
 ### スマートフォンで開く
 

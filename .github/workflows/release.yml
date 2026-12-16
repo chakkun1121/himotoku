@@ -148,6 +148,7 @@ jobs:
           bun run build:pwa
           test -s dist/sw.js
           test -s dist/app/index.html
+          test -s dist/download/index.html
           grep -Fq 'href="/app/"' dist/index.html
           node --check dist/sw.js
           test "$(jq -r .version dist/version.json)" = "$(node -p 'require("./package.json").version')"
@@ -156,7 +157,7 @@ jobs:
           path: dist
 
   pages:
-    needs: web
+    needs: [web, release]
     runs-on: ubuntu-24.04
     concurrency: github-pages
     permissions:

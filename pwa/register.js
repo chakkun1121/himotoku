@@ -21,3 +21,11 @@ if ('serviceWorker' in navigator) {
     setInterval(check, 60 * 60 * 1000)
   }).catch(console.error)
 }
+
+if (document.querySelector('body > header')) {
+  document.body.addEventListener('wheel', e => {
+    if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+    e.preventDefault()
+    document.body.scrollBy({left: -e.deltaY * (e.deltaMode === 1 ? 16 : 1)})
+  }, {passive: false})
+}

@@ -22,11 +22,16 @@
     <section class="intro">
       <h2>右から左へ、<br>絵巻を手繰る。</h2>
       <p>巻頭から少しずつ、絵の続きをひらく。<br>「ひもとく」は、絵巻物のための画像ビューワーです。</p>
-      <a class="open" href="/app/">アプリを開く</a>
+      <nav class="start"><a class="open" href="/app/">アプリを開く</a><a href="/download/">ダウンロード</a></nav>
+    </section>
+    <section>
+      <h2>作品を探す方へ</h2>
+      <p>「ひもとく」は、手元の画像や、博物館などが公開する画像の規格「IIIF」に対応した資料を開く道具です。作品画像は提供していません。</p>
+      <p>絵巻の鑑賞や作品探しには、<a href="https://emakimono.chakkun1121.com/">紐解く絵巻物</a>をご利用ください。</p>
     </section>
     <section>
       <h2>一、鑑賞する</h2>
-      <p>「絵巻を開く」で端末の画像を選びます。絵をつかんで右へ引くと、左の場面が現れます。マウスのホイールを下に回しても進めます。</p>
+      <p>「絵巻を開く」で端末の画像を選びます。公開資料は右の IIIF ボタンから目録のアドレスを入力します。絵をつかんで右へ引くと、左の場面が現れます。マウスのホイールを下に回しても進めます。</p>
       <p>歯車から、絵巻全体を見渡せるミニマップやスクロールバーを表示できます。</p>
     </section>
     <section>
@@ -37,15 +42,8 @@
     <section>
       <h2>三、手元に置く</h2>
       <p>ブラウザーのメニューからインストールするか、ホーム画面に追加できます。初回の読み込みが済めば、通信のない場所でも端末の画像を開けます。</p>
-      <p><a href="https://github.com/chakkun1121/himotoku/releases/latest">各端末向けのアプリ</a>　<a href="https://github.com/chakkun1121/himotoku#readme">使い方と導入手順</a></p>
+      <p><a href="/download/">各端末向けのアプリ</a>　<a href="https://github.com/chakkun1121/himotoku#readme">導入手順（GitHub）</a></p>
     </section>
   </main>
-  <script>
-    document.body.addEventListener('wheel', e => {
-      if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
-      e.preventDefault()
-      document.body.scrollBy({left: -e.deltaY * (e.deltaMode === 1 ? 16 : 1)})
-    }, {passive: false})
-  </script>
 </body>
 </html>

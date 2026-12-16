@@ -24,6 +24,8 @@ self.addEventListener('activate', event => {
 })
 const pages = new Map([
   ['/', '/index.html'], ['/index.html', '/index.html'],
+  ['/download', '/download/index.html'], ['/download/', '/download/index.html'],
+  ['/download/index.html', '/download/index.html'],
   ['/app', '/app/index.html'], ['/app/', '/app/index.html'], ['/app/index.html', '/app/index.html']
 ])
 self.addEventListener('fetch', event => {
