@@ -1,3 +1,4 @@
+import { sizeCanvas } from './canvas'
 import { visibleTiles, type Raster, type Region } from '../core/raster'
 import { original } from '../core/edit'
 
@@ -28,6 +29,25 @@ export class RemoteTiles {
   private mobile = /Android|iPhone|iPad/.test(navigator.userAgent)
 
   constructor(private redraw:()=>void, private error:()=>void, private overview:boolean) {}
+
+  invalidate() {
+    this.previous=undefined
+    this.transform=''
+  }
+
+  beforeResize() {
+    const prev=this.previous
+    if (!this.direct || !prev || document.hidden) return
+    // Resizing clears the canvas. Keep a small copy only until the next paint.
+    const scale=Math.min(1,Math.sqrt(524288/(prev.width*prev.height)))
+    const w=Math.max(1,Math.round(prev.width*scale)), h=Math.max(1,Math.round(prev.height*scale))
+    sizeCanvas(this.buffer,w,h)
+    const ctx=this.buffer.getContext('2d')!
+    ctx.globalCompositeOperation='copy'
+    ctx.drawImage(this.direct.canvas,0,0,w,h)
+    ctx.globalCompositeOperation='source-over'
+    this.transform=''
+  }
 
   paint(ctx:CanvasRenderingContext2D, image:Raster, direct=false) {
     const {width,height}=ctx.canvas
@@ -69,24 +89,24 @@ export class RemoteTiles {
       }
       this.preview=false
       if (direct) {
-        if (this.buffer.width) this.buffer.width=0
         ctx.save()
         ctx.resetTransform()
         const prev=this.previous
-        if (this.jobs.size && prev && prev.width===width && prev.height===height) {
+        const snapshot=this.buffer.width>0 && this.buffer.height>0
+        if (this.jobs.size && prev && (snapshot || (prev.width===width && prev.height===height))) {
           // Reproject only when exact tiles are missing. Copy also clears the
           // newly exposed area. The browser snapshots self-draws before writing.
           const sx=m.a/prev.matrix.a, sy=m.d/prev.matrix.d
           this.preview=true
           ctx.globalCompositeOperation='copy'
-          ctx.drawImage(ctx.canvas,m.e-prev.matrix.e*sx,m.f-prev.matrix.f*sy,width*sx,height*sy)
+          ctx.drawImage(snapshot?this.buffer:ctx.canvas,m.e-prev.matrix.e*sx,m.f-prev.matrix.f*sy,prev.width*sx,prev.height*sy)
         } else ctx.clearRect(0,0,width,height)
         ctx.restore()
+        if (snapshot) this.buffer.width=0
         this.previous={matrix:m,width,height}
       } else {
         this.previous=undefined
-        if (this.buffer.width!==width) this.buffer.width=width
-        if (this.buffer.height!==height) this.buffer.height=height
+        sizeCanvas(this.buffer,width,height)
         this.buffer.getContext('2d')!.clearRect(0,0,width,height)
       }
       for (const [job,tile] of ready) this.blit(job,tile)

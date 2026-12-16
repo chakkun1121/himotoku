@@ -14,12 +14,20 @@ if (target==='desktop') {
 if(target==='android'){
   const host=window as Window & {
     himotokuMemory?:(freeMiB:number,trim:boolean)=>void
-    himotokuInsets?:(left:number,top:number,right:number,bottom:number)=>void
+    himotokuInsets?:(...values:number[])=>void
   }
-  host.himotokuInsets=(left,top,right,bottom)=>{
-    for (const [edge, pixels] of Object.entries({left,top,right,bottom}))
-      document.documentElement.style.setProperty('--native-'+edge, Math.ceil(pixels / devicePixelRatio)+'px')
+  const html=document.documentElement
+  html.classList.add('android')
+  let insets:number[]=[]
+  function layoutInsets() {
+    const edges=['left','top','right','bottom']
+    insets.forEach((pixels,i)=>{
+      const name=(i<4?'--frame-':'--native-')+edges[i%4]
+      html.style.setProperty(name,Math.ceil(pixels/devicePixelRatio)+'px')
+    })
   }
+  host.himotokuInsets=(...values)=>{insets=values;layoutInsets()}
+  window.addEventListener('resize',layoutInsets)
   let underPressure=false
   host.himotokuMemory=(freeMib,trim)=>{
     void invoke('mobile_memory',{freeMib,trim}).catch(console.error)

@@ -1,3 +1,4 @@
+import { sizeCanvas } from './canvas'
 import { RemoteTiles } from './remote-tiles'
 import { visibleTiles, type Raster, type Region } from '../core/raster'
 
@@ -58,8 +59,7 @@ export class TilePainter {
     const { x, y, step } = regions[0]
     const end = regions[regions.length-1]
     const w = (end.x-x)/step + end.w, h = (end.y-y)/step + end.h
-    if (this.buffer.width !== w) this.buffer.width = w
-    if (this.buffer.height !== h) this.buffer.height = h
+    sizeCanvas(this.buffer,w,h)
     const buffer = this.buffer.getContext('2d')!
     buffer.clearRect(0,0,w,h)
     let fallback: number | undefined

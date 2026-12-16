@@ -1,3 +1,4 @@
+import { sizeCanvas } from './canvas'
 import { navigation } from './navigation'
 import { createEditor, editTools, editDrawers } from './editor'
 import { TilePainter } from './tiles'
@@ -133,7 +134,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   }
   window.addEventListener('himotoku-trim',trim,{signal})
   window.addEventListener('himotoku-iiif-trim',()=>{if (current?.image.remote) trim()},{signal})
-  document.addEventListener('visibilitychange',()=>{if(document.hidden) trim(); else draw()},{signal})
+  document.addEventListener('visibilitychange',()=>{if(document.hidden) trim(); else resize()},{signal})
   function draw() {
     if (!view || !current || document.hidden) return
     editor.paint(ctx,view,painter)
@@ -144,21 +145,30 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     if (status.textContent!==text) status.textContent=text
   }
   function resize() {
-    const w = Math.max(1, root.clientWidth-nav.offsetWidth)
-    const h = Math.max(1, root.clientHeight-navigatorUI.layout(view,w))
+    // Ignore zero-sized intermediate layouts during rotation or split-screen.
+    if (root.clientWidth<=nav.offsetWidth || !root.clientHeight) return
+    const w = root.clientWidth-nav.offsetWidth
+    const h = root.clientHeight-navigatorUI.layout(view,w)
+    if (h<=0) return
     canvas.style.width=w+'px'
     canvas.style.height=h+'px'
     root.style.setProperty('--tool-width',nav.offsetWidth+'px')
     root.style.setProperty('--dock-height',root.clientHeight-h+'px')
-    if (!w || !h) return
     const pixels=/Android|iPhone|iPad/.test(navigator.userAgent)?2400000:current?.image.remote?4000000:8400000
     const ratio=Math.min(devicePixelRatio,Math.sqrt(pixels/(w*h)))
-    if (canvas.width!==Math.round(w*ratio)) canvas.width=Math.round(w*ratio)
-    if (canvas.height!==Math.round(h*ratio)) canvas.height=Math.round(h*ratio)
+    const width=Math.max(1,Math.round(w*ratio)), height=Math.max(1,Math.round(h*ratio))
+    if (canvas.width!==width || canvas.height!==height) {
+      painter.remote.beforeResize()
+      sizeCanvas(canvas,width,height)
+    }
     ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0)
     if (view) view.resize(w, h)
     draw()
   }
+  canvas.addEventListener('contextrestored',()=>{
+    painter.remote.invalidate()
+    resize()
+  },{signal})
   const observer = new ResizeObserver(resize)
   observer.observe(root)
   // Insets can change without resizing the viewport, e.g. when a system bar appears.

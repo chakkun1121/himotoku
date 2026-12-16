@@ -72,6 +72,39 @@ try {
     assert.equal(rect.x,next.x)
     assert.equal(rect.y,next.y)
   }
+  // Exercise a real WindowManager resize, not just a CSS viewport override.
+  const viewport=()=>evaluate(`(()=>{
+    const root=document.querySelector('main').getBoundingClientRect()
+    const body=getComputedStyle(document.body)
+    return {width:innerWidth,height:innerHeight,scale:devicePixelRatio,
+      w:root.width+parseFloat(body.left)+parseFloat(body.right),
+      h:root.height+parseFloat(body.top)+parseFloat(body.bottom)}
+  })()`)
+  const original=await viewport()
+  async function checkSize(name) {
+    const frame=await viewport()
+    console.log(name,frame)
+    assert(Math.abs(frame.width-frame.w)<=1 && Math.abs(frame.height-frame.h)<=1)
+    assert((await bounds()).hit)
+    const screen=adb('exec-out','screencap','-p')
+    writeFileSync('emulator-results/'+name+'.png',screen)
+    // The fullscreen WebView must cover the actual display, not only its
+    // own (possibly stale) CSS viewport. Allow for rounding to whole dp.
+    const tolerance=Math.ceil(frame.scale)+1
+    assert(Math.abs(frame.width*frame.scale-screen.readUInt32BE(16))<=tolerance)
+    assert(Math.abs(frame.height*frame.scale-screen.readUInt32BE(20))<=tolerance)
+  }
+  try {
+    adb('shell','wm','size','900x1800')
+    await wait(async()=>Math.abs((await viewport()).width-original.width)>20)
+    await delay(1000)
+    await checkSize('resized')
+  } finally {
+    adb('shell','wm','size','reset')
+  }
+  await wait(async()=>Math.abs((await viewport()).width-original.width)<=1)
+  await delay(1000)
+  await checkSize('restored')
   adb('shell','input','keyevent','4')
   await wait(()=>evaluate("!document.querySelector('.touch-fullscreen') && document.querySelector('nav')?.hidden===false"))
   console.log('PASS: Android landscape, fullscreen, native taps and Back')

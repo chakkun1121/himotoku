@@ -16,7 +16,8 @@ export async function testIIIF(page,origin) {
   const pages=18
   const base='https://iiif.example.org/'
   const calls=[]
-  await page.route(base+'**',route=>{
+  let hold=false
+  await page.route(base+'**',async route=>{
     const path=route.request().url().slice(base.length)
     const headers={'access-control-allow-origin':'*'}
     if (path==='manifest.json') {
@@ -27,6 +28,7 @@ export async function testIIIF(page,origin) {
     if (path.endsWith('/info.json'))
       return route.fulfill({headers,json:{width:256,height:256,tiles:[{width:256,scaleFactors:[1]}]}})
     calls.push(path)
+    if (hold) await delay(400)
     return route.fulfill({headers,body:tile,contentType:'image/png'})
   })
   await page.locator('nav .remote').click()
@@ -130,5 +132,28 @@ export async function testIIIF(page,origin) {
       canvas.getContext('2d').getImageData(canvas.width/2,canvas.height/2,1,1).data[3]===255
   })
   assert(retained,'panning after a cache trim must preserve visible pixels during reload')
+  await delay(550)
+  hold=true
+  const resizePixels=await page.evaluate(async()=>{
+    const root=document.querySelector('.reading')
+    const canvas=root.querySelector('canvas')
+    const ctx=canvas.getContext('2d')
+    window.dispatchEvent(new Event('himotoku-iiif-trim'))
+    const width=canvas.width
+    root.style.width='90%'
+    for (let i=0; i<10 && canvas.width===width; i++) await new Promise(requestAnimationFrame)
+    return [canvas.width<width,...[.25,.5,.75].map(x=>
+      ctx.getImageData(canvas.width*x,canvas.height/2,1,1).data[3])]
+  })
+  hold=false
+  assert.deepEqual(resizePixels,[true,255,255,255],'resize preserves overlapping pixels until tiles arrive')
+  await delay(750)
+  await page.evaluate(()=>{
+    const canvas=document.querySelector('.reading > canvas')
+    canvas.width=canvas.width
+    canvas.dispatchEvent(new Event('contextrestored'))
+  })
+  await delay(350)
+  assert(await visible(),'the IIIF canvas repaints after context restoration')
   console.log('OK  右端で再描画を停止し、連続スクロールの移動量を維持',motion)
 }

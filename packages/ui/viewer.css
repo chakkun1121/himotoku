@@ -24,6 +24,15 @@
   font-size: 20px;
   letter-spacing: .12em;
 }
+/* Keep the Android surface full-window. Only the content inside it is inset. */
+html.android body {
+  position: fixed;
+  inset: var(--frame-top,0px) var(--frame-right,0px) var(--frame-bottom,0px) var(--frame-left,0px);
+  overflow: hidden;
+}
+html.android { background: #fcfaf2 }
+html.android:has(.himotoku.night) { background: #111213 }
+html.android .himotoku { height: 100% }
 .himotoku.night {
   --paper: #111213;
   --ink: #d2d4d3;

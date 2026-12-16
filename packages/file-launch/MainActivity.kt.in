@@ -6,12 +6,12 @@ import android.content.pm.ActivityInfo
 import java.io.File
 import java.util.UUID
 import android.content.res.Configuration
-import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.util.Base64
 import android.view.View
+import android.view.ViewGroup
 import android.webkit.WebMessage
 import android.webkit.WebMessagePort
 import android.webkit.WebView
@@ -28,8 +28,8 @@ import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 
 class MainActivity : TauriActivity() {
-    private fun updateOrientation() {
-        val flexible = isInMultiWindowMode || resources.configuration.smallestScreenWidthDp >= 600
+    private fun updateOrientation(multiWindow: Boolean = isInMultiWindowMode) {
+        val flexible = multiWindow || resources.configuration.smallestScreenWidthDp >= 600
         val desired = if (flexible) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         if (requestedOrientation != desired) requestedOrientation = desired
@@ -37,14 +37,14 @@ class MainActivity : TauriActivity() {
 
     override fun onMultiWindowModeChanged(inMultiWindow: Boolean, config: Configuration) {
         super.onMultiWindowModeChanged(inMultiWindow, config)
-        updateOrientation()
-        ViewCompat.requestApplyInsets(window.decorView)
+        updateOrientation(inMultiWindow)
+        refreshWindow()
     }
 
     override fun onConfigurationChanged(config: Configuration) {
         super.onConfigurationChanged(config)
         updateOrientation()
-        ViewCompat.requestApplyInsets(window.decorView)
+        refreshWindow()
     }
 
     private val exitSettings = object : OnBackPressedCallback(false) {
@@ -66,7 +66,33 @@ class MainActivity : TauriActivity() {
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         if (enabled) controller.hide(WindowInsetsCompat.Type.systemBars())
         else controller.show(WindowInsetsCompat.Type.systemBars())
-        ViewCompat.requestApplyInsets(window.decorView)
+        refreshWindow()
+    }
+
+    // WebView can be attached after the first dispatch, and Android may deliver
+    // configuration changes before the new content bounds have been laid out.
+    private fun refreshWindow() {
+        val decor = window.decorView
+        decor.requestLayout()
+        decor.postOnAnimation {
+            ViewCompat.requestApplyInsets(decor)
+            browser?.let { view ->
+                val params = view.layoutParams ?: return@let
+                val fill = ViewGroup.LayoutParams.MATCH_PARENT
+                if (params.width != fill || params.height != fill) {
+                    params.width = fill
+                    params.height = fill
+                    view.layoutParams = params
+                }
+                view.requestLayout()
+                view.postInvalidateOnAnimation()
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshWindow()
     }
 
     private var pickerPort: WebMessagePort? = null
@@ -134,22 +160,20 @@ class MainActivity : TauriActivity() {
         // In fullscreen the canvas can reach the edges. Only interactive controls
         // need to avoid the cutout, transient system bars and gesture areas.
         val content = requireNotNull(findViewById<View>(android.R.id.content))
-        val dark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-        content.setBackgroundColor(if (dark == Configuration.UI_MODE_NIGHT_YES) Color.BLACK else Color.WHITE)
-        ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
+        // Never shrink the WebView itself with padding from an earlier window.
+        content.addOnLayoutChangeListener { _, l, t, r, b, oldL, oldT, oldR, oldB ->
+            if (r-l != oldR-oldL || b-t != oldB-oldT) refreshWindow()
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(content) { _, insets ->
             val fixed = WindowInsetsCompat.Type.ime() or WindowInsetsCompat.Type.captionBar()
             val edges = WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.systemGestures() or
                 WindowInsetsCompat.Type.mandatorySystemGestures() or WindowInsetsCompat.Type.systemBars()
             val safe = insets.getInsets(fixed or edges)
             val frame = if (exitFullscreen.isEnabled) insets.getInsets(fixed) else safe
-            view.setPadding(frame.left, frame.top, frame.right, frame.bottom)
-            if (exitFullscreen.isEnabled) {
-                val left = safe.left - frame.left
-                val top = safe.top - frame.top
-                val right = safe.right - frame.right
-                val bottom = safe.bottom - frame.bottom
-                browser?.evaluateJavascript("window.himotokuInsets?.($left,$top,$right,$bottom)", null)
-            }
+            val values = listOf(frame.left, frame.top, frame.right, frame.bottom,
+                safe.left - frame.left, safe.top - frame.top, safe.right - frame.right,
+                safe.bottom - frame.bottom).joinToString(",")
+            browser?.evaluateJavascript("window.himotokuInsets?.($values)", null)
             WindowInsetsCompat.CONSUMED
         }
         ViewCompat.requestApplyInsets(content)
@@ -169,6 +193,9 @@ class MainActivity : TauriActivity() {
     override fun onWebViewCreate(webView: WebView) {
         super.onWebViewCreate(webView)
         browser = webView
+        // The viewer handles pinch gestures in image coordinates.
+        webView.settings.setSupportZoom(false)
+        webView.settings.loadWithOverviewMode = false
         webView.post(object : Runnable {
             override fun run() {
                 if (browser !== webView) return
@@ -205,6 +232,7 @@ class MainActivity : TauriActivity() {
             if (pickerPort == null) {
                 val pair = view.createWebMessageChannel()
                 pickerPort = pair[0]
+                refreshWindow()
                 pair[0].setWebMessageCallback(object : WebMessagePort.WebMessageCallback() {
                     override fun onMessage(port: WebMessagePort, message: WebMessage) {
                         when (message.data) {

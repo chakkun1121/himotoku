@@ -137,6 +137,10 @@ async function run() {
       document.documentElement.style.setProperty('--native-right',right+'px')
       document.documentElement.style.setProperty('--native-bottom',bottom+'px')
     },[right,bottom])
+    await page.waitForFunction(()=>{
+      const root=document.querySelector(".reading")
+      return root.querySelector("canvas").clientHeight+root.querySelector(".navigation").offsetHeight===root.clientHeight
+    })
     const closed = await find('.toggle').boundingBox()
     for(const open of [false,true]) {
       const toggle = await find('.toggle').boundingBox()
@@ -157,6 +161,26 @@ async function run() {
   await shown('.himotoku:not(.touch-fullscreen)')
   console.log('OK  縦横の全画面・切り欠き・右下ボタンの開閉')
 
+  // Simulate changing Android system insets and window dimensions together.
+  for (const [w,h,x,y] of [[844,390,31,12],[375,812,0,35],[680,320,14,16],[375,812,0,0]]) {
+    await size(w,h)
+    await page.evaluate(([x,y])=>{
+      const html=document.documentElement
+      html.classList.add('android')
+      html.style.setProperty('--frame-left',x+'px')
+      html.style.setProperty('--frame-bottom',y+'px')
+    },[x,y])
+    await page.waitForFunction(([w,h,x,y])=>{
+      const root=document.querySelector('.reading')
+      const rect=root.getBoundingClientRect()
+      const canvas=root.querySelector('canvas')
+      return rect.x===x && rect.y===0 && rect.right===w && rect.bottom===h-y &&
+        canvas.clientWidth+root.querySelector('nav').offsetWidth===rect.width &&
+        canvas.clientHeight+root.querySelector('.navigation').offsetHeight===rect.height
+    },[w,h,x,y])
+  }
+  await page.evaluate(()=>document.documentElement.classList.remove('android'))
+  console.log('OK  Android のウィンドウとシステムバーのサイズ変更後の表示範囲')
   await click('.editing')
   assert(!await find('nav .remote').isVisible())
   const rotate = async degrees=>{
