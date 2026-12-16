@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Update the apt-dev prerelease
+        description: Add himotoku-dev to the current signed APT repository
         type: boolean
         default: false
 
@@ -65,6 +65,7 @@ jobs:
 
   index:
     needs: deb
+    concurrency: himotoku-apt-publish
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -79,9 +80,9 @@ jobs:
           pattern: deb-dev-*
           path: packages
           merge-multiple: true
-      - name: Verify packages and sign the isolated index
+      - name: Verify packages and merge the authenticated stable channel
         env:
-          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           version="0.0.$(git rev-list --count HEAD)"
           for arch in amd64 arm64; do
@@ -91,8 +92,12 @@ jobs:
             test "$(dpkg-deb -f "$file" Version)" = "$version"
           done
           test "$(find packages -name '*.deb' | wc -l)" = 2
-          cp public/himotoku-dev.sources packages/
-          scripts/sign-apt.sh packages
+          cp public/himotoku.sources packages/
+          scripts/merge-apt.sh dev packages previous
+      - name: Sign the shared index and checksums
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: scripts/sign-apt.sh packages --refresh
       - name: Test signed APT metadata
         run: bash tests/apt-dev.sh packages
       - name: Publish only on explicit request
@@ -100,4 +105,4 @@ jobs:
           inputs.publish || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore: publish apt-dev'))
         env:
           GH_TOKEN: ${{ github.token }}
-        run: scripts/publish-apt-dev.sh packages
+        run: scripts/publish-apt-dev.sh packages previous

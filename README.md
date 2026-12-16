@@ -141,9 +141,9 @@ FUSE が使えないときは `APPIMAGE_EXTRACT_AND_RUN=1 ./himotoku-amd64.AppIm
 | 配布元 | パッケージ・起動コマンド | 登録するファイル |
 | --- | --- | --- |
 | `main` の正式リリース | `himotoku` | `himotoku.sources` |
-| `dev` の公開済みスナップショット | `himotoku-dev` | `himotoku-dev.sources` |
+| `dev` の公開済みスナップショット | `himotoku-dev` | `himotoku.sources` |
 
-両方を同じ PC にインストールできます。安定版だけを利用する場合は開発版の登録は不要です。
+配布元の登録は一度だけです。両方を同じ PC にインストールでき、安定版だけを使っている環境に開発版が自動で入ることはありません。
 
 ### 安定版の初回インストール
 
@@ -164,12 +164,10 @@ sudo apt install himotoku
 
 ### 開発版のインストールと更新
 
-初回の開発版公開後、[開発版 APT の配布ページ](https://github.com/chakkun1121/himotoku/releases/tag/apt-dev) にある署名用公開鍵入りの設定を登録します。公開前はダウンロードできません。安定版と同じ公開鍵を使用します。
+すでに `himotoku.sources` を登録している場合は次のコマンドだけで開発版を追加できます。開発版だけを使う場合は、初回インストール手順の最後のコマンドを `sudo apt install himotoku-dev` に置き換えます。
 
 ```sh
-curl -fsSL https://github.com/chakkun1121/himotoku/releases/download/apt-dev/himotoku-dev.sources -o himotoku-dev.sources &&
-sudo install -m 0644 himotoku-dev.sources /etc/apt/sources.list.d/himotoku-dev.sources &&
-sudo apt update &&
+sudo apt update
 sudo apt install himotoku-dev
 ```
 
@@ -179,8 +177,6 @@ sudo apt install himotoku-dev
 
 ```sh
 sudo apt remove himotoku-dev
-sudo rm -f /etc/apt/sources.list.d/himotoku-dev.sources
-sudo apt update
 ```
 
 ### 手動インストール版から移行する場合

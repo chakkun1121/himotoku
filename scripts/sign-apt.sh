@@ -26,9 +26,17 @@ gpg --local-user "$key" --batch --yes --no-tty --pinentry-mode loopback --passph
   fail 'Could not sign the APT Release file'
 gpgv --keyring "$GNUPGHOME/public.gpg" InRelease || fail 'APT signature verification failed'
 
-if [[ "$1" != --check && -f install.sh ]]; then
+if [[ "${2:-}" == --refresh ]]; then
+  # merge-apt.sh authenticated the old checksums. Keep all unrelated assets unchanged.
+  awk '$2 !~ /^himotoku-dev_/ && $2 !~ /^(InRelease|Packages|Packages.gz|Release)$/' SHA256SUMS > SHA256SUMS.new
+  sha256sum -- himotoku-dev_*.deb InRelease Packages Packages.gz Release >> SHA256SUMS.new
+  mv SHA256SUMS.new SHA256SUMS
+elif [[ "$1" != --check && -f install.sh ]]; then
   sha256sum -- *.deb himotoku-winget.zip himotoku-macos-universal.zip *.exe *.apk *.AppImage install.sh himotoku.sources himotoku.png InRelease Packages Packages.gz Release > SHA256SUMS
-  gpg --local-user "$key" --batch --yes --no-tty --pinentry-mode loopback --passphrase '' \
-    --armor --detach-sign -o SHA256SUMS.asc SHA256SUMS
-  gpgv --keyring "$GNUPGHOME/public.gpg" SHA256SUMS.asc SHA256SUMS
+else
+  exit 0
 fi
+
+gpg --local-user "$key" --batch --yes --no-tty --pinentry-mode loopback --passphrase '' \
+    --armor --detach-sign -o SHA256SUMS.asc SHA256SUMS
+gpgv --keyring "$GNUPGHOME/public.gpg" SHA256SUMS.asc SHA256SUMS

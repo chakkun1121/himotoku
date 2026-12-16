@@ -5,12 +5,15 @@ dir=$(realpath "$1")
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/lists/partial" "$tmp/sources"
-sed 's|releases/latest/download/|releases/download/apt-dev/|' public/himotoku.sources |
-  cmp - "$dir/himotoku-dev.sources"
-sed "s|^URIs: .*|URIs: file:$dir/|" "$dir/himotoku-dev.sources" >"$tmp/sources/dev.sources"
+cmp public/himotoku.sources "$dir/himotoku.sources"
+sed "s|^URIs: .*|URIs: file:$dir/|" "$dir/himotoku.sources" >"$tmp/sources/himotoku.sources"
 cd "$tmp"
 opts=(-o Dir::Etc::sourceparts="$tmp/sources" -o Dir::Etc::sourcelist=/dev/null
       -o Dir::State::lists="$tmp/lists" -o Dir::Cache="$tmp" -o Acquire::Languages=none)
 apt-get "${opts[@]}" update --error-on=any
-apt-get "${opts[@]}" download himotoku-dev
-cmp himotoku-dev_*_amd64.deb "$dir"/himotoku-dev_*_amd64.deb
+for name in himotoku himotoku-dev; do
+  for arch in amd64 arm64; do
+    apt-get "${opts[@]}" -o APT::Architecture="$arch" download "$name:$arch"
+    cmp "${name}_"*"_${arch}.deb" "$dir/${name}_"*"_${arch}.deb"
+  done
+done

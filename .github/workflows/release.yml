@@ -203,6 +203,7 @@ jobs:
           retention-days: 2
 
   release:
+    concurrency: himotoku-apt-publish
     needs: [build, web, tag, winget]
     runs-on: ubuntu-24.04
     permissions:
@@ -240,12 +241,19 @@ jobs:
           cp install.sh public/himotoku.sources packages/
           cp src-tauri/icons/128x128.png packages/himotoku.png
           echo "TAG=v$version" >> "$GITHUB_ENV"
+      - name: Carry forward the authenticated dev packages
+        run: scripts/merge-apt.sh stable packages previous
       - name: Sign APT index
         env:
           APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
         run: |
           command -v dpkg-scanpackages || sudo apt-get install -y dpkg-dev
           scripts/sign-apt.sh packages
+      - name: Verify both channels with APT
+        run: |
+          if compgen -G 'packages/himotoku-dev_*.deb' >/dev/null; then
+            bash tests/apt-dev.sh packages
+          fi
       - name: Checksum release files
         working-directory: packages
         run: sha256sum -c SHA256SUMS

@@ -1,21 +1,20 @@
 #!/bin/bash
 set -euo pipefail
 [[ $GITHUB_REF == refs/heads/dev ]]
-[[ $(gh api "repos/$GITHUB_REPOSITORY/commits/dev" --jq .sha) == "$GITHUB_SHA" ]] || {
-  echo 'dev advanced. Refusing to publish an outdated snapshot.' >&2
-  exit 1
-}
+previous=$(realpath "$2")
+tag=$(cat "$previous/tag")
+[[ $(gh api "repos/$GITHUB_REPOSITORY/commits/dev" --jq .sha) == "$GITHUB_SHA" ]]
+[[ $(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name) == "$tag" ]]
 cd "$1"
-tag=apt-dev
-notes="Development APT packages from dev commit $GITHUB_SHA"
-if gh release view "$tag" >/dev/null 2>&1; then
-  [[ $(gh release view "$tag" --json isPrerelease --jq .isPrerelease) == true ]]
-  # Never change latest. Publish the signed entry point after all payloads.
-  gh release upload "$tag" --clobber *.deb himotoku-dev.sources
-  gh release upload "$tag" --clobber Packages Packages.gz Release
-  gh release upload "$tag" --clobber InRelease
-  gh release edit "$tag" --notes "$notes" --latest=false
-else
-  gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false \
-    --title "$tag" --notes "$notes" *.deb himotoku-dev.sources Packages Packages.gz Release InRelease
-fi
+# The stable binaries, release title, tag and Latest flag stay untouched.
+gh release upload "$tag" --clobber himotoku-dev_*.deb
+metadata=(Packages Packages.gz Release SHA256SUMS SHA256SUMS.asc)
+rollback() {
+  echo 'Restoring previous APT metadata' >&2
+  cd "$previous"
+  gh release upload "$tag" --clobber "${metadata[@]}" InRelease
+}
+trap rollback ERR
+gh release upload "$tag" --clobber "${metadata[@]}"
+gh release upload "$tag" --clobber InRelease
+trap - ERR
