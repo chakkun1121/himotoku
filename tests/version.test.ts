@@ -70,3 +70,14 @@ test('開発版は次の正式版に紐づき、配布用コミットで修正�
   expect(() => devVersion('0.3.1',0)).toThrow()
   expect(() => devVersion('0.3.1-beta.1',1)).toThrow()
 })
+
+test('dev の連続 push と共用 APT 公開で待機中の版を置き換えない', () => {
+  const workflow = (name: string) => Bun.YAML.parse(readFileSync('.github/workflows/'+name+'.yml','utf8')) as {on:{push:unknown},concurrency:unknown,jobs:Record<string,{concurrency?:unknown}>}
+  const beta = workflow('beta')
+  expect(beta.on.push).toEqual({branches:['dev']})
+  expect(beta.concurrency).toEqual({group:'himotoku-beta',queue:'max'})
+  for (const config of [beta,workflow('release')]) {
+    expect(Object.values(config.jobs).map(job => job.concurrency))
+      .toContainEqual({group:'himotoku-apt-publish',queue:'max'})
+  }
+})

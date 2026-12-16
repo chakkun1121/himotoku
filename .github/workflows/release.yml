@@ -207,7 +207,9 @@ jobs:
           retention-days: 2
 
   release:
-    concurrency: himotoku-apt-publish
+    concurrency:
+      group: himotoku-apt-publish
+      queue: max
     needs: [build, web, tag, winget]
     runs-on: ubuntu-24.04
     permissions:
