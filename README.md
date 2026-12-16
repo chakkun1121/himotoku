@@ -244,6 +244,15 @@ himotoku 'https://emuseum.nich.go.jp/iiifapi/100958000/manifest.json'
 
 「印刷」では A4／A3、向き、段数、のりしろ、印刷時の高さを指定します。既存 Astro サイトの分割アルゴリズムを `packages/core/printing.ts` に切り出しています。PDF は右端から順に生成し、各領域は最大 300 dpi で画像化します。
 
+## テスト
+
+`bun install --frozen-lockfile` で依存関係を用意してから実行します。
+
+- `bun test` で画像の操作や配布処理などの共通ロジックを確認します。
+- `bun run test:browser` で PWA をビルドし、一時的なローカルサーバーと画面付きの Google Chrome で操作を確認します。Node.js 22 以降と Chrome が必要です。起動済みのテスト用 Chrome に接続する場合は、環境変数 `HIMOTOKU_CDP_URL` に接続先を指定します。
+- `cargo test --release --locked --lib --manifest-path src-tauri/Cargo.toml` で Rust の画像処理やメモリ管理を確認します。
+- `python3 tests/android_manifest.py` で Android の設定生成を確認します。
+
 ## 配布用のビルド
 
 ### Linux

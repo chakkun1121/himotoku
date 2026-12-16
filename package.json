@@ -8,6 +8,7 @@
     "build": "tsc && vite build",
     "beta": "node scripts/beta.mjs",
     "build:pwa": "bun run build && bun scripts/pwa.ts",
+    "test:browser": "bun run build:pwa && node tests/browser.mjs",
     "build:deb": "tauri build --bundles deb",
     "build:windows": "tauri build --bundles nsis",
     "build:macos": "bash scripts/macos.sh",
@@ -24,7 +25,8 @@
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2",
-    "vite": "^8.0.16",
-    "typescript": "~6.0.3"
+    "playwright-core": "1.66.0",
+    "typescript": "~6.0.3",
+    "vite": "^8.0.16"
   }
 }

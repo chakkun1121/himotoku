@@ -130,7 +130,7 @@
 **v0.3.0**　macOS Universal のビルド、Apple Silicon・Intel の両アーキテクチャ、アドホック署名、画像の関連付け定義、Rust テスト10件を macOS ランナーで確認済み。Windows ARM64、設定専用画面、編集の確定と取消、案内・ダウンロードページも追加。
 
 ### 5.1 実装済み機能の確認手順
-- UI・共通処理は `bun test` と `bun run build:pwa`、Rust は `cargo test --locked --lib --manifest-path src-tauri/Cargo.toml`、Android の設定生成は `python3 tests/android_manifest.py` で確認する。
+- UI・共通処理は `bun test` と `bun run test:browser`（PWA ビルドと通常の Chrome での操作確認）、Rust は `cargo test --locked --lib --manifest-path src-tauri/Cargo.toml`、Android の設定生成は `python3 tests/android_manifest.py` で確認する。
 - macOS では `bun run build:macos` を使用する。Developer ID 署名・公証と実機での Finder 起動確認は別途必要。
 - 連結を変更した場合は、自然順・画像の高さの違い・重なりと上下差・保存結果を確認する。UI では「並べる」と「重なり補正」を区別し、元画像を変更しない。
 
