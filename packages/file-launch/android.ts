@@ -1,7 +1,9 @@
+export const nativeFiles = new WeakMap<File,string>()
+
 export function receiveFiles(port: MessagePort) {
   return new Promise<File[]>((resolve, reject) => {
     const files: File[] = []
-    let info: { name: string, type: string } | undefined
+    let info: { name: string, type: string, native?: string } | undefined
     let chunks: BlobPart[] = []
     function fail() {
       port.close()
@@ -17,7 +19,9 @@ export function receiveFiles(port: MessagePort) {
           return resolve(files)
         }
         if (data === 'file-end' && info) {
-          files.push(new File(chunks, info.name, {type: info.type}))
+          const file=new File(chunks, info.name, {type: info.type})
+          if(info.native) nativeFiles.set(file,info.native)
+          files.push(file)
           chunks = []
           info = undefined
         } else if (data.startsWith('{')) {
@@ -26,7 +30,7 @@ export function receiveFiles(port: MessagePort) {
           const text = atob(data)
           const bytes = new Uint8Array(text.length)
           for (let i = 0; i < text.length; ++i) bytes[i] = text.charCodeAt(i)
-          chunks.push(bytes)
+          chunks.push(new Blob([bytes]))
         }
         port.postMessage('ok')
       } catch { fail() }

@@ -273,7 +273,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     draw()
     return true
   }
-  function paint(ctx:CanvasRenderingContext2D, v:Viewport, painter: TilePainter) {
+  function paint(ctx:CanvasRenderingContext2D, v:Viewport, painter: TilePainter, overview=false) {
     ctx.save()
     ctx.translate(v.x,v.y)
     const scale=v.w/edit.w
@@ -295,6 +295,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
       }
     } else painter.paint(ctx,image)
     ctx.restore()
+    if (overview) return
     ctx.save()
     if (grid) {
       ctx.strokeStyle='#777a'

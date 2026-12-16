@@ -86,7 +86,7 @@ pub async fn auto_trim(
     cache: State<'_, Cache>,
     source: Source,
 ) -> Result<Edit, String> {
-    bounds(cache.load(&gallery, source)?.as_ref())
+    cache.load(&gallery, source)?.read(|view| bounds(view))?
 }
 
 fn paint_layer(
@@ -236,13 +236,15 @@ pub async fn export_scene(
             continue;
         }
         let src = cache.load(&gallery, layer.source)?;
-        paint_layer(
-            &mut pixels,
-            src.as_ref(),
-            &layer,
-            edit,
-            (width as f64 / 2., height as f64 / 2.),
-        );
+        src.read(|view| {
+            paint_layer(
+                &mut pixels,
+                view,
+                &layer,
+                edit,
+                (width as f64 / 2., height as f64 / 2.),
+            )
+        })?;
     }
     let file = std::fs::File::create_new(&path).map_err(|_| "別のファイル名を指定してください")?;
     if let Err(error) = encode(DynamicImage::ImageRgba8(pixels), &format, quality, file) {

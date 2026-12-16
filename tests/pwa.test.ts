@@ -83,3 +83,17 @@ test('実行環境の判定とデスクトップ固有のファイル参照を�
   stop()
   expect(disposed).toBe(true)
 })
+
+test('Android の PNG は本体を転送せずメタデータだけで受け取る',async()=>{
+  const {receiveFiles,nativeFiles}=await import('../packages/file-launch/android')
+  const {port1,port2}=new MessageChannel()
+  const result=receiveFiles(port1)
+  const native='a'.repeat(32)
+  port2.postMessage(JSON.stringify({name:'scroll.png',type:'image/png',native}))
+  port2.postMessage('file-end')
+  port2.postMessage('done')
+  const [file]=await result
+  expect(nativeFiles.get(file)).toBe(native)
+  expect(file.size).toBe(0)
+  port2.close()
+})

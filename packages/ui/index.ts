@@ -1,3 +1,4 @@
+import { navigation } from './navigation'
 import { createEditor, editTools, editDrawers } from './editor'
 import { TilePainter } from './tiles'
 import { inertia, Viewport, type BackendAdapter, type OpenedImage } from '../core'
@@ -8,6 +9,11 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   root.classList.add('himotoku')
   root.innerHTML = `
     <canvas aria-label="絵巻物"></canvas>
+    <canvas class="preview" hidden aria-hidden="true"></canvas>
+    <div class="navigation" hidden>
+      <div class="minimap" tabindex="0" role="slider" aria-label="絵巻のミニマップ" hidden><canvas></canvas><i></i></div>
+      <div class="scrollbar" tabindex="0" role="slider" aria-label="絵巻のスクロールバー" hidden><i></i></div>
+    </div>
     <section class="cover">
       <h1>ひもとく</h1>
       <span class="seal">絵巻</span>
@@ -24,6 +30,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       </div>
       <div class="actions">
       <button class="open"><span>開く</span></button>
+      <button class="fullscreen" aria-pressed="false"><span>全画面表示</span></button>
       <button class="next" hidden><span>次へ</span></button>
       <button class="prev" hidden><span>前へ</span></button>
       <button class="reset"><span>巻頭へ</span></button>
@@ -40,16 +47,19 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     <aside class="options" hidden>
       <label>絵巻の縦横比<input class="threshold" type="text" inputmode="decimal" value="8"></label>
       <button class="apply"><span>適用</span></button>
+      <label><input type="checkbox" class="show-minimap">ミニマップ</label>
+      <label><input type="checkbox" class="show-scrollbar">スクロールバー</label>
       <button class="fit"><span>全体表示</span></button>
       <button class="mark"><span>記す</span></button>
       <button class="restore"><span>栞へ</span></button>
     </aside>
-    <aside class="guide" hidden>左矢印で進む・右矢印で戻る<br>単体画像は上で拡大・下で縮小<br>絵巻は下で進む・上で戻る<br>紙をつかんで移動<br>＋と－または二本指で拡大・縮小<br>０で全体表示<br>空白キーで進む<br>初期表示に戻るにはＨｏｍｅ</aside>
+    <aside class="guide" hidden>左矢印で進む・右矢印で戻る<br>単体画像は上で拡大・下で縮小<br>絵巻は下で進む・上で戻る<br>紙をつかんで移動<br>＋と－または二本指で拡大・縮小<br>０で全体表示<br>空白キーで進む<br>Ｆ１１で全画面表示<br>初期表示に戻るにはＨｏｍｅ</aside>
     <div class="loading" role="status" hidden></div>
     <output></output>
     <div role="alert"></div>`
   const get = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!
   const canvas = get<HTMLCanvasElement>('canvas')
+  const preview = get<HTMLCanvasElement>('.preview')
   const ctx = canvas.getContext('2d')!
   const message = get('[role=alert]')
   const loading = get('.loading')
@@ -87,27 +97,42 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   let drag: { id: number, x: number, y: number, time: number } | undefined
   let vx = 0, vy = 0
 
-  const editor = createEditor(root,backend,draw,reset,()=>view,()=>{
+  const editor = createEditor(root,backend,()=>{navigatorUI.invalidate();draw()},reset,()=>view,()=>{
     stop()
     closeOptions()
     help.hidden = true
     get('.help').setAttribute('aria-expanded','false')
   },open)
+  const navigatorUI=navigation(root,draw,resize,stop,(context,v,p)=>editor.paint(context,v,p,true))
+  function trim() {
+    painter.clear()
+    navigatorUI.clear()
+    if(!document.hidden) draw()
+  }
+  window.addEventListener('himotoku-trim',trim,{signal})
+  document.addEventListener('visibilitychange',()=>{if(document.hidden) trim(); else draw()},{signal})
   function draw() {
     if (!view || !current) return
     ctx.clearRect(0, 0, root.clientWidth, root.clientHeight)
     editor.paint(ctx,view,painter)
+    navigatorUI.draw(view)
     const count = current.gallery?.names.length ?? 0
     status.textContent = view.isScroll ? (view.progress * 100).toFixed(1) + '%'
       : count > 1 ? `${(current.position ?? 0) + 1}／${count}` : ''
   }
   function resize() {
-    const { clientWidth: w, clientHeight: h } = root
+    const w = Math.max(1, root.clientWidth-nav.offsetWidth)
+    const h = Math.max(1, root.clientHeight-navigatorUI.layout(view,w))
+    canvas.style.width=w+'px'
+    canvas.style.height=h+'px'
+    root.style.setProperty('--tool-width',nav.offsetWidth+'px')
+    root.style.setProperty('--dock-height',root.clientHeight-h+'px')
     if (!w || !h) return
-    canvas.width = Math.round(w * devicePixelRatio)
-    canvas.height = Math.round(h * devicePixelRatio)
+    const ratio=Math.min(devicePixelRatio,Math.sqrt((/Android|iPhone|iPad/.test(navigator.userAgent)?2400000:8400000)/(w*h)))
+    canvas.width = Math.round(w * ratio)
+    canvas.height = Math.round(h * ratio)
     ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0)
-    if (view) view.resize(Math.max(1, w - nav.offsetWidth), h)
+    if (view) view.resize(w, h)
     draw()
   }
   const observer = new ResizeObserver(resize)
@@ -176,8 +201,51 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     }
   }
   toggle.onclick = () => setTools(toggle.getAttribute('aria-expanded') !== 'true')
+  let fullscreen=false
+  let previousTools=true
+  function syncFullscreen(active:boolean) {
+    if(active===fullscreen || signal.aborted)return
+    fullscreen=active
+    toolbar.fullscreen(active)
+    if(active)previousTools=!nav.hidden
+    setTools(active?false:previousTools)
+    resize()
+  }
+  async function switchFullscreen() {
+    const active=!fullscreen
+    try {
+      if(backend.windowControls) await backend.windowControls.setFullscreen(active)
+      else if(backend.setFullscreen) await backend.setFullscreen(active)
+      else if(active) await root.requestFullscreen()
+      else await document.exitFullscreen()
+      syncFullscreen(active)
+    } catch {message.textContent='全画面表示を切り替えられませんでした'}
+  }
+  get('.fullscreen').onclick=switchFullscreen
+  if(backend.windowControls) {
+    const win=backend.windowControls
+    window.addEventListener('resize',()=>{void win.isFullscreen().then(syncFullscreen).catch(console.error)},{signal})
+  } else {
+    document.addEventListener('fullscreenchange',()=>syncFullscreen(!!document.fullscreenElement),{signal})
+    window.addEventListener('himotoku-exit-fullscreen',()=>syncFullscreen(false),{signal})
+  }
+
   async function open(load: () => Promise<OpenedImage | undefined>) {
     const request = ++serial
+    let accepting=true
+    preview.hidden=true
+    backend.preview=packet=>{
+      if(!accepting || request!==serial || signal.aborted)return
+      const [width,height,y]=new Uint32Array(packet,0,3)
+      if(!y) {
+        preview.width=width
+        preview.height=height
+        preview.hidden=false
+        get('.cover').hidden=true
+      }
+      const pixels=new Uint8ClampedArray(packet,12)
+      preview.getContext('2d')!.putImageData(new ImageData(pixels,width),0,y)
+    }
     message.textContent = ''
     loading.textContent = '読み込み中'
     backend.progress = percent => {
@@ -187,7 +255,10 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     try {
       const result = await load()
       if (request === serial) message.textContent = ''
-      if (!result || signal.aborted || serial !== request) return
+      if (!result || signal.aborted || serial !== request) { result?.image.dispose?.(); return }
+      current?.image.dispose?.()
+      painter.clear()
+      navigatorUI.clear()
       current = result
       editor.load(result)
       requested = result.position ?? 0
@@ -201,10 +272,18 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     } catch (e) {
       console.error(e)
       if (request === serial && !signal.aborted) {
-        message.textContent = typeof e === 'string' && e.startsWith('画像の展開に必要な') ? e : '画像を読み込めませんでした'
+        message.textContent = typeof e === 'string' && (e.startsWith('画像の展開に必要な') || e.includes('メモリが足りません')) ? e : '画像を読み込めませんでした'
       }
     }
-    finally { clearTimeout(busy); if (request === serial) loading.hidden = true }
+    finally {
+      accepting=false
+      clearTimeout(busy)
+      if (request === serial) {
+        loading.hidden = preview.hidden = true
+        preview.width=1
+        if (!current) get('.cover').hidden=false
+      }
+    }
   }
   function step(direction: 1 | -1) {
     if (!view) return
@@ -265,6 +344,11 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   window.addEventListener('keydown', e => {
     if (e.target instanceof HTMLInputElement) return
     if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return
+    if(e.key==='F11' || (fullscreen && e.key==='Escape')) {
+      e.preventDefault()
+      void switchFullscreen()
+      return
+    }
     if (e.key === 'Escape') {
       editor.cancel()
       draw()
@@ -360,6 +444,8 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     animation = requestAnimationFrame(frame)
   }
   return () => {
+    current?.image.dispose?.()
+    navigatorUI.dispose()
     painter.dispose()
     events.abort()
     void unlisten?.then(dispose => dispose())

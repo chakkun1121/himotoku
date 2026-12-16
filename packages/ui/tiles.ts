@@ -1,6 +1,10 @@
 import { visibleTiles, type Raster } from '../core/raster'
 
 // The caller sets the transform from image pixels to physical canvas pixels.
+function release(image:CanvasImageSource) {
+  if (image instanceof HTMLCanvasElement) image.width=0
+  else if (typeof ImageBitmap!=='undefined' && image instanceof ImageBitmap) image.close()
+}
 export class TilePainter {
   private buffer = document.createElement('canvas')
   private cache = new Map<string, CanvasImageSource>()
@@ -10,7 +14,9 @@ export class TilePainter {
   private serial = 0
   private frame = 0
   private disposed = false
-  constructor(private redraw: () => void, private error: () => void) {}
+  private epoch=0
+  private mobile=/Android|iPhone|iPad/.test(navigator.userAgent)
+  constructor(private redraw: () => void, private error: () => void, private overview=false) {}
 
   paint(ctx: CanvasRenderingContext2D, image: Raster) {
     if (!image.tile) {
@@ -42,16 +48,24 @@ export class TilePainter {
         this.cache.delete(key)
         this.cache.set(key, tile)
         buffer.drawImage(tile, (r.x-x)/step, (r.y-y)/step)
-      } else if (this.pending.size < 6 && !this.pending.has(key) && !this.failed.has(key)) {
+      } else if (this.pending.size < (this.overview?1:this.mobile?2:5) && !this.pending.has(key) && !this.failed.has(key)) {
+        const epoch=this.epoch
         this.pending.add(key)
         image.tile(r).then(result => {
-          if (this.disposed) return
+          if (this.disposed || epoch!==this.epoch) {release(result);return}
           this.cache.set(key, result)
-          if (this.cache.size > Math.max(96, regions.length * 2)) this.cache.delete(this.cache.keys().next().value!)
+          const limit=Math.max(this.overview?6:this.mobile?16:48,regions.length+4)
+          while(this.cache.size>limit) {
+            const oldest=this.cache.keys().next().value!
+            release(this.cache.get(oldest)!)
+            this.cache.delete(oldest)
+          }
         }).catch(() => {
+          if (epoch!==this.epoch)return
           this.failed.add(key)
           if (!this.disposed) this.error()
         }).finally(() => {
+          if (epoch!==this.epoch)return
           this.pending.delete(key)
           if (!this.disposed && !this.frame) this.frame = requestAnimationFrame(() => {
             this.frame = 0
@@ -62,9 +76,19 @@ export class TilePainter {
     }
     ctx.drawImage(this.buffer, x, y, w*step, h*step)
   }
+  clear() {
+    cancelAnimationFrame(this.frame)
+    this.frame=0
+    ++this.epoch
+    for (const image of this.cache.values()) release(image)
+    this.cache.clear()
+    this.pending.clear()
+    this.failed.clear()
+    this.buffer.width=0
+  }
   dispose() {
     this.disposed = true
     cancelAnimationFrame(this.frame)
-    this.cache.clear()
+    this.clear()
   }
 }

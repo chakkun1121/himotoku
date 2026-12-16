@@ -1,18 +1,27 @@
 #[cfg(desktop)]
 mod align;
+#[cfg(any(desktop, target_os = "android"))]
+mod blocks;
 #[cfg(desktop)]
 mod download;
 #[cfg(desktop)]
 mod edit;
 #[cfg(desktop)]
 mod gallery;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
+mod memory;
+#[cfg(any(desktop, target_os = "android"))]
 mod raster;
 
 #[cfg(desktop)]
 use std::{fs, io::ErrorKind};
+#[cfg(any(desktop, target_os = "android"))]
+use tauri::Manager;
 #[cfg(desktop)]
-use tauri::{Manager, ipc::Response};
+use tauri::ipc::Response;
+#[cfg(target_os = "android")]
+#[path = "mobile.rs"]
+mod gallery;
 
 #[cfg(desktop)]
 #[tauri::command]
@@ -40,11 +49,28 @@ fn launch_url() -> Option<String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default();
+    #[cfg(any(desktop, target_os = "android"))]
+    let app = app
+        .manage(raster::Cache::default())
+        .setup(|app| {
+            #[cfg(target_os = "android")]
+            gallery::CACHE_DIR.set(app.path().app_cache_dir()?).ok();
+            let handle = app.handle().clone();
+            std::thread::spawn(move || handle.state::<raster::Cache>().watch());
+            Ok(())
+        })
+        .manage(gallery::Gallery::default());
+    #[cfg(target_os = "android")]
+    let app = app.invoke_handler(tauri::generate_handler![
+        gallery::mobile_source,
+        gallery::mobile_release,
+        memory::mobile_memory,
+        raster::dimensions,
+        raster::tile
+    ]);
     #[cfg(desktop)]
     let app = app
         .plugin(tauri_plugin_dialog::init())
-        .manage(raster::Cache::default())
-        .manage(gallery::Gallery::default())
         .manage(download::Download::default())
         .on_window_event(gallery::on_window_event)
         .invoke_handler(tauri::generate_handler![

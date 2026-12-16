@@ -92,9 +92,9 @@ pub async fn align(
     for source in sources {
         let image = cache.load(&gallery, source)?;
         if previous.is_none() {
-            scale = image.height() as f64 / 400.;
+            scale = image.dimensions().1 as f64 / 400.;
         }
-        let small = thumbnail(image.as_ref(), 400);
+        let small = image.read(|view| thumbnail(view, 400))?;
         if let Some(right) = previous {
             let (w, dy) = estimate(&small, &right);
             result.push((

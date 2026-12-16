@@ -1,11 +1,11 @@
 import {
   createElement, type IconNode, X, Square, Copy, Minus, FolderOpen, ChevronLeft, ChevronRight,
-  Scan, ChevronsRight, GalleryHorizontal, Crop, Save, Printer, Settings, Moon, Sun, CircleHelp
+  Maximize, Minimize, Scan, ChevronsRight, GalleryHorizontal, Crop, Save, Printer, Settings, Moon, Sun, CircleHelp
 } from 'lucide'
 import type { BackendAdapter } from '../core'
 
 const icons = {
-  open: FolderOpen, next: ChevronLeft, prev: ChevronRight, reset: Scan, combine: GalleryHorizontal,
+  fullscreen: Maximize, open: FolderOpen, next: ChevronLeft, prev: ChevronRight, reset: Scan, combine: GalleryHorizontal,
   editing: Crop, saving: Save, printing: Printer, remote: null, settings: Settings, theme: Moon,
   help: CircleHelp, close: X, maximize: Square, minimize: Minus
 }
@@ -71,6 +71,10 @@ export function setupToolbar(nav: HTMLElement, controls: BackendAdapter['windowC
     void update()
   }
   return {
+    fullscreen(active:boolean) {
+      icon('fullscreen',active?Minimize:Maximize,active?'全画面を解除':'全画面表示')
+      button('fullscreen').setAttribute('aria-pressed',String(active))
+    },
     picture(name: string, scroll: boolean) {
       handle.textContent = name
       handle.title = name

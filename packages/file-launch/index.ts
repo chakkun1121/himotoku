@@ -10,7 +10,7 @@ export interface FileLaunchQueue {
   setConsumer(handler: (launch: { files?: Pick<FileSystemFileHandle, 'getFile'>[] }) => void): void
 }
 
-type Host = Window & { fileLaunchReady?: boolean, launchQueue?: FileLaunchQueue }
+type Host = Window & { imagePicker?: MessagePort, fileLaunchReady?: boolean, launchQueue?: FileLaunchQueue }
 type Reader = () => Promise<File[]>
 
 function sharedFiles(worker: ServiceWorker, share: string) {
@@ -45,12 +45,18 @@ export function listenForFiles<T>(options: {
   if (platform === 'android') {
     const receive = (event: MessageEvent) => {
       const port = event.ports[0]
+      if (event.data === 'file-picker' && port && event.source === null) {
+        host.imagePicker?.close()
+        host.imagePicker=port
+      }
       if (event.data === 'file-launch' && port && event.source === null)
         deliver(() => receiveFiles(port))
     }
     host.addEventListener('message', receive)
     host.fileLaunchReady = true
     return Promise.resolve(() => {
+      host.imagePicker?.close()
+      delete host.imagePicker
       delete host.fileLaunchReady
       host.removeEventListener('message', receive)
     })

@@ -5,7 +5,7 @@ import { join, original, type Edit, type Format } from '../../packages/core/edit
 import type { Region, Raster, Source } from '../../packages/core/raster'
 import { Channel, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
-import { Gallery, type OpenedImage } from '../../packages/core'
+import { Gallery, type OpenedImage, type BackendAdapter } from '../../packages/core'
 import { BrowserFallbackAdapter } from './browser'
 
 type Listing = { id: number, names: string[] }
@@ -20,10 +20,7 @@ export class TauriDesktopAdapter extends BrowserFallbackAdapter {
     const { id, names } = listing
     const gallery = new Gallery(names, async index => {
       const source = { id, index }
-      const progress = new Channel<number>()
-      progress.onmessage = this.progress ?? (() => {})
-      const [naturalWidth, naturalHeight] = await invoke<[number, number]>('dimensions', { source, progress })
-      return raster(source, naturalWidth, naturalHeight)
+      return nativeRaster(source,this)
     })
     const opened = await gallery.at(gallery.start)
     if (opened) this.active = id
@@ -89,6 +86,16 @@ export class TauriDesktopAdapter extends BrowserFallbackAdapter {
       : header === 0x52 ? 'image/webp' : 'image/svg+xml'
     return new Blob([bytes], { type })
   }
+}
+
+export async function nativeRaster(source:Source,adapter:Pick<BackendAdapter,"preview"|"progress">):Promise<Raster>{
+      const progress = new Channel<number>()
+      progress.onmessage = adapter.progress ?? (() => {})
+      const preview = new Channel<ArrayBuffer | number[]>()
+      const show=adapter.preview
+      preview.onmessage = packet => show?.(packet instanceof ArrayBuffer ? packet : new Uint8Array(packet).buffer)
+      const [naturalWidth, naturalHeight] = await invoke<[number, number]>('dimensions', { source, progress, preview })
+      return raster(source, naturalWidth, naturalHeight)
 }
 
 function raster(source: Source, naturalWidth: number, naturalHeight: number): Raster {

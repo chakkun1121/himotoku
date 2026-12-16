@@ -15,19 +15,28 @@ function paeth(a:number,b:number,c:number) {
 }
 
 export async function* scanlines(file:Blob, header: {width:number,height:number,channels:number}) {
-  const chunks:Blob[]=[]
-  for(let offset=8;offset+12<=file.size;){
-    const view=new DataView(await file.slice(offset,offset+8).arrayBuffer())
-    const size=view.getUint32(0),type=view.getUint32(4)
-    if(type===0x49454e44) break
-    if(type===0x49444154) chunks.push(file.slice(offset+8,offset+8+size))
-    offset+=size+12
-  }
-  const stream=new Blob(chunks).stream().pipeThrough(new DecompressionStream('deflate'))
+  // Parse IDAT lazily. A single chunk can itself be hundreds of MiB.
+  let offset=8, remaining=0
+  const stream=new ReadableStream<Uint8Array<ArrayBuffer>>({
+    async pull(controller){
+      while(!remaining){
+        if(offset+12>file.size)throw Error('画像が不完全です')
+        const view=new DataView(await file.slice(offset,offset+8).arrayBuffer())
+        const size=view.getUint32(0),type=view.getUint32(4)
+        if(offset+size+12>file.size)throw Error('画像が不完全です')
+        if(type===0x49454e44){controller.close();return}
+        if(type===0x49444154)remaining=size
+        offset+=size+12
+      }
+      const begin=offset-4-remaining, count=Math.min(remaining,256*1024)
+      controller.enqueue(new Uint8Array(await file.slice(begin,begin+count).arrayBuffer()))
+      remaining-=count
+    }
+  }).pipeThrough(new DecompressionStream('deflate'))
   const reader=stream.getReader()
   const {width,height,channels}=header
   const stride=width*channels
-  let prev=new Uint8Array(stride)
+  let previous=new Uint8Array(stride+1)
   let row=new Uint8Array(stride+1),filled=0,y=0
   try {
     for(;;) {
@@ -38,7 +47,7 @@ export async function* scanlines(file:Blob, header: {width:number,height:number,
         row.set(value.subarray(i,i+n),filled)
         filled+=n;i+=n
         if(filled<row.length) continue
-        const pixels=row.subarray(1), filter=row[0]
+        const pixels=row.subarray(1), prev=previous.subarray(1), filter=row[0]
         if(filter>4 || ++y>height) throw new Error('不正なＰＮＧです')
         if(filter) for(let j=0;j<stride;j++){
           const a=j>=channels?pixels[j-channels]:0
@@ -46,8 +55,9 @@ export async function* scanlines(file:Blob, header: {width:number,height:number,
           pixels[j]+=filter===1?a:filter===2?b:filter===3?(a+b)>>1:paeth(a,b,c)
         }
         yield pixels
-        prev=pixels
-        row=new Uint8Array(stride+1)
+        const spare=previous
+        previous=row
+        row=spare
         filled=0
       }
     }

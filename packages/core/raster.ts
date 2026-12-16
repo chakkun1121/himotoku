@@ -11,6 +11,7 @@ export type Raster = {
   source?: Source
   layers?: Layer[]
   seams?: [number,number][]
+  dispose?: () => void
   tile?: (r: Region) => Promise<CanvasImageSource>
 }
 

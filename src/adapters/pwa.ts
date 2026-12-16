@@ -1,3 +1,7 @@
+import { invoke } from '@tauri-apps/api/core'
+import { nativeFiles } from '../../packages/file-launch/android'
+import { nativeRaster } from './desktop'
+import type { Source } from '../../packages/core/raster'
 import type { BackendAdapter } from '../../packages/core'
 import { listenForFiles, type Platform } from '../../packages/file-launch'
 import { BrowserFallbackAdapter } from './browser'
@@ -5,6 +9,47 @@ import { BrowserFallbackAdapter } from './browser'
 export class FileAdapter extends BrowserFallbackAdapter {
   constructor(private readonly platform: Platform, private readonly host: Window = window) {
     super()
+  }
+
+  async setFullscreen(active:boolean) {
+    const port=(this.host as Window & {imagePicker?:MessagePort}).imagePicker
+    if(this.platform==='android' && port) {
+      port.postMessage(active?'fullscreen':'windowed')
+    } else if(active) await document.documentElement.requestFullscreen()
+    else await document.exitFullscreen()
+  }
+
+  private tokens:string[]=[]
+  override async open(file?:File | File[]) {
+    if(this.platform!=='android') return super.open(file)
+    const picker=(this.host as Window & {imagePicker?:MessagePort}).imagePicker
+    if(!file && picker){ picker.postMessage('open'); return }
+    const tokens=(Array.isArray(file)?file:file?[file]:[]).flatMap(f=>nativeFiles.get(f)??[])
+    try {
+      const result=await super.open(file)
+      if(result) {
+        this.release(this.tokens)
+        this.tokens=tokens
+      }
+      return result
+    } catch(error) {
+      this.release(tokens)
+      throw error
+    }
+  }
+
+  private release(tokens:string[]) {
+    for (const token of tokens) void invoke('mobile_release',{token}).catch(console.error)
+  }
+
+  protected override async image(file: File) {
+    const token=nativeFiles.get(file)
+    if(!token) return super.image(file)
+    const source=await invoke<Source>('mobile_source',{token})
+    const image=await nativeRaster(source,this)
+    // Desktop-only editing commands are not available on Android.
+    delete image.source
+    return image
   }
 
   onDrop: NonNullable<BackendAdapter['onDrop']> = open => listenForFiles({

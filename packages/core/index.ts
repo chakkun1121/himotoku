@@ -28,7 +28,10 @@ export class Gallery {
 }
 
 export interface BackendAdapter {
+  setFullscreen?(enabled:boolean): Promise<void>
   windowControls?: {
+    isFullscreen(): Promise<boolean>
+    setFullscreen(enabled:boolean): Promise<void>
     close(): Promise<void>
     minimize(): Promise<void>
     toggleMaximize(): Promise<void>
@@ -37,6 +40,7 @@ export interface BackendAdapter {
   }
   download(ext: string, data: AsyncIterable<Uint8Array>): Promise<boolean>
   progress?: (percent: number) => void
+  preview?: (packet: ArrayBuffer) => void
   join?(image: OpenedImage, align: boolean): Promise<Raster>
   trim?(image: Raster): Promise<Edit>
   save?(image: Raster, edit: Edit, format: Format, quality: number): Promise<boolean>

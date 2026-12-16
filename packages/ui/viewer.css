@@ -32,7 +32,7 @@
 }
 .himotoku [hidden] { display: none !important }
 .himotoku:not(.reading) nav :is(.open,.reset) { display: none }
-.himotoku canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none }
+.himotoku > canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; touch-action: none }
 .himotoku.reading canvas { cursor: grab }
 .himotoku.reading canvas:active { cursor: grabbing }
 .himotoku:not(.reading)::before {
@@ -118,6 +118,7 @@
   display: flex;
   width: 42px;
   height: 100%;
+  padding-bottom: 44px;
   border-width: 0 0 0 1px;
   border-radius: 0;
 }
@@ -170,8 +171,9 @@
 }
 .himotoku .toggle {
   position: absolute;
-  right: 100%;
-  bottom: 16px;
+  right: 9px;
+  bottom: 8px;
+  z-index: 2;
   width: 24px;
   height: 30px;
   font-size: 16px;
@@ -283,3 +285,24 @@
 @keyframes spin { to { transform: rotate(360deg) } }
 .himotoku:not(.reading) nav .printing { display:none }
 .himotoku .drawer input.address { height: min(44dvh,360px); text-orientation:mixed }
+
+.himotoku .collapsed .toggle { right: 0 }
+.himotoku > canvas.preview {
+  width: calc(100% - var(--tool-width,42px));
+  object-fit: cover; object-position: right top;
+  pointer-events:none; background:var(--paper);
+}
+.himotoku .options label { display:flex; align-items:center; gap:6px; padding:4px }
+.himotoku .options input[type=checkbox] { width:1em; height:1em; accent-color:var(--red) }
+.himotoku .navigation { position:absolute; left:0; bottom:0; display:flex; flex-direction:row; align-items:stretch; height:max-content }
+.himotoku .minimap, .himotoku .scrollbar {
+  position:relative; width:100%; touch-action:none; cursor:pointer; overflow:hidden;
+}
+.himotoku .minimap { height:clamp(28px,7dvh,60px); border-top:1px solid var(--edge) }
+.himotoku .minimap canvas { display:block; width:100%; height:100%; pointer-events:none }
+.himotoku .navigation i { position:absolute; top:0; pointer-events:none }
+.himotoku .minimap i { border:2px solid var(--red); box-shadow:0 0 0 1px var(--paper) inset,0 0 0 100vw #0004 }
+.himotoku .scrollbar { height:20px }
+.himotoku .scrollbar::before { content:''; position:absolute; inset:8px 0; background:var(--edge) }
+.himotoku .scrollbar i { top:6px; height:8px; border-radius:4px; background:var(--red) }
+.himotoku output { bottom:calc(12px + var(--dock-height,0px)) }

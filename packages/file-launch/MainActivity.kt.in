@@ -1,6 +1,10 @@
 package __PACKAGE__
 
+import android.app.ActivityManager
 import android.content.Intent
+import android.content.pm.ActivityInfo
+import java.io.File
+import java.util.UUID
 import android.content.res.Configuration
 import android.graphics.Color
 import android.net.Uri
@@ -11,7 +15,11 @@ import android.view.View
 import android.webkit.WebMessage
 import android.webkit.WebMessagePort
 import android.webkit.WebView
+import androidx.activity.OnBackPressedCallback
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import org.json.JSONObject
@@ -20,6 +28,45 @@ import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 
 class MainActivity : TauriActivity() {
+    private fun updateOrientation() {
+        val flexible = isInMultiWindowMode || resources.configuration.smallestScreenWidthDp >= 600
+        val desired = if (flexible) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        if (requestedOrientation != desired) requestedOrientation = desired
+    }
+
+    override fun onMultiWindowModeChanged(inMultiWindow: Boolean, config: Configuration) {
+        super.onMultiWindowModeChanged(inMultiWindow, config)
+        updateOrientation()
+        ViewCompat.requestApplyInsets(window.decorView)
+    }
+
+    override fun onConfigurationChanged(config: Configuration) {
+        super.onConfigurationChanged(config)
+        updateOrientation()
+    }
+
+    private val exitFullscreen = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            fullscreen(false)
+            browser?.evaluateJavascript("window.dispatchEvent(new Event('himotoku-exit-fullscreen'))", null)
+        }
+    }
+
+    private fun fullscreen(enabled: Boolean) {
+        exitFullscreen.isEnabled = enabled
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (enabled) controller.hide(WindowInsetsCompat.Type.systemBars())
+        else controller.show(WindowInsetsCompat.Type.systemBars())
+        ViewCompat.requestApplyInsets(window.decorView)
+    }
+
+    private var pickerPort: WebMessagePort? = null
+    private val picker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        pending = uris.filter { it.scheme == "content" && it.authority != "$packageName.fileprovider" }
+        deliver()
+    }
     private var browser: WebView? = null
     private val reader = Executors.newSingleThreadExecutor()
     private var pending = emptyList<Uri>()
@@ -27,22 +74,26 @@ class MainActivity : TauriActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        onBackPressedDispatcher.addCallback(this, exitFullscreen)
+        updateOrientation()
         // Wry puts its WebView inside this container. Shrink the actual viewport
         // once, so the canvas, drawers and toolbar all see the same safe bounds.
         val content = requireNotNull(findViewById<View>(android.R.id.content))
         val dark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         content.setBackgroundColor(if (dark == Configuration.UI_MODE_NIGHT_YES) Color.BLACK else Color.WHITE)
         ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
-            val safe = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or
-                WindowInsetsCompat.Type.displayCutout() or
-                WindowInsetsCompat.Type.systemGestures() or
-                WindowInsetsCompat.Type.ime()
-            )
+            val fixed = WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime() or
+                WindowInsetsCompat.Type.captionBar()
+            val safe = if (exitFullscreen.isEnabled) insets.getInsets(fixed)
+                else insets.getInsets(fixed or WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.systemGestures())
             view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
             WindowInsetsCompat.CONSUMED
         }
         ViewCompat.requestApplyInsets(content)
+        // Remove incomplete imports from a previous process.
+        File(cacheDir, "himotoku-import").listFiles()?.forEach {
+            if (it.isFile && it.name.matches(Regex("[0-9a-f]{32}"))) it.delete()
+        }
         receive(intent)
     }
 
@@ -55,6 +106,13 @@ class MainActivity : TauriActivity() {
     override fun onWebViewCreate(webView: WebView) {
         super.onWebViewCreate(webView)
         browser = webView
+        webView.post(object : Runnable {
+            override fun run() {
+                if (browser !== webView) return
+                reportMemory(false)
+                webView.postDelayed(this, 2000)
+            }
+        })
         deliver()
     }
 
@@ -73,14 +131,30 @@ class MainActivity : TauriActivity() {
     // The WebView may still be loading when the file manager launches us.
     private fun deliver() {
         val view = browser ?: return
-        if (pending.isEmpty()) return
+        if (pending.isEmpty() && pickerPort != null) return
         view.evaluateJavascript("window.fileLaunchReady === true") { ready ->
-            if (browser !== view || pending.isEmpty()) return@evaluateJavascript
+            if (browser !== view) return@evaluateJavascript
             val origin = Uri.parse(view.url ?: "")
             if (ready != "true" || origin.host != "tauri.localhost" || origin.scheme !in listOf("http","https")) {
                 view.postDelayed({ deliver() }, 150)
                 return@evaluateJavascript
             }
+            if (pickerPort == null) {
+                val pair = view.createWebMessageChannel()
+                pickerPort = pair[0]
+                pair[0].setWebMessageCallback(object : WebMessagePort.WebMessageCallback() {
+                    override fun onMessage(port: WebMessagePort, message: WebMessage) {
+                        when (message.data) {
+                            "open" -> picker.launch(arrayOf(__MIME_TYPES__))
+                            "fullscreen" -> fullscreen(true)
+                            "windowed" -> fullscreen(false)
+                        }
+                    }
+                })
+                view.postWebMessage(WebMessage("file-picker", arrayOf(pair[1])),
+                    Uri.parse("${origin.scheme}://tauri.localhost"))
+            }
+            if (pending.isEmpty()) return@evaluateJavascript
             val files = pending
             pending = emptyList()
             val ports = view.createWebMessageChannel()
@@ -104,7 +178,22 @@ class MainActivity : TauriActivity() {
                         val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME),
                             null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
                         requireNotNull(contentResolver.openInputStream(uri)).use { input ->
-                            send(JSONObject().put("name", name ?: "file").put("type", type).toString())
+                            val meta = JSONObject().put("name", name ?: "file").put("type", type)
+                            if (type == "image/png") {
+                                val dir = File(cacheDir, "himotoku-import")
+                                dir.mkdirs()
+                                val target = File(dir, UUID.randomUUID().toString().replace("-", ""))
+                                try {
+                                    target.outputStream().use { output -> input.copyTo(output, buffer.size) }
+                                    send(meta.put("native", target.name).toString())
+                                    send("file-end")
+                                } catch (e: Exception) {
+                                    target.delete()
+                                    throw e
+                                }
+                                return@use
+                            }
+                            send(meta.toString())
                             while (true) {
                                 val count = input.read(buffer)
                                 if (count < 0) break
@@ -123,7 +212,22 @@ class MainActivity : TauriActivity() {
         }
     }
 
+    private fun reportMemory(trim: Boolean) {
+        val view = browser ?: return
+        if (Uri.parse(view.url ?: "").host != "tauri.localhost") return
+        val memory = ActivityManager.MemoryInfo()
+        (getSystemService(ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memory)
+        val free = if (memory.lowMemory) 0L else memory.availMem / 1048576
+        view.evaluateJavascript("window.himotokuMemory?.($free,$trim)", null)
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        reportMemory(true)
+    }
+
     override fun onDestroy() {
+        pickerPort?.close()
         browser = null
         reader.shutdownNow()
         super.onDestroy()
