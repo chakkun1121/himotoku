@@ -37,6 +37,7 @@ jobs:
         include:
           - {platform: linux-amd64, runner: ubuntu-24.04}
           - {platform: linux-arm64, runner: ubuntu-24.04-arm}
+          - {platform: macos-universal, runner: macos-15}
           - {platform: windows-x64, runner: windows-2025}
           - {platform: android, runner: ubuntu-24.04}
     steps:
@@ -83,6 +84,11 @@ jobs:
           cargo test --release --locked --lib --manifest-path src-tauri/Cargo.toml
           bun run tauri build --no-bundle
           Copy-Item src-tauri/target/release/himotoku.exe "artifacts/himotoku-$env:GITHUB_REF_NAME-windows-x64.exe"
+      - name: Build macOS universal app
+        if: matrix.platform == 'macos-universal'
+        run: |
+          bun run build:macos
+          mv artifacts/himotoku-macos-universal.zip "artifacts/himotoku-$GITHUB_REF_NAME-macos-universal.zip"
       - name: Build Android ARM64
         if: matrix.platform == 'android'
         run: |
@@ -120,7 +126,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="$GITHUB_REF_NAME"
-          files=(himotoku-"$tag"-{linux-amd64.AppImage,linux-arm64.AppImage,windows-x64.exe,android-arm64-debug.apk})
+          files=(himotoku-"$tag"-{linux-amd64.AppImage,linux-arm64.AppImage,windows-x64.exe,macos-universal.zip,android-arm64-debug.apk})
           for file in "${files[@]}"; do test -s "$file"; done
           sha256sum -- "${files[@]}" > SHA256SUMS
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$tag" \

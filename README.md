@@ -1,6 +1,6 @@
 # himotoku（ひもとく）
 
-絵巻を右端から読むための縦書きビューワー。Linux・Windows 版では同じフォルダーの JPEG・PNG・WebP・GIF・TIFF を自然順に閲覧できます。Rust で原寸展開し、表示範囲のタイルを描画します。
+絵巻を右端から読むための縦書きビューワー。Linux・Windows・macOS 版では同じフォルダーの JPEG・PNG・WebP・GIF・TIFF を自然順に閲覧できます。Rust で原寸展開し、表示範囲のタイルを描画します。
 
 [Windows と WinGet](#windows-と-winget) ・ [Ubuntu・Debian でのインストールと更新](#apt-でのインストールと更新) ・ [Linux 用インストーラーと AppImage](#linux-用インストーラーと-appimage)
 
@@ -63,6 +63,19 @@ Web 版だけを確認する場合は `bun run dev` で起動します。
 - `packages/ui` の `mount(root, backend)` は表示を組み立て、後片付け用の関数を返します。
 - `src/adapters` でブラウザーと Tauri の処理を切り替えます。
 - 衡山毛筆フォントは隣接プロジェクト `emakimono/src/assets/fonts` のものを使用しています。
+
+## macOS
+
+`dev` で Apple Silicon と Intel の両方に対応する Universal 版を開発しています。v0.2.0 の配布物には含まれません。Finder の「このアプリケーションで開く」、ドラッグ＆ドロップ、同一フォルダー内の画像送り、連結はデスクトップ版の機能を使用します。
+
+macOS で Xcode のコマンドラインツール、Rustup、Bun を用意し、リポジトリ直下で以下を実行します。
+
+```sh
+bun install --frozen-lockfile
+bun run build:macos
+```
+
+`artifacts/himotoku-macos-universal.zip` にアプリを格納します。開発用のアドホック署名で、Apple の Developer ID 署名と公証はありません。ダウンロードしたアプリは macOS のセキュリティ設定により起動できない場合があります。
 
 ## Windows と WinGet
 
@@ -176,7 +189,7 @@ himotoku /home/ubuntu/Pictures/scroll.jpg
 
 ## 連結と編集
 
-Linux 版の「連結」で「並べる」を選ぶと、フォルダーの画像を自然順で右から左へ仮想連結します。「重なり補正」は縮小した画像で相関を調べ、全解像度での再検索は行いません。「編集」の継ぎ目番号は右から数えます。重なり幅と上下差を画素単位で指定して「補正適用」を押してください。上下のずれで生じた余白は切り抜きで調整できます。
+デスクトップ版の「連結」で「並べる」を選ぶと、フォルダーの画像を自然順で右から左へ仮想連結します。「重なり補正」は縮小した画像で相関を調べ、全解像度での再検索は行いません。「編集」の継ぎ目番号は右から数えます。重なり幅と上下差を画素単位で指定して「補正適用」を押してください。上下のずれで生じた余白は切り抜きで調整できます。
 
 「二点水平」は画像の水平にしたい線の両端を選びます。「編集」から「範囲指定」を選んでドラッグすると、選んだ部分を切り抜きます。「編集」の「範囲を書き出す」では表示を変えずに選択部分だけを保存できます。編集結果はメモリ内のプレビューで、画像を切り替えると破棄されます。「保存」で形式ボタンを押すと PNG、WebP、JPEG、非圧縮 TIFF の順に切り替わります。連結後の「全体保存」で一枚に結合します。既存ファイルは上書きしません。WebP は一辺 16,383 px までです。
 
@@ -214,7 +227,7 @@ JDK、Android SDK・NDK、Rustup を用意し、`JAVA_HOME`、`ANDROID_HOME`、`
 
 ## GitHub での配布
 
-開発ブランチは `dev` です。`main` に変更を反映すると [GitHub Actions](https://github.com/chakkun1121/himotoku/actions/workflows/release.yml) がビルドとテストを実行します。すべて成功すると [Releases](https://github.com/chakkun1121/himotoku/releases) に `v0.1.1` のようなバージョンタグで Linux amd64・arm64 の deb と AppImage、install.sh、Windows x64 のインストーラーと WinGet 用 ZIP、Android ARM64 のデバッグ APK、署名付きの SHA256SUMS を公開します。デバッグ APK は動作確認用で、ビルド間で署名鍵の継続性は保証されません。
+開発ブランチは `dev` です。`main` に変更を反映すると [GitHub Actions](https://github.com/chakkun1121/himotoku/actions/workflows/release.yml) がビルドとテストを実行します。すべて成功すると [Releases](https://github.com/chakkun1121/himotoku/releases) に `v0.1.1` のようなバージョンタグで Linux amd64・arm64 の deb と AppImage、install.sh、Windows x64 のインストーラーと WinGet 用 ZIP、macOS Universal 版、Android ARM64 のデバッグ APK、署名付きの SHA256SUMS を公開します。デバッグ APK は動作確認用で、ビルド間で署名鍵の継続性は保証されません。
 
 [ブラウザーで開く](https://himotoku.chakkun1121.com/)
 
@@ -230,7 +243,7 @@ PWA のテストとビルドが成功した時点で、ほかのプラットフ�
 
 公開する場合に限り、`bun run beta --publish` を実行します。未コミットの変更がある場合や、手元とリモートの `dev` が異なる場合は中止します。最新の正式版タグが `v0.2.0` で新機能を含む場合は、`v0.3.0-beta.1`、`v0.3.0-beta.2` の順にタグを送信します。
 
-[ベータ版のワークフロー](.github/workflows/beta.yml) がテストとビルドを行い、GitHub Releases のプレリリースとして Linux amd64・arm64 の AppImage、Windows x64 のポータブル版、Android ARM64 のデバッグ APK と SHA256SUMS を公開します。ベータ版のアプリ ID は正式版と別です。正式版の採番、Latest、APT、WinGet、GitHub Pages は更新しません。
+[ベータ版のワークフロー](.github/workflows/beta.yml) がテストとビルドを行い、GitHub Releases のプレリリースとして Linux amd64・arm64 の AppImage、Windows x64 のポータブル版、macOS Universal 版、Android ARM64 のデバッグ APK と SHA256SUMS を公開します。ベータ版のアプリ ID は正式版と別です。正式版の採番、Latest、APT、WinGet、GitHub Pages は更新しません。
 
 ### スマートフォンで開く
 

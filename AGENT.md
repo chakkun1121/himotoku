@@ -12,6 +12,7 @@
   2. Windows x64 は NSIS インストーラー、ポータブル版、WinGet 用ローカルマニフェストで配布する。公式カタログへの申請は別作業。
   3. Android ARM64 は動作確認用デバッグ APK。リリース間で同一の署名鍵は保証しない。
   4. PWA は GitHub Pages で公開する。既存 Astro サイトへの組み込み状況は第5節を参照する。
+  5. macOS は Apple Silicon・Intel 共用の Universal 版。開発用署名と Developer ID 署名・公証を区別する。
 - **技術スタック**:
   - **フレームワーク**: Tauri v2 (Rust + TypeScript)
   - **パッケージマネージャ / ランタイム**: `bun` (`bun create tauri-app`, `bun run tauri dev`)
@@ -32,7 +33,7 @@
 
 ### 2.2 スペック差を吸収するアダプターパターン (`BackendAdapter`)
 画像デコード・結合・編集レンダリング・PDF生成などの重い処理は `BackendAdapter` インターフェースで抽象化する。
-- **`TauriDesktopAdapter`**（`src/adapters/desktop.ts`）は Linux・Windows のギャラリー、画像処理、連結、保存を Rust に委ねる。
+- **`TauriDesktopAdapter`**（`src/adapters/desktop.ts`）は Linux・Windows・macOS のギャラリー、画像処理、連結、保存を Rust に委ねる。
 - **`FileAdapter`**（`src/adapters/pwa.ts`）は Android と PWA のファイル受け取りに対応する。Android の PNG は Rust に渡す。ブラウザー側の処理は `BrowserFallbackAdapter` と PNG ワーカーを使用する。
 
 ---
@@ -125,14 +126,17 @@
    - [x] **Phase 5**　Linux・Windows・Android の配布用ビルド、PWA の Pages 公開、正式版とベータ版のワークフローを整備。
 4. AGENT.mdの準拠: 必ず従うこと。ただしユーザーからの指示等でAGENT.mdと違った指示が出た場合は確認の上、ユーザーの指示を優先すること。その場合、**必ず**AGENT.mdを編集すること。
 
+**v0.2.0 公開後の dev**　macOS Universal のビルド、Apple Silicon・Intel の両アーキテクチャ、アドホック署名、画像の関連付け定義、Rust テスト10件を macOS ランナーで確認済み。公開済みの v0.2.0 には含めていない。
+
 ### 5.1 実装済み機能の確認手順
 - UI・共通処理は `bun test` と `bun run build:pwa`、Rust は `cargo test --locked --lib --manifest-path src-tauri/Cargo.toml`、Android の設定生成は `python3 tests/android_manifest.py` で確認する。
+- macOS では `bun run build:macos` を使用する。Developer ID 署名・公証と実機での Finder 起動確認は別途必要。
 - 連結を変更した場合は、自然順・画像の高さの違い・重なりと上下差・保存結果を確認する。UI では「並べる」と「重なり補正」を区別し、元画像を変更しない。
 
 ### 5.2 残っている作業と検証範囲
 - [ ] Astro サイト側から共通コードを直接参照する統合。分割計算の移植と、両プロジェクトによる同一コードの参照を区別する。
 - [ ] TIFF の圧縮方式・タイル構造ごとの実画像検証と、巨大画像での描画速度の計測。60 fps は目標値。
-- [ ] Android 実機で横向き・デスクトップモード・メモリ逼迫時の挙動を確認する。Linux ARM64 と Windows も実機で操作を確認する。
+- [ ] Android 実機で横向き・デスクトップモード・メモリ逼迫時の挙動を確認する。Linux ARM64、Windows、macOS も実機で操作を確認する。
 - [ ] 初回ベータ公開時のネイティブ版の配布確認。検証のためだけに公開しない。
 
 ## 6. ブランチと配布
@@ -155,5 +159,5 @@
 - Android はシステムバー、戻るジェスチャー、画面の切り欠き、キーボードの領域を避けて表示し、回転や表示状態の変更で余白を再計算する。
 
 ## 8. メモリ管理
-- Linux・Windows では OS の空きメモリに余裕がある場合、画像展開用の一時ファイルを作らない。読み込み中・表示中ともメモリを監視し、逼迫時は不要キャッシュの解放と原寸データの可逆圧縮・退避を行う。
+- Linux・Windows・macOS では OS の空きメモリに余裕がある場合、画像展開用の一時ファイルを作らない。読み込み中・表示中ともメモリを監視し、逼迫時は不要キャッシュの解放と原寸データの可逆圧縮・退避を行う。
 - Android は OS のメモリ解放通知と空きメモリの監視を併用する。大きな PNG は WebView に丸ごと渡さず Rust で処理する。PWA は行単位の展開と圧縮タイルの一時保存を用いる。
