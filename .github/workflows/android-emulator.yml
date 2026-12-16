@@ -1,0 +1,57 @@
+name: Android emulator
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev]
+    paths: [.github/workflows/android-emulator.yml]
+permissions:
+  contents: read
+concurrency:
+  group: android-emulator-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            src-tauri/target/debug
+            !src-tauri/target/release/bundle/**
+            src-tauri/target/aarch64-linux-android/debug
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: cargo-v2-android-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: cargo-v2-android-
+      - name: Build the x86_64 test APK
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64" NDK_HOME="$ANDROID_NDK_HOME"
+          for attempt in 1 2 3; do
+            if sh scripts/android.sh x86_64 2>&1 | tee "$RUNNER_TEMP/android.log"; then break; fi
+            if [[ $attempt == 3 ]] || ! grep -q '429' "$RUNNER_TEMP/android.log"; then exit 1; fi
+            sleep $((60 * attempt))
+          done
+          test -s "$(find artifacts -name '*.apk' -print -quit)"
+        shell: bash
+      - name: Boot Android 15 and test the installed application
+        run: |
+          sudo chown "$USER" /dev/kvm
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          bash tests/android-emulator.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: android-emulator-screens
+          path: emulator-results/
+          retention-days: 1
+          if-no-files-found: ignore
