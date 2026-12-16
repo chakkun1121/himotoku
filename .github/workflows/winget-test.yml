@@ -1,0 +1,27 @@
+name: Verify the published WinGet package
+on:
+  push:
+    branches: [dev]
+    paths: [.github/workflows/winget-test.yml]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  install:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - name: Fetch public manifest
+        run: |
+          curl.exe --fail --location --max-time 60 https://github.com/chakkun1121/himotoku/releases/latest/download/himotoku-winget.zip -o manifest.zip
+          Expand-Archive manifest.zip -DestinationPath manifests
+          winget validate --manifest manifests
+      - name: Enable local manifests on the temporary runner
+        run: winget settings --enable LocalManifestFiles
+      - name: Install with WinGet
+        run: |
+          winget install --manifest manifests --silent --disable-interactivity --accept-source-agreements --accept-package-agreements --verbose-logs
+      - name: Verify installation
+        run: |
+          $app = Get-Item "$env:LOCALAPPDATA/himotoku/himotoku.exe"
+          $version = ((Select-String -Path manifests/chakkun1121.himotoku.yaml -Pattern '^PackageVersion: ').Line -split ' ')[1]
+          if ($app.VersionInfo.ProductVersion -notin @($version, "$version.0")) { throw 'Version mismatch' }
