@@ -205,7 +205,8 @@ jobs:
             test "$(dpkg-deb -f "$deb" Architecture)" = "$arch"
             test -s "packages/himotoku-$arch.AppImage"
           done
-          installer=himotoku-windows-x64-setup.exe
+          test -s packages/himotoku-windows-x64-setup.exe
+          installer=himotoku-windows-x64.exe
           manifest=$(unzip -p packages/himotoku-winget.zip chakkun1121.himotoku.installer.yaml)
           grep -Fqx "    InstallerUrl: https://github.com/$GITHUB_REPOSITORY/releases/download/v$version/$installer" <<< "$manifest"
           digest=$(sha256sum "packages/$installer" | cut -d' ' -f1)

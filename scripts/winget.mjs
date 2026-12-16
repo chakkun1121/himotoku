@@ -6,7 +6,7 @@ const version = JSON.parse(readFileSync('package.json', 'utf8')).version
 if (!/^\d+\.\d+\.\d+$/.test(version)) throw Error('Invalid version')
 const id = 'chakkun1121.himotoku'
 const home = 'https://github.com/chakkun1121/himotoku'
-const installer = 'himotoku-windows-x64-setup.exe'
+const installer = 'himotoku-windows-x64.exe'
 const sha = createHash('sha256').update(readFileSync(join('artifacts', installer))).digest('hex').toUpperCase()
 const dir = 'winget'
 mkdirSync(dir, { recursive: true })
@@ -26,7 +26,7 @@ manifest('defaultLocale', '.locale.ja-JP', [
   'Moniker: himotoku', 'ReleaseNotesUrl: ' + home + '/releases/tag/v' + version
 ])
 manifest('installer', '.installer', [
-  'InstallerType: nullsoft', 'Scope: user', 'UpgradeBehavior: install',
+  'InstallerType: portable', 'Scope: user', 'UpgradeBehavior: uninstallPrevious', 'Commands:', '  - himotoku',
   'Installers:', '  - Architecture: x64',
   '    InstallerUrl: ' + home + '/releases/download/v' + version + '/' + installer,
   '    InstallerSha256: ' + sha

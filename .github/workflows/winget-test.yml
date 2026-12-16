@@ -1,8 +1,5 @@
 name: Verify the published WinGet package
 on:
-  push:
-    branches: [dev]
-    paths: [.github/workflows/winget-test.yml]
   workflow_dispatch:
 permissions: {}
 jobs:
@@ -18,29 +15,10 @@ jobs:
       - name: Enable local manifests on the temporary runner
         run: winget settings --enable LocalManifestFiles
       - name: Install with WinGet
-        id: install
+        timeout-minutes: 3
+        run: winget install --manifest manifests --silent --disable-interactivity --accept-source-agreements --accept-package-agreements
+      - name: Verify the installed executable against the manifest
         run: |
-          $argsList = 'install --manifest manifests --silent --disable-interactivity --accept-source-agreements --accept-package-agreements --verbose-logs'
-          $proc = Start-Process winget.exe -ArgumentList $argsList -NoNewWindow -PassThru
-          if (!$proc.WaitForExit(25000)) {
-            Add-Type -AssemblyName UIAutomationClient
-            Add-Type -AssemblyName UIAutomationTypes
-            $uia = [Windows.Automation.AutomationElement]
-            $cond = [Windows.Automation.PropertyCondition]::new($uia::ProcessIdProperty, [int]$proc.Id)
-            $windows = $uia::RootElement.FindAll([Windows.Automation.TreeScope]::Children, $cond)
-            foreach ($window in $windows) {
-              $window.Current.Name
-              $window.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name }
-            }
-            Stop-Process -Id $proc.Id -Force
-            Write-Warning 'Manual dialog detected. Installation not verified.'
-            "dialog=true" >> $env:GITHUB_OUTPUT
-            exit 0
-          }
-          if ($proc.ExitCode -ne 0) { throw "WinGet returned $($proc.ExitCode)" }
-      - name: Verify installation
-        if: steps.install.outputs.dialog != 'true'
-        run: |
-          $app = Get-Item "$env:LOCALAPPDATA/himotoku/himotoku.exe"
-          $version = ((Select-String -Path manifests/chakkun1121.himotoku.yaml -Pattern '^PackageVersion: ').Line -split ' ')[1]
-          if ($app.VersionInfo.ProductVersion -notin @($version, "$version.0")) { throw 'Version mismatch' }
+          $app = "$env:LOCALAPPDATA/Microsoft/WinGet/Links/himotoku.exe"
+          $expected = (Select-String -Path manifests/chakkun1121.himotoku.installer.yaml -Pattern 'InstallerSha256: ').Line.Trim().Split(' ')[1]
+          if ((Get-FileHash $app).Hash -ne $expected) { throw 'Installed binary mismatch' }

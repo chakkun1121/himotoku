@@ -6,6 +6,7 @@ $exe = @(Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe)
 if ($exe.Count -ne 1) { throw 'Expected one NSIS installer' }
 New-Item -ItemType Directory -Force artifacts | Out-Null
 Copy-Item $exe[0].FullName artifacts/himotoku-windows-x64-setup.exe
+Copy-Item src-tauri/target/release/himotoku.exe artifacts/himotoku-windows-x64.exe
 node scripts/winget.mjs
 if (Get-Command winget.exe -ErrorAction SilentlyContinue) {
   winget validate --manifest winget

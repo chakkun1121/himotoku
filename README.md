@@ -66,6 +66,8 @@ Web 版だけを確認する場合は `bun run dev` で起動します。
 
 Windows x64 向けです。[最新版のインストーラー](https://github.com/chakkun1121/himotoku/releases/latest/download/himotoku-windows-x64-setup.exe) を実行すると現在のユーザー用にインストールされます。Windows のコード署名証明書は付いていません。起動はスタートメニューから行えます。
 
+WinGet 版はポータブル形式です。端末を開き直すと `himotoku` コマンドが使えます。画像の関連付けやスタートメニューへの登録が必要なら上記インストーラーを選んでください。両方の導入は不要です。
+
 WinGet の公式カタログで `winget search --id chakkun1121.himotoku -e --source winget` に表示されるようになったら、以下でインストール・更新できます。
 
 ```powershell
