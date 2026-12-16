@@ -132,6 +132,7 @@
 
 ### 5.1 実装済み機能の確認手順
 - UI・共通処理は `bun test` と `bun run test:browser`（PWA ビルドと通常の Chrome での操作確認）、Rust は `cargo test --locked --lib --manifest-path src-tauri/Cargo.toml`、Android の設定生成は `python3 tests/android_manifest.py` で確認する。
+- Android 15（Pixel 6、x86_64）のエミュレーターでは横向き起動・全画面・右バー開閉・戻る操作を確認済み。`android-emulator.yml` は専用のテスト変更か手動実行に限定し、実機検証は別途行う。
 - macOS では `bun run build:macos` を使用する。Developer ID 署名・公証と実機での Finder 起動確認は別途必要。
 - 連結を変更した場合は、自然順・画像の高さの違い・重なりと上下差・保存結果を確認する。UI では「並べる」と「重なり補正」を区別し、元画像を変更しない。
 

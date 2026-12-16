@@ -252,6 +252,7 @@ himotoku 'https://emuseum.nich.go.jp/iiifapi/100958000/manifest.json'
 - `bun run test:browser` で PWA をビルドし、一時的なローカルサーバーと画面付きの Google Chrome で操作を確認します。Node.js 22 以降と Chrome が必要です。起動済みのテスト用 Chrome に接続する場合は、環境変数 `HIMOTOKU_CDP_URL` に接続先を指定します。
 - `cargo test --release --locked --lib --manifest-path src-tauri/Cargo.toml` で Rust の画像処理やメモリ管理を確認します。
 - `python3 tests/android_manifest.py` で Android の設定生成を確認します。
+- [Android emulator](.github/workflows/android-emulator.yml) は Android 15 の Pixel 6 エミュレーターにテスト専用の x86_64 APK をインストールして、横向き起動、全画面、右バーの開閉位置とタップ、戻るキーを確認します。スクリーンショットは Actions に1日保存します。手動実行のほか、`dev` でこのワークフローか `tests/android-emulator.sh`、`tests/android-emulator.mjs` を変更したときに実行します。配布用の ARM64 APK やベータ版は公開しません。
 
 ## 配布用のビルド
 
