@@ -4,21 +4,22 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { expect, test } from 'bun:test'
-import { buildVersion } from '../scripts/version.mjs'
+import { nextVersion, parseVersion } from '../scripts/release-version.mjs'
 
-test('main の実行ごとにパッチだけを更新し、再実行は同じ版にする', () => {
-  expect(buildVersion('0.1.1', 5, 5)).toBe('0.1.1')
-  expect(buildVersion('0.1.1', 5, 6)).toBe('0.1.2')
-  expect(buildVersion('0.1.1', 5, 6)).toBe('0.1.2')
-  expect(buildVersion('1.0.0', 20, 20)).toBe('1.0.0')
-  expect(() => buildVersion('1.0.0', 20, 19)).toThrow()
+test('修正だけをパッチに限定し、機能追加と混在したらマイナーを上げる', () => {
+  expect(nextVersion('0.2.0', ['fix: 起動時の例外を修正', 'fix(ui): 文字切れを修正'])).toBe('0.2.1')
+  for (const subjects of [['feat: 設定を追加'], ['fix: 修正', '機能追加'], ['fix!: 仕様変更'], ['未分類']])
+    expect(nextVersion('0.1.19', subjects)).toBe('0.2.0')
+  expect(nextVersion('0.9.99', ['機能追加'])).toBe('0.10.0')
+  expect(nextVersion('1.0.0', ['fix: 修正'])).toBe('1.0.1')
+  expect(() => parseVersion('0.2.0-beta.1')).toThrow()
 })
 
-test('ベータ版は次のパッチに連番を付け、正式版の番号を消費しない', () => {
-  const tags = ['v0.1.9', 'v0.1.19', 'v0.1.20-beta.2', 'v0.1.20-beta.10', 'v0.1.19-beta.20']
-  expect(nextBeta(tags)).toBe('v0.1.20-beta.11')
-  expect(nextBeta([...tags,'v0.1.20'])).toBe('v0.1.21-beta.1')
-  expect(nextBeta(['v0.9.99'])).toBe('v0.9.100-beta.1')
+test('ベータ版は変更種別に合う正式版に連番を付ける', () => {
+  const tags = ['v0.1.19', 'v0.2.0-beta.2', 'v0.2.0-beta.10', 'v0.1.20-beta.1']
+  expect(nextBeta(tags, nextVersion('0.1.19', ['feat: 設定']))).toBe('v0.2.0-beta.11')
+  expect(nextBeta(tags, nextVersion('0.1.19', ['fix: 修正']))).toBe('v0.1.20-beta.2')
+  expect(nextBeta(tags, '0.3.0')).toBe('v0.3.0-beta.1')
   expect(betaVersion('v0.1.20-beta.1')).toBe('0.1.20-beta.1')
   for (const tag of ['v0.1.20', 'v0.1.20-beta.0', 'v0.1.20-beta.01', 'v0.1.20-beta.1/extra'])
     expect(() => betaVersion(tag)).toThrow()
@@ -30,12 +31,12 @@ test('正式版とベータ版で表示、アプリID、UA、Rust の版を一�
   try {
     for (const path of ['public', 'src-tauri']) mkdirSync(join(dir,path))
     for (const [args, version, channel] of [
-      [['11'], '0.1.7', 'stable'],
+      [['--stable', '0.2.0'], '0.2.0', 'stable'],
       [['--beta', 'v0.1.20-beta.1'], '0.1.20-beta.1', 'beta']
     ] as const) {
       const read = (path: string) => readFileSync(join(dir, path), 'utf8')
       const write = (path: string, text: string) => writeFileSync(join(dir, path), text)
-      write('package.json', '{"version": "0.1.7", "releaseBaseRun": 11}')
+      write('package.json', '{"version": "0.1.7"}')
       const ua = '{"userAgent": "X11; Linux x86_64 himotoku/0.1.7"}'
       const app = '{"windows": [' + ua + ']}'
       write('src-tauri/tauri.conf.json',

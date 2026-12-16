@@ -30,13 +30,16 @@ jobs:
       version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - id: version
         run: |
-          version=$(node scripts/version.mjs "$GITHUB_RUN_NUMBER")
+          version=$(node scripts/release-version.mjs)
           echo "version=$version" >> "$GITHUB_OUTPUT"
           git push origin "$GITHUB_SHA:refs/tags/v$version"
 
   build:
+    needs: tag
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
@@ -68,7 +71,7 @@ jobs:
             ~/.gradle/wrapper/dists
           key: cargo-v2-${{ matrix.platform }}-${{ hashFiles('src-tauri/Cargo.lock') }}
           restore-keys: cargo-v2-${{ matrix.platform }}-
-      - run: node scripts/version.mjs "${{ github.run_number }}"
+      - run: node scripts/version.mjs --stable "${{ needs.tag.outputs.version }}"
       - name: Install Linux build dependencies
         if: startsWith(matrix.platform, 'linux-')
         run: |
@@ -121,6 +124,7 @@ jobs:
           compression-level: 0
 
   web:
+    needs: tag
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -130,7 +134,7 @@ jobs:
         with:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
-      - run: node scripts/version.mjs "${{ github.run_number }}"
+      - run: node scripts/version.mjs --stable "${{ needs.tag.outputs.version }}"
       - name: Test and build PWA for Pages
         run: |
           bun test
@@ -185,8 +189,7 @@ jobs:
           merge-multiple: true
       - name: Verify release versions
         run: |
-          version=$(node scripts/version.mjs "$GITHUB_RUN_NUMBER")
-          test "$version" = "${{ needs.tag.outputs.version }}"
+          version="${{ needs.tag.outputs.version }}"
           for arch in amd64 arm64; do
             deb="packages/himotoku_${version}_${arch}.deb"
             test "$(dpkg-deb -f "$deb" Version)" = "$version"

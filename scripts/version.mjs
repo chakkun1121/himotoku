@@ -2,21 +2,13 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { betaVersion } from './beta.mjs'
 import { pathToFileURL } from 'node:url'
 
-// Each push to main creates a unique run. Re-running it keeps the same version.
-export function buildVersion(base, firstRun, run) {
-  const [major, minor, patch] = base.split('.').map(Number)
-  const next = patch + run - firstRun
-  if (![major, minor, patch, firstRun, run, next].every(Number.isSafeInteger) || run < firstRun || next < 0)
-    throw new Error('リリースの基準バージョンと実行番号を確認してください')
-  return [major, minor, next].join('.')
-}
+import { parseVersion } from './release-version.mjs'
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const read = file => readFileSync(file, 'utf8')
-  const pkg = JSON.parse(read('package.json'))
   const beta = process.argv[2] === '--beta'
-  const version = beta ? betaVersion(process.argv[3])
-    : buildVersion(pkg.version, pkg.releaseBaseRun, Number(process.argv[2]))
+  if (!beta && process.argv[2] !== '--stable') throw Error('配布種別を指定してください')
+  const version = beta ? betaVersion(process.argv[3]) : parseVersion(process.argv[3]).join('.')
   const update = (file, pattern, replacement) => {
     const input = read(file)
     if (!pattern.test(input)) throw new Error('バージョンが見つかりません ' + file)
