@@ -20,8 +20,15 @@ doc = ET.parse(manifest)
 name = f'{{{ns}}}name'
 main = doc.find(f"./application/activity[@{name}='.MainActivity']")
 main.set(f'{{{ns}}}windowSoftInputMode', 'adjustResize')
-orientation = {'landscape': 'sensorLandscape', 'portrait': 'sensorPortrait'}
-main.set(f'{{{ns}}}screenOrientation', orientation.get(config.get('orientation'), 'unspecified'))
+# Avoid a fixed manifest orientation: Android should allow resizable windows
+# before the Activity has started. Only the single-window phone requests rotation.
+attr = f'{{{ns}}}'
+main.attrib.pop(attr+'screenOrientation', None)
+main.set(attr+'resizeableActivity', 'true')
+changes = main.get(attr+'configChanges', '').split('|')
+main.set(attr+'configChanges', '|'.join(dict.fromkeys(filter(None, changes + [
+    'orientation','screenSize','smallestScreenSize','screenLayout','keyboardHidden','density'
+]))))
 for action in ('VIEW', 'SEND', 'SEND_MULTIPLE'):
     value = 'android.intent.action.' + action
     for old in main.findall('intent-filter'):
