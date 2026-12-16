@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [dev]
-    paths: [.github/workflows/android-emulator.yml]
+    paths: [.github/workflows/android-emulator.yml, tests/android-emulator.sh, tests/android-emulator.mjs]
 permissions:
   contents: read
 concurrency:
