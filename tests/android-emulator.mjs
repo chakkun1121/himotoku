@@ -1,3 +1,4 @@
+import {fillsPhone} from './android-frame.mjs'
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {writeFileSync} from 'node:fs'
@@ -44,10 +45,17 @@ try {
   await wait(()=>evaluate("!!document.querySelector('.touch-fullscreen .collapsed')"))
   await delay(1600)
   // Some system images show the tutorial despite the secure setting.
-  adb('shell','uiautomator','dump','/sdcard/himotoku-ui.xml')
-  const ui = adb('exec-out','cat','/sdcard/himotoku-ui.xml').toString()
-  const prompt = ui.match(/text="Got it"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/i)
-  if (prompt) {
+  for (let attempt=0; attempt<3; attempt++) {
+    adb('shell','uiautomator','dump','/sdcard/himotoku-ui.xml')
+    const ui = adb('exec-out','cat','/sdcard/himotoku-ui.xml').toString()
+    // A first-boot Pixel Launcher ANR may cover the app on slow runners.
+    // Never dismiss a failure dialog for the application under test.
+    const launcher=/Pixel Launcher isn[^"]*responding/i.test(ui)
+    const prompt = launcher
+      ? ui.match(/text="Wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/i)
+      : ui.match(/text="Got it"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/i)
+    if (!prompt) break
+    console.log(launcher?'Waiting for Pixel Launcher':'Dismissing immersive tutorial')
     const [,left,top,right,bottom] = prompt.map(Number)
     adb('shell','input','tap',String(Math.floor((left+right)/2)),String(Math.floor((top+bottom)/2)))
     await delay(800)
@@ -89,12 +97,19 @@ try {
     // SurfaceFlinger may still serve the previous display frame after wm size.
     // Poll for the matching frame, keeping the real pixel-size assertions.
     const tolerance=Math.ceil(frame.scale)+1
+    const start=Date.now()
     const screen=await wait(()=>{
       const png=adb('exec-out','screencap','-p')
       const width=png.readUInt32BE(16), height=png.readUInt32BE(20)
       const w=frame.width*frame.scale,h=frame.height*frame.scale
       if (floating) return w<width && h<=height+tolerance && png
-      return Math.abs(w-width)<=tolerance && Math.abs(h-height)<=tolerance && png
+      if (Math.abs(w-width)>tolerance || Math.abs(h-height)>tolerance) return false
+      if (!fillsPhone(png)) {
+        writeFileSync('emulator-results/'+name+'-pending.png',png)
+        return false
+      }
+      console.log(name,'paper fills display after',Date.now()-start,'ms')
+      return png
     })
     writeFileSync('emulator-results/'+name+'.png',screen)
   }
@@ -132,7 +147,10 @@ try {
     await delay(1000)
     await checkSize('desktop-'+width,true)
   }
-  launch('1')
+  // Use the Android 15 window decoration. 'am start --windowingMode 1'
+  // changes the logical bounds without always updating the shell's crop.
+  const scale=(await viewport()).scale
+  adb('shell','input','tap',String(Math.round(120+1680-63*scale)),String(Math.round(100+21*scale)))
   await wait(async()=>Math.abs((await viewport()).width-original.width)<=1)
   await delay(1200)
   await checkSize('phone')
