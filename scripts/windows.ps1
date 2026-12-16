@@ -40,5 +40,5 @@ if (!$PortableOnly) {
   if ((Get-Item $app).VersionInfo.ProductVersion -notin @($version, "$version.0")) {
     throw "Unexpected installed version: $((Get-Item $app).VersionInfo.ProductVersion)"
   }
-  if ((Get-FileHash $app).Hash -ne (Get-FileHash $binary).Hash) { throw 'Installed executable mismatch' }
+  node scripts/windows-arch.mjs $binary $Arch $app
 }

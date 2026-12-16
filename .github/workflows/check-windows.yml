@@ -42,11 +42,12 @@ jobs:
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           curl.exe -fsSL --retry 3 https://github.com/chakkun1121/himotoku/releases/latest/download/himotoku-winget.zip -o manifest.zip
-          Expand-Archive manifest.zip -DestinationPath manifests
+          Expand-Archive manifest.zip -DestinationPath published-winget
           winget settings --enable LocalManifestFiles
-          winget install --manifest manifests --silent --disable-interactivity --accept-source-agreements --accept-package-agreements
+          winget install --manifest published-winget --silent --disable-interactivity --accept-source-agreements --accept-package-agreements
           ./scripts/winget-path.ps1
       - name: Validate the combined manifest without publishing
         run: |
-          Copy-Item "$env:LOCALAPPDATA/Microsoft/WinGet/Links/himotoku.exe" artifacts/himotoku-windows-x64.exe
+          ./scripts/winget-path.ps1
+          [IO.File]::Copy((Get-Command himotoku.exe -CommandType Application).Source, "$PWD/artifacts/himotoku-windows-x64.exe")
           ./scripts/winget-package.ps1

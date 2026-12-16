@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { verifyMachine } from '../scripts/windows-arch.mjs'
+import { verifyMachine, verifyInstalled } from '../scripts/windows-arch.mjs'
 
 function header(machine: number) {
   const bytes = Buffer.alloc(128)
@@ -42,4 +42,13 @@ test('WinGet で共通のコマンドと CPU 別のファイル・ハッシュ�
       ].join('\n'))
     }
   } finally { rmSync(root,{recursive:true,force:true}) }
+})
+
+test('NSIS 版は Tauri の識別子以外の差分を拒否', () => {
+  const portable = Buffer.concat([header(0xaa64), Buffer.from('__TAURI_BUNDLE_TYPE_VAR_UNK')])
+  const installed = Buffer.concat([header(0xaa64), Buffer.from('__TAURI_BUNDLE_TYPE_VAR_NSS')])
+  verifyInstalled(portable, installed, 'arm64')
+  expect(() => verifyInstalled(portable, portable, 'arm64')).toThrow()
+  installed[100] = 1
+  expect(() => verifyInstalled(portable, installed, 'arm64')).toThrow()
 })

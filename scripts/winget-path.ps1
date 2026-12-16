@@ -3,7 +3,7 @@ $arch = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().
 # Resolve the command using the persisted PATH a new terminal receives.
 $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
 $app = (Get-Command himotoku.exe -CommandType Application -ErrorAction Stop).Source
-$manifest = Get-Content manifests/chakkun1121.himotoku.installer.yaml -Raw
+$manifest = Get-Content published-winget/chakkun1121.himotoku.installer.yaml -Raw
 $pattern = "(?m)^  - Architecture: $arch\r?\n    InstallerUrl: [^\r\n]+\r?\n    InstallerSha256: ([A-Fa-f0-9]{64})"
 if ($manifest -notmatch $pattern) { throw "Missing $arch manifest" }
 if ((Get-FileHash $app).Hash -ne $Matches[1]) { throw 'WinGet installed binary mismatch' }
