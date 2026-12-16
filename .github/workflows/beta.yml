@@ -39,6 +39,7 @@ jobs:
           - {platform: linux-arm64, runner: ubuntu-24.04-arm}
           - {platform: macos-universal, runner: macos-15}
           - {platform: windows-x64, runner: windows-2025}
+          - {platform: windows-arm64, runner: windows-11-arm}
           - {platform: android, runner: ubuntu-24.04}
     steps:
       - uses: actions/checkout@v7
@@ -47,6 +48,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
+          bun-download-url: ${{ matrix.platform == 'windows-arm64' && 'https://github.com/oven-sh/bun/releases/download/bun-v1.4.5/bun-windows-aarch64.zip' || '' }}
       - run: bun install --frozen-lockfile
       - uses: actions/cache/restore@v6
         with:
@@ -77,13 +79,14 @@ jobs:
           bun run tauri build --bundles appimage
           cp src-tauri/target/release/bundle/appimage/*.AppImage "artifacts/himotoku-$GITHUB_REF_NAME-${{ matrix.platform }}.AppImage"
       - name: Build portable Windows application
-        if: matrix.platform == 'windows-x64'
+        if: startsWith(matrix.platform, 'windows-')
         shell: pwsh
+        env:
+          PLATFORM: ${{ matrix.platform }}
         run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          cargo test --release --locked --lib --manifest-path src-tauri/Cargo.toml
-          bun run tauri build --no-bundle
-          Copy-Item src-tauri/target/release/himotoku.exe "artifacts/himotoku-$env:GITHUB_REF_NAME-windows-x64.exe"
+          $arch = $env:PLATFORM.Split('-')[1]
+          ./scripts/windows.ps1 -Arch $arch -PortableOnly
+          Move-Item "artifacts/himotoku-$env:PLATFORM.exe" "artifacts/himotoku-$env:GITHUB_REF_NAME-$env:PLATFORM.exe"
       - name: Build macOS universal app
         if: matrix.platform == 'macos-universal'
         run: |
@@ -126,7 +129,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="$GITHUB_REF_NAME"
-          files=(himotoku-"$tag"-{linux-amd64.AppImage,linux-arm64.AppImage,windows-x64.exe,macos-universal.zip,android-arm64-debug.apk})
+          files=(himotoku-"$tag"-{linux-amd64.AppImage,linux-arm64.AppImage,windows-x64.exe,windows-arm64.exe,macos-universal.zip,android-arm64-debug.apk})
           for file in "${files[@]}"; do test -s "$file"; done
           sha256sum -- "${files[@]}" > SHA256SUMS
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$tag" \

@@ -9,9 +9,9 @@
 - **目的**: 日本の伝統的な「絵巻物」を本来の鑑賞作法（右から左へ繰り出す身体性）で閲覧・研究・編集・連結・印刷用出力するための専用ビューワー。
 - **ターゲット環境**:
   1. Linux amd64・arm64 は deb、署名付き APT、AppImage、`install.sh` で配布する。
-  2. Windows x64 は NSIS インストーラー、ポータブル版、WinGet 用ローカルマニフェストで配布する。公式カタログへの申請は別作業。
+  2. Windows x64・ARM64 は各 CPU の NSIS インストーラーとポータブル版を作り、共通の WinGet マニフェストに CPU 別の URL と SHA-256 を記録する。WinGet のコマンド名は両方とも `himotoku`。公式カタログへの申請は別作業。
   3. Android ARM64 は動作確認用デバッグ APK。リリース間で同一の署名鍵は保証しない。
-  4. PWA は GitHub Pages で公開する。既存 Astro サイトへの組み込み状況は第5節を参照する。
+  4. PWA は GitHub Pages で公開する。iOS・iPadOS は PWA で対応し、署名付き IPA は配布しない。既存 Astro サイトへの組み込み状況は第5節を参照する。
   5. macOS は Apple Silicon・Intel 共用の Universal 版。開発用署名と Developer ID 署名・公証を区別する。
 - **技術スタック**:
   - **フレームワーク**: Tauri v2 (Rust + TypeScript)

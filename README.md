@@ -79,9 +79,18 @@ bun run build:macos
 
 ## Windows と WinGet
 
-Windows x64 向けです。[最新版のインストーラー](https://github.com/chakkun1121/himotoku/releases/latest/download/himotoku-windows-x64-setup.exe) を実行すると現在のユーザー用にインストールされます。Windows のコード署名証明書は付いていません。起動はスタートメニューから行えます。
+正式版 v0.2.0 は x64 向けです。`dev` では ARM64 にも対応し、次の正式版から CPU ごとに `himotoku-windows-x64-setup.exe` と `himotoku-windows-arm64-setup.exe` を配布します。
 
-WinGet 版はポータブル形式です。端末を開き直すと `himotoku` コマンドが使えます。画像の関連付けやスタートメニューへの登録が必要なら上記インストーラーを選んでください。両方の導入は不要です。
+[最新版の x64 インストーラー](https://github.com/chakkun1121/himotoku/releases/latest/download/himotoku-windows-x64-setup.exe) を実行すると現在のユーザー用にインストールされます。Windows のコード署名証明書は付いていません。起動はスタートメニューから行えます。
+
+WinGet 版はポータブル形式です。WinGet が `himotoku` コマンドを登録し、必要に応じてユーザーの PATH を更新します。Windows Terminal を開き直して次のように確認できます。
+
+```powershell
+Get-Command himotoku
+himotoku "C:\画像\第一巻.png"
+```
+
+次の正式版からは共通の WinGet マニフェストで x64 と ARM64 を自動選択します。画像の関連付けやスタートメニューへの登録が必要なら上記インストーラーを選んでください。両方の導入は不要です。
 
 WinGet の公式カタログで `winget search --id chakkun1121.himotoku -e --source winget` に表示されるようになったら、以下でインストール・更新できます。
 
@@ -227,7 +236,7 @@ JDK、Android SDK・NDK、Rustup を用意し、`JAVA_HOME`、`ANDROID_HOME`、`
 
 ## GitHub での配布
 
-開発ブランチは `dev` です。`main` に変更を反映すると [GitHub Actions](https://github.com/chakkun1121/himotoku/actions/workflows/release.yml) がビルドとテストを実行します。すべて成功すると [Releases](https://github.com/chakkun1121/himotoku/releases) に `v0.1.1` のようなバージョンタグで Linux amd64・arm64 の deb と AppImage、install.sh、Windows x64 のインストーラーと WinGet 用 ZIP、macOS Universal 版、Android ARM64 のデバッグ APK、署名付きの SHA256SUMS を公開します。デバッグ APK は動作確認用で、ビルド間で署名鍵の継続性は保証されません。
+開発ブランチは `dev` です。`main` に変更を反映すると [GitHub Actions](https://github.com/chakkun1121/himotoku/actions/workflows/release.yml) がビルドとテストを実行します。すべて成功すると [Releases](https://github.com/chakkun1121/himotoku/releases) に `v0.1.1` のようなバージョンタグで Linux amd64・arm64 の deb と AppImage、install.sh、Windows x64・ARM64 のインストーラーと共通の WinGet 用 ZIP、macOS Universal 版、Android ARM64 のデバッグ APK、署名付きの SHA256SUMS を公開します。デバッグ APK は動作確認用で、ビルド間で署名鍵の継続性は保証されません。
 
 [ブラウザーで開く](https://himotoku.chakkun1121.com/)
 
@@ -243,7 +252,11 @@ PWA のテストとビルドが成功した時点で、ほかのプラットフ�
 
 公開する場合に限り、`bun run beta --publish` を実行します。未コミットの変更がある場合や、手元とリモートの `dev` が異なる場合は中止します。最新の正式版タグが `v0.2.0` で新機能を含む場合は、`v0.3.0-beta.1`、`v0.3.0-beta.2` の順にタグを送信します。
 
-[ベータ版のワークフロー](.github/workflows/beta.yml) がテストとビルドを行い、GitHub Releases のプレリリースとして Linux amd64・arm64 の AppImage、Windows x64 のポータブル版、macOS Universal 版、Android ARM64 のデバッグ APK と SHA256SUMS を公開します。ベータ版のアプリ ID は正式版と別です。正式版の採番、Latest、APT、WinGet、GitHub Pages は更新しません。
+[ベータ版のワークフロー](.github/workflows/beta.yml) がテストとビルドを行い、GitHub Releases のプレリリースとして Linux amd64・arm64 の AppImage、Windows x64・ARM64 のポータブル版、macOS Universal 版、Android ARM64 のデバッグ APK と SHA256SUMS を公開します。ベータ版のアプリ ID は正式版と別です。正式版の採番、Latest、APT、WinGet、GitHub Pages は更新しません。
+
+### iPhone・iPad
+
+iOS・iPadOS では Safari で [Web 版](https://himotoku.chakkun1121.com/) を開き、共有メニューの「ホーム画面に追加」で使います。署名付き IPA は配布しません。画像はアプリ内の「絵巻を開く」で選択してください。PWA ではフォルダー連結や OS 全体のメモリ監視は利用できません。
 
 ### スマートフォンで開く
 

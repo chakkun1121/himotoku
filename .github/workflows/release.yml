@@ -50,6 +50,7 @@ jobs:
           - {platform: linux-arm64, arch: arm64, runner: ubuntu-24.04-arm}
           - {platform: macos-universal, arch: universal, runner: macos-15}
           - {platform: windows-x64, arch: x64, runner: windows-2025}
+          - {platform: windows-arm64, arch: arm64, runner: windows-11-arm}
           - {platform: android, arch: arm64, runner: ubuntu-24.04}
     steps:
       - uses: actions/checkout@v7
@@ -58,6 +59,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
+          bun-download-url: ${{ matrix.platform == 'windows-arm64' && 'https://github.com/oven-sh/bun/releases/download/bun-v1.4.5/bun-windows-aarch64.zip' || '' }}
       - run: bun install --frozen-lockfile
       # Hash the original lockfile before stamping the release version.
       - uses: actions/cache@v6
@@ -97,10 +99,10 @@ jobs:
           "$app" --appimage-extract >/dev/null
           test -x squashfs-root/AppRun
           test -x squashfs-root/usr/bin/himotoku
-      - name: Test, package and install Windows x64
-        if: matrix.platform == 'windows-x64'
+      - name: Test, package and install Windows
+        if: startsWith(matrix.platform, 'windows-')
         shell: pwsh
-        run: ./scripts/windows.ps1
+        run: ./scripts/windows.ps1 -Arch "${{ matrix.arch }}"
       - name: Build macOS universal app
         if: matrix.platform == 'macos-universal'
         run: |
@@ -178,8 +180,30 @@ jobs:
       - uses: actions/deploy-pages@v5
         id: deployment
 
+  winget:
+    needs: [build, tag]
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: 'windows-*'
+          path: artifacts
+          merge-multiple: true
+      - run: node scripts/version.mjs --stable "${{ needs.tag.outputs.version }}"
+      - run: ./scripts/winget-package.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: winget
+          path: artifacts/himotoku-winget.zip
+          if-no-files-found: error
+          retention-days: 2
+
   release:
-    needs: [build, web, tag]
+    needs: [build, web, tag, winget]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -189,7 +213,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          pattern: '{linux-amd64,linux-arm64,windows-x64,macos-universal,android}'
+          pattern: '{linux-amd64,linux-arm64,windows-x64,windows-arm64,winget,macos-universal,android}'
           path: packages
           merge-multiple: true
       - name: Verify release versions
@@ -202,12 +226,16 @@ jobs:
             test -s "packages/himotoku-$arch.AppImage"
           done
           unzip -tq packages/himotoku-macos-universal.zip
-          test -s packages/himotoku-windows-x64-setup.exe
-          installer=himotoku-windows-x64.exe
           manifest=$(unzip -p packages/himotoku-winget.zip chakkun1121.himotoku.installer.yaml)
-          grep -Fqx "    InstallerUrl: https://github.com/$GITHUB_REPOSITORY/releases/download/v$version/$installer" <<< "$manifest"
-          digest=$(sha256sum "packages/$installer" | cut -d' ' -f1)
-          grep -Fqx "    InstallerSha256: ${digest^^}" <<< "$manifest"
+          for arch in x64 arm64; do
+            test -s "packages/himotoku-windows-$arch-setup.exe"
+            installer="himotoku-windows-$arch.exe"
+            node scripts/windows-arch.mjs "packages/$installer" "$arch"
+            digest=$(sha256sum "packages/$installer" | cut -d' ' -f1)
+            entry=$(grep -A2 -Fx "  - Architecture: $arch" <<< "$manifest")
+            grep -Fqx "    InstallerUrl: https://github.com/$GITHUB_REPOSITORY/releases/download/v$version/$installer" <<< "$entry"
+            grep -Fqx "    InstallerSha256: ${digest^^}" <<< "$entry"
+          done
           sh -n install.sh
           cp install.sh public/himotoku.sources packages/
           cp src-tauri/icons/128x128.png packages/himotoku.png
@@ -234,7 +262,7 @@ jobs:
             flags+=(--latest=false)
           fi
           gh release create "$TAG" "${flags[@]}" --verify-tag --title "$TAG" \
-            --notes "Linux amd64・arm64（deb、AppImage）、install.sh、Windows x64（NSIS、WinGet マニフェスト）、macOS Universal（未公証）、Android ARM64 動作確認用デバッグ APK。ビルド元 $GITHUB_SHA" \
+            --notes "Linux amd64・arm64（deb、AppImage）、install.sh、Windows x64・ARM64（NSIS、WinGet マニフェスト）、macOS Universal（未公証）、Android ARM64 動作確認用デバッグ APK。ビルド元 $GITHUB_SHA" \
             *.deb himotoku-winget.zip himotoku-macos-universal.zip *.exe *.apk *.AppImage install.sh himotoku.png himotoku.sources SHA256SUMS.asc InRelease Packages Packages.gz Release SHA256SUMS 2> "$RUNNER_TEMP/release.log" || {
               echo "::error::$(tail -1 "$RUNNER_TEMP/release.log")"
               exit 1
