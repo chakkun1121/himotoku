@@ -32,6 +32,6 @@ async function beta() {
     links.append(a)
   }
   if (!links.childElementCount) throw Error()
-  statusText.textContent = release.tag_name
+  statusText.textContent = release.tag_name.replace("-beta.", "~beta.")
 }
 beta().catch(() => {statusText.textContent = 'ベータ版の公開状況を確認できませんでした。'})

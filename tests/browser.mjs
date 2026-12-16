@@ -69,6 +69,8 @@ async function run() {
   await page.reload()
   await shown('#beta-links a')
   assert.equal(await find('#beta-links a').count(),1)
+  assert.equal(await find('#beta-status').textContent(),'v1.2.3~beta.1')
+  assert.match(await find('#beta-links a').getAttribute('href'),/download\/v1\.2\.3-beta\.1\//)
   console.log('OK  通常版の配布リンクとベータ版の有無')
 
   await page.goto(origin+'/app/')

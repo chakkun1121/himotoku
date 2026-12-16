@@ -132,6 +132,6 @@ jobs:
           files=(himotoku-"$tag"-{linux-amd64.AppImage,linux-arm64.AppImage,windows-x64.exe,windows-arm64.exe,macos-universal.zip,android-arm64-debug.apk})
           for file in "${files[@]}"; do test -s "$file"; done
           sha256sum -- "${files[@]}" > SHA256SUMS
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$tag" \
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --title "${tag/-beta./~beta.}" \
             --prerelease --latest=false --notes "動作確認用ベータ版。Android はデバッグ APK です。ビルド元 $GITHUB_SHA" \
             "${files[@]}" SHA256SUMS

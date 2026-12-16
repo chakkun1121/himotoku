@@ -7,7 +7,8 @@ import build from "./public/version.json";
 
 function versionLabel() {
   if (build.channel === "stable") return "v" + build.version
-  if (build.channel === "beta") return "ベータ版 v" + build.version
+  if (build.channel === "beta") return "ベータ版 v" + build.version.replace("-beta.", "~beta.")
+  if (process.env.HIMOTOKU_DEV_VERSION) return "開発版 v" + process.env.HIMOTOKU_DEV_VERSION
   try {
     return "開発版 " + execFileSync("git", ["rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim()
   } catch {

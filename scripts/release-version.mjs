@@ -13,7 +13,8 @@ export function parseVersion(value) {
 export function nextVersion(previous, subjects) {
   const [major, minor, patch] = parseVersion(previous)
   // Opt in to patch releases only when every change is a fix.
-  const fixesOnly = subjects.length > 0 && subjects.every(s => /^fix(?:\([^)]+\))?:\s+\S/.test(s))
+  const changes = subjects.filter(s => s !== 'chore: publish apt-dev')
+  const fixesOnly = changes.length > 0 && changes.every(s => /^fix(?:\([^)]+\))?:\s+\S/.test(s))
   return fixesOnly ? [major, minor, patch + 1].join('.') : [major, minor + 1, 0].join('.')
 }
 

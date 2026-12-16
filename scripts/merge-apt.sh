@@ -19,6 +19,11 @@ fetch() {
 }
 mapfile -t versions < <(awk '$2 ~ /^himotoku-dev_.*_amd64.deb$/ {split($2,a,"_");print a[2]}' SHA256SUMS)
 (( ${#versions[@]} <= 1 ))
+# The asset name uses SemVer. Debian control uses ~ for pre-releases.
+if (( ${#versions[@]} )); then
+  [[ ${versions[0]} =~ ^[0-9]+\.[0-9]+\.[0-9]+(-dev\.[1-9][0-9]*)?$ ]]
+  previous_dev=${versions[0]/-dev./~dev.}
+fi
 case "$channel" in
   stable)
     # A stable release retains the last dev snapshot, even on a patch release.
@@ -27,13 +32,13 @@ case "$channel" in
       exit 0
     fi
     name=himotoku-dev
-    version=${versions[0]}
+    version=$previous_dev
     ;;
   dev)
     name=himotoku
     version=${tag#v}
     if [[ ${#versions[@]} != 0 ]]; then
-      dpkg --compare-versions "$(dpkg-deb -f "$dir"/himotoku-dev_*_amd64.deb Version)" gt "${versions[0]}"
+      dpkg --compare-versions "$(dpkg-deb -f "$dir"/himotoku-dev_*_amd64.deb Version)" gt "$previous_dev"
     fi
     # Keep the verified old index for rollback. Preserve non-APT checksums.
     for f in Packages Packages.gz Release InRelease himotoku.sources; do fetch "$f"; done
@@ -42,9 +47,9 @@ case "$channel" in
     ;;
   *) exit 1 ;;
 esac
-[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+semver=${version/\~/-}
 for arch in amd64 arm64; do
-  file="${name}_${version}_${arch}.deb"
+  file="${name}_${semver}_${arch}.deb"
   fetch "$file"
   test "$(dpkg-deb -f "$file" Package)" = "$name"
   test "$(dpkg-deb -f "$file" Architecture)" = "$arch"

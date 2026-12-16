@@ -1,3 +1,4 @@
+import { devVersion } from '../scripts/dev-version.mjs'
 import { betaVersion, nextBeta } from '../scripts/beta.mjs'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs'
@@ -56,4 +57,11 @@ test('正式版とベータ版で表示、アプリID、UA、Rust の版を一�
         expect(read('src-tauri/' + file)).toContain('name = "himotoku"\nversion = "' + version + '"')
     }
   } finally { rmSync(dir, { recursive:true, force:true }) }
+})
+
+test('開発版は次の正式版に紐づき、配布用コミットで修正の規模を変えない', () => {
+  expect(devVersion(nextVersion('0.3.0',['feat: 連結']),79)).toBe('0.4.0~dev.79')
+  expect(devVersion(nextVersion('0.3.0',['fix: 補正','chore: publish apt-dev']),80)).toBe('0.3.1~dev.80')
+  expect(() => devVersion('0.3.1',0)).toThrow()
+  expect(() => devVersion('0.3.1-beta.1',1)).toThrow()
 })

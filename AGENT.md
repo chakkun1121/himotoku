@@ -154,6 +154,8 @@
 - ベータ版はユーザーが公開を明示した場合のみ、同期済みの `dev` から `bun run beta --publish` で専用タグを送る。番号の確認には `bun run beta` を使う。ベータ版は GitHub のプレリリースに限定し、`main`・正式版の採番・Latest・APT・WinGet・Pages は変更しない。
 - 起動画面と設定にビルド時の版番号または開発版の識別情報を縦書きで表示し、正式版とベータ版を区別する。
 - PWA は GitHub Pages でのみ配信する。`/` は説明、`/app/` はアプリ、`/download/` は通常版とベータ版の配布案内。通常版のリンクはビルド時に自動生成し、配布物の公開後に Pages を反映する。PWA 配布用 ZIP は作成せず、GitHub Releases に添付しない。WinGet 用 ZIP は引き続き配布する。
+- 開発版とベータ版の基準は次の正式版の予定番号とする。正式版が `0.3.0` で次が機能追加なら、開発版は `0.4.0~dev.79`、ベータ版は `0.4.0~beta.1` と表示する。開発版の末尾は全履歴のコミット数で、`node scripts/dev-version.mjs` で確認する。ベータ版の末尾は予定番号ごとの連番。APT 公開用の `chore: publish apt-dev` は修正だけかどうかの判定から除く。
+- APT の Version は `X.Y.Z~dev.N` とし、旧 `0.0.N` からの更新と正式版を公開する際の引き継ぎを検証する。Git タグ・Tauri 内部・配布ファイル名には互換性のため `-` 区切りを使う（例 `v0.4.0-beta.1`、`himotoku-dev_0.4.0-dev.79_amd64.deb`）。
 - 開発版 APT は既存の `himotoku.sources` を共用し、正式版 `himotoku` と同時にインストールできる別パッケージ `himotoku-dev` とする。通常の dev push では更新しない。開発版 APT の公開指示がある場合だけ、同期済みの dev で `git rev-parse HEAD > .github/apt-dev-request` を実行し、このファイルを件名 `chore: publish apt-dev` でコミットして dev へ push する。専用ワークフローが Linux の両 CPU を検証し、最新の正式リリースに開発版 deb を追加して共通の APT 索引・チェックサムと署名を更新する。正式版の公開時は直近の署名済み開発版を引き継ぐ。通常の検証ではこの公開用件名を使わない。開発版の公開で main、正式版本体、タグ、Latest の指定、Pages は変更しない。
 - APT の署名専用秘密鍵は GitHub Actions の Secret `APT_SIGNING_KEY` で管理し、リポジトリや公開ファイルに含めない。
 

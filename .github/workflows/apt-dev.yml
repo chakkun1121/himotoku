@@ -84,9 +84,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version="0.0.$(git rev-list --count HEAD)"
+          version=$(node scripts/dev-version.mjs)
+          semver=${version/\~/-}
           for arch in amd64 arm64; do
-            file="packages/himotoku-dev_${version}_${arch}.deb"
+            file="packages/himotoku-dev_${semver}_${arch}.deb"
             test "$(dpkg-deb -f "$file" Package)" = himotoku-dev
             test "$(dpkg-deb -f "$file" Architecture)" = "$arch"
             test "$(dpkg-deb -f "$file" Version)" = "$version"
