@@ -224,6 +224,32 @@ himotoku /home/ubuntu/Pictures/scroll.jpg
 
 ファイルアプリでは画像を右クリックし、「別のアプリで開く」から「ひもとく (himotoku)」を選びます。既定のアプリは変更しません。
 
+## コマンドライン
+
+Linux・Windows・macOS 共通です。以下は通常版のコマンド名です。APT のベータ版では `himotoku-beta` に読み替えてください。Windows のポータブル版は実行ファイルのパス、macOS はアプリ内の実行ファイル（例 `/Applications/himotoku.app/Contents/MacOS/himotoku`）を指定できます。実行ファイルのあるディレクトリを PATH に加えれば、そのファイル名で呼び出せます。
+
+### 閲覧
+
+```sh
+himotoku "第一巻/*.jpg"
+himotoku 01.png 03.png 10.png
+```
+
+複数枚を指定すると、指定した画像だけを1つのウィンドウで開き、左右キーで移動できます。1枚の場合は同じフォルダーの画像も閲覧できます。`*` や `?` を引用符で囲むとアプリが展開します。シェルが展開した複数のファイル名も受け付けます。
+
+### ウィンドウを開かずに保存
+
+```sh
+himotoku -d 全体.png "https://emuseum.nich.go.jp/iiifapi/100958000/manifest.json"
+himotoku --join 補正済み.png "第一巻/*.jpg"
+himotoku --concat 並べた結果.png "第一巻/*.jpg"
+himotoku --help
+```
+
+- `-d`（`--download`）は IIIF Presentation 2・3 の目録または Image API の `info.json` を読み込み、原寸のタイルを保存します。複数ページは先頭を右端にして、縮小せず上揃えで並べます。高さが足りない部分は透明になります。原寸を提供しない配信元ではエラーになります。資料の利用条件に従ってください。
+- `--join`（`-j`）は画面版と同じ重なり補正を実行します。`--concat` は補正を省きます。どちらもファイル名の自然順で先頭を右端に置き、先頭の高さにそろえます。2枚以上を指定してください。
+- 出力は PNG です。拡張子を省略すると `.png` を付けます。既存のファイルは上書きしません。進捗とエラーは標準エラー出力に表示し、成功時は終了コード 0、失敗時は 1 を返します。Windows で GUI 実行ファイルの終了を明示的に待つには PowerShell の `Start-Process -Wait -PassThru` が使えます。
+
 ## 連結と編集
 
 デスクトップ版の「連結」で「並べる」を選ぶと、フォルダーの画像を自然順で右から左へ仮想連結します。「重なり補正」は対象枚数を確認して「開始」を押すと、縮小した画像で継ぎ目を調べます。照合中は処理済み枚数が表示され、途中でキャンセルできます。上下の目盛りを検出した場合は位置合わせの計算から外します。プレビューや保存画像の上下は切り落としません。全解像度での再検索は行いません。「編集」の継ぎ目番号は右から数えます。重なり幅と上下差を画素単位で指定して「補正適用」を押してください。上下のずれで生じた余白は切り抜きで調整できます。
@@ -234,7 +260,7 @@ himotoku /home/ubuntu/Pictures/scroll.jpg
 
 ## IIIF と印刷
 
-[IIIF 公式ロゴ](https://iiif.io/get-involved/outreach-materials/) のボタンから Presentation 2・3 の目録または Image API の info.json を指定します。Linux では引数でも開けます。
+[IIIF 公式ロゴ](https://iiif.io/get-involved/outreach-materials/) のボタンから Presentation 2・3 の目録または Image API の info.json を指定します。デスクトップ版では引数でも開けます。
 
 ```sh
 himotoku 'https://emuseum.nich.go.jp/iiifapi/100958000/manifest.json'

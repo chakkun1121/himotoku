@@ -138,6 +138,32 @@ fn paint_layer(
     }
 }
 
+// Render a bounded strip for CLI exports, using the editor's sampling rules.
+pub(crate) fn strip(src: &crate::raster::View, w: u32, h: u32, y: u32, rows: u32) -> RgbaImage {
+    let mut dst = RgbaImage::new(w, rows);
+    let layer = Layer {
+        source: Source { id: 0, index: 0 },
+        x: 0,
+        y: 0,
+        w,
+        h,
+    };
+    paint_layer(
+        &mut dst,
+        src,
+        &layer,
+        Edit {
+            x: 0,
+            y,
+            w,
+            h: rows,
+            angle: 0.,
+        },
+        (0., 0.),
+    );
+    dst
+}
+
 fn encode(
     image: DynamicImage,
     format: &str,

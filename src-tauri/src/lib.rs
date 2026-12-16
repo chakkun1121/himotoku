@@ -3,6 +3,8 @@ mod align;
 #[cfg(any(desktop, target_os = "android"))]
 mod blocks;
 #[cfg(desktop)]
+mod cli;
+#[cfg(desktop)]
 mod download;
 #[cfg(desktop)]
 mod edit;
@@ -65,6 +67,14 @@ fn prefer_small_renderer() {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(desktop)]
+    if let Some(result) = cli::batch() {
+        if let Err(error) = result {
+            eprintln!("himotoku: {error}");
+            std::process::exit(1);
+        }
+        return;
+    }
     #[cfg(target_os = "linux")]
     prefer_small_renderer();
     let app = tauri::Builder::default();

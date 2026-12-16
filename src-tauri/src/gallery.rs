@@ -26,7 +26,7 @@ pub struct Listing {
     names: Vec<String>,
 }
 
-const EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "webp", "gif", "tif", "tiff"];
+pub(crate) const EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "webp", "gif", "tif", "tiff"];
 
 pub fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
     if let WindowEvent::DragDrop(DragDropEvent::Drop { paths, .. }) = event {
@@ -63,15 +63,15 @@ pub fn finder_open(app: &tauri::AppHandle, path: PathBuf) {
     let _ = app.emit("image-dropped", ());
 }
 
-fn launch_path(_gallery: &Gallery) -> Option<PathBuf> {
+fn launch_paths(_gallery: &Gallery) -> Result<Vec<PathBuf>, String> {
     #[cfg(target_os = "macos")]
     if let Ok(mut finder) = _gallery.finder.lock() {
         finder.ready = true;
         if let Some(path) = finder.pending.take() {
-            return Some(path);
+            return Ok(vec![path]);
         }
     }
-    std::env::args_os().nth(1).map(PathBuf::from)
+    crate::cli::expand(std::env::args_os().skip(1))
 }
 
 // Entry zero is always the user's selection. Natural ordering is done in core.
@@ -107,9 +107,15 @@ pub async fn open_gallery(
     source: &str,
     active: Option<u64>,
 ) -> Result<Option<Listing>, String> {
-    let selected = match source {
-        "launch" => launch_path(&state),
-        "drop" => state.dropped.lock().map_err(|_| "読込エラー")?.take(),
+    let mut paths = match source {
+        "launch" => launch_paths(&state)?,
+        "drop" => state
+            .dropped
+            .lock()
+            .map_err(|_| "読込エラー")?
+            .take()
+            .into_iter()
+            .collect(),
         "dialog" => window
             .dialog()
             .file()
@@ -118,17 +124,23 @@ pub async fn open_gallery(
             .add_filter("画像", EXTENSIONS)
             .blocking_pick_file()
             .map(|file| file.into_path().map_err(|e| e.to_string()))
-            .transpose()?,
+            .transpose()?
+            .into_iter()
+            .collect(),
         _ => return Err("不明な操作です".into()),
     };
-    let Some(path) = selected else {
+    if paths.is_empty() {
         return Ok(None);
-    };
-    let path = std::path::absolute(path).map_err(|e| e.to_string())?;
-    if !path.is_file() {
-        return Err("画像ファイルが見つかりません".into());
     }
-    let paths = siblings(path);
+    for path in &mut paths {
+        *path = std::path::absolute(&*path).map_err(|e| e.to_string())?;
+        if !path.is_file() {
+            return Err("画像ファイルが見つかりません".into());
+        }
+    }
+    if paths.len() == 1 {
+        paths = siblings(paths.pop().unwrap());
+    }
     let names = paths.iter().map(|path| filename(path)).collect();
     let mut files = state.files.lock().map_err(|_| "読込エラー")?;
     // Keep the displayed folder usable if the newly selected image fails to decode.
@@ -173,7 +185,7 @@ mod tests {
         let gallery = Gallery::default();
         let file = PathBuf::from("/tmp/絵 1.png");
         gallery.finder.lock().unwrap().pending = Some(file.clone());
-        assert_eq!(launch_path(&gallery), Some(file));
+        assert_eq!(launch_paths(&gallery).unwrap(), vec![file]);
         let finder = gallery.finder.lock().unwrap();
         assert!(finder.ready && finder.pending.is_none());
     }

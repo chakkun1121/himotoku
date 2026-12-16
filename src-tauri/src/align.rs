@@ -145,6 +145,34 @@ fn estimate(left: &GrayImage, right: &GrayImage, band: Band) -> (u32, i32) {
     (best.1, best.2)
 }
 
+#[derive(Default)]
+pub(crate) struct Matcher {
+    previous: Option<(GrayImage, Band)>,
+}
+
+impl Matcher {
+    pub fn push(
+        &mut self,
+        image: &crate::raster::Pixels,
+        height: u32,
+    ) -> Result<Option<(u32, i32)>, String> {
+        let small = image.read(|view| thumbnail(view, 400))?;
+        let band = Band::detect(&small);
+        let seam = if let Some((right, other)) = self.previous.take() {
+            let scale = height as f64 / 400.;
+            let (w, dy) = estimate(&small, &right, band.common(other));
+            Some((
+                (w as f64 * scale).round() as u32,
+                (dy as f64 * scale).round() as i32,
+            ))
+        } else {
+            None
+        };
+        self.previous = Some((small, band));
+        Ok(seam)
+    }
+}
+
 #[tauri::command]
 pub fn cancel_align(state: tauri::State<'_, Alignment>) {
     state.0.fetch_add(1, Ordering::Relaxed);
@@ -162,7 +190,7 @@ pub async fn align(
         let gallery = app.state::<Gallery>();
         let cache = app.state::<Cache>();
         let state = app.state::<Alignment>();
-        let mut previous = None;
+        let mut matcher = Matcher::default();
         let mut sizes = Vec::new();
         let mut seams = Vec::new();
         for source in sources {
@@ -174,17 +202,9 @@ pub async fn align(
             if state.0.load(Ordering::Relaxed) != generation {
                 return Ok(None);
             }
-            let small = image.read(|view| thumbnail(view, 400))?;
-            let band = Band::detect(&small);
-            if let Some((right, other)) = previous {
-                let scale = sizes[0].1 as f64 / 400.;
-                let (w, dy) = estimate(&small, &right, band.common(other));
-                seams.push((
-                    (w as f64 * scale).round() as u32,
-                    (dy as f64 * scale).round() as i32,
-                ));
+            if let Some(seam) = matcher.push(&image, sizes[0].1)? {
+                seams.push(seam);
             }
-            previous = Some((small, band));
             progress.send(sizes.len()).map_err(|e| e.to_string())?;
         }
         Ok(Some(Aligned { sizes, seams }))
