@@ -68,7 +68,7 @@ jobs:
             ~/.gradle/wrapper/dists
           key: cargo-v2-${{ matrix.platform }}-${{ hashFiles('src-tauri/Cargo.lock') }}
           restore-keys: cargo-v2-${{ matrix.platform }}-
-      - run: node scripts/version.mjs "$GITHUB_RUN_NUMBER"
+      - run: node scripts/version.mjs "${{ github.run_number }}"
       - name: Install Linux build dependencies
         if: startsWith(matrix.platform, 'linux-')
         run: |
@@ -130,7 +130,7 @@ jobs:
         with:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
-      - run: node scripts/version.mjs "$GITHUB_RUN_NUMBER"
+      - run: node scripts/version.mjs "${{ github.run_number }}"
       - name: Test and package PWA
         run: |
           bun test

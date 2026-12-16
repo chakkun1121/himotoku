@@ -1,0 +1,35 @@
+name: Verify Windows package for v0.1.15
+on:
+  push:
+    branches: [dev]
+    paths: [.github/workflows/windows-recovery.yml, scripts/windows.ps1]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            src-tauri/target/release
+            !src-tauri/target/release/bundle/**
+          key: cargo-v2-windows-x64-${{ hashFiles('src-tauri/Cargo.lock') }}
+      - run: node scripts/version.mjs 19
+      - run: ./scripts/windows.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-x64
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 2
