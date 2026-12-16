@@ -14,6 +14,8 @@ trap 'adb exec-out screencap -p >emulator-results/last.png || true; adb logcat -
 timeout 240 adb wait-for-device
 timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
 adb shell input keyevent 82
+# A fresh AVD shows the Android immersive tutorial above the app on first use.
+adb shell settings put secure immersive_mode_confirmations confirmed
 apk=$(find artifacts -name '*.apk' -print -quit)
 adb install -t "$apk"
 app=$(apkanalyzer manifest application-id "$apk")

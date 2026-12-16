@@ -43,6 +43,15 @@ try {
   await evaluate("document.querySelector('.fullscreen').click()")
   await wait(()=>evaluate("!!document.querySelector('.touch-fullscreen .collapsed')"))
   await delay(1600)
+  // Some system images show the tutorial despite the secure setting.
+  adb('shell','uiautomator','dump','/sdcard/himotoku-ui.xml')
+  const ui = adb('exec-out','cat','/sdcard/himotoku-ui.xml').toString()
+  const prompt = ui.match(/text="Got it"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/i)
+  if (prompt) {
+    const [,left,top,right,bottom] = prompt.map(Number)
+    adb('shell','input','tap',String(Math.floor((left+right)/2)),String(Math.floor((top+bottom)/2)))
+    await delay(800)
+  }
   const bounds = ()=>evaluate(`(()=>{
     const button = document.querySelector('.toggle').getBoundingClientRect()
     const rail = document.querySelector('nav').getBoundingClientRect()
@@ -63,7 +72,7 @@ try {
     assert.equal(rect.x,next.x)
     assert.equal(rect.y,next.y)
   }
-  adb('shell','input','keyevent','BACK')
+  adb('shell','input','keyevent','4')
   await wait(()=>evaluate("!document.querySelector('.touch-fullscreen') && document.querySelector('nav')?.hidden===false"))
   console.log('PASS: Android landscape, fullscreen, native taps and Back')
 } finally {
