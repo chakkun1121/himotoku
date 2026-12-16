@@ -47,6 +47,12 @@ class MainActivity : TauriActivity() {
         ViewCompat.requestApplyInsets(window.decorView)
     }
 
+    private val exitSettings = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            browser?.evaluateJavascript("window.dispatchEvent(new Event('himotoku-close-settings'))", null)
+        }
+    }
+
     private val exitFullscreen = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
             fullscreen(false)
@@ -64,6 +70,53 @@ class MainActivity : TauriActivity() {
     }
 
     private var pickerPort: WebMessagePort? = null
+    private var output: java.io.OutputStream? = null
+    private fun reply(value: String) {
+        browser?.post { pickerPort?.postMessage(WebMessage(value)) }
+    }
+    private val destination = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val uri = result.data?.data
+        if (result.resultCode != RESULT_OK || uri == null) reply("cancel")
+        else reader.execute {
+            try {
+                output = requireNotNull(contentResolver.openOutputStream(uri, "w")).buffered()
+                reply("ready")
+            } catch (_: Exception) { reply("error") }
+        }
+    }
+    private fun saveMessage(data: String) {
+        if (data.startsWith("save:")) {
+            val ext = data.removePrefix("save:")
+            val mime = when (ext) {
+                "png", "webp" -> "image/$ext"
+                "jpg" -> "image/jpeg"
+                "pdf" -> "application/pdf"
+                else -> return reply("error")
+            }
+            try {
+                destination.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    setType(mime)
+                    putExtra(Intent.EXTRA_TITLE, "himotoku.$ext")
+                })
+            } catch (_: Exception) { reply("error") }
+            return
+        }
+        reader.execute {
+            try {
+                when {
+                    data.startsWith("write:") -> requireNotNull(output).write(Base64.decode(data.substring(6), Base64.NO_WRAP))
+                    data == "finish" || data == "abort" -> {
+                        val stream = output
+                        output = null
+                        stream?.close()
+                    }
+                    else -> error("Unknown save command")
+                }
+                reply("ok")
+            } catch (_: Exception) { reply("error") }
+        }
+    }
     private val picker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         pending = uris.filter { it.scheme == "content" && it.authority != "$packageName.fileprovider" }
         deliver()
@@ -76,6 +129,7 @@ class MainActivity : TauriActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         onBackPressedDispatcher.addCallback(this, exitFullscreen)
+        onBackPressedDispatcher.addCallback(this, exitSettings)
         updateOrientation()
         // In fullscreen the canvas can reach the edges. Only interactive controls
         // need to avoid the cutout, transient system bars and gesture areas.
@@ -157,6 +211,9 @@ class MainActivity : TauriActivity() {
                             "open" -> picker.launch(arrayOf(__MIME_TYPES__))
                             "fullscreen" -> fullscreen(true)
                             "windowed" -> fullscreen(false)
+                            "settings" -> exitSettings.isEnabled = true
+                            "viewer" -> exitSettings.isEnabled = false
+                            else -> message.data?.let { saveMessage(it) }
                         }
                     }
                 })
@@ -237,7 +294,9 @@ class MainActivity : TauriActivity() {
 
     override fun onDestroy() {
         pickerPort?.close()
+        pickerPort = null
         browser = null
+        runCatching { output?.close() }
         reader.shutdownNow()
         super.onDestroy()
     }

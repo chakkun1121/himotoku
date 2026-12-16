@@ -1,12 +1,12 @@
 import {
   createElement, type IconNode, X, Square, Copy, Minus, FolderOpen, ChevronLeft, ChevronRight,
-  Maximize, Minimize, Scan, ChevronsRight, GalleryHorizontal, Pencil, SlidersVertical, Save, Printer, Settings, Moon, Sun, CircleHelp
+  Maximize, Minimize, Scan, ChevronsRight, GalleryHorizontal, Pencil, Check, SlidersVertical, Save, Printer, Settings, Moon, Sun, CircleHelp
 } from 'lucide'
 import type { BackendAdapter } from '../core'
 
 const icons = {
   fullscreen: Maximize, open: FolderOpen, next: ChevronLeft, prev: ChevronRight, reset: Scan, combine: GalleryHorizontal,
-  editing: Pencil, adjustments: SlidersVertical, saving: Save, printing: Printer, remote: null, settings: Settings, theme: Moon,
+  confirmEdit: Check, saveEdit: Save, cancelEdit: X, editing: Pencil, adjustments: SlidersVertical, saving: Save, printing: Printer, remote: null, settings: Settings, theme: Moon,
   help: CircleHelp, close: X, maximize: Square, minimize: Minus
 }
 

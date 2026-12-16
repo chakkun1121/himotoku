@@ -1,4 +1,3 @@
-import { version } from "../package.json"
 import { isTauri, invoke } from "@tauri-apps/api/core"
 import { TauriDesktopAdapter } from "./adapters/desktop"
 import { getCurrentWindow } from '@tauri-apps/api/window'
@@ -28,7 +27,3 @@ mount(document.querySelector('main')!, backend, name => {
   document.title = name + ' — himotoku'
   if (target === 'desktop') void getCurrentWindow().setTitle(document.title).catch(console.error)
 })
-
-if (!native && import.meta.env.PROD && 'serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=' + version, { updateViaCache: 'none' }).catch(console.error)
-}

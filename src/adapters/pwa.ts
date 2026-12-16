@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
-import { nativeFiles } from '../../packages/file-launch/android'
+import { nativeFiles, saveDocument } from '../../packages/file-launch/android'
 import { nativeRaster } from './desktop'
 import type { Source } from '../../packages/core/raster'
 import type { BackendAdapter } from '../../packages/core'
@@ -9,6 +9,20 @@ import { BrowserFallbackAdapter } from './browser'
 export class FileAdapter extends BrowserFallbackAdapter {
   constructor(private readonly platform: Platform, private readonly host: Window = window) {
     super()
+  }
+
+  get browserHistory() { return this.platform === 'web' }
+  settingsPage(show: boolean) {
+    if (this.platform === 'android')
+      (this.host as Window & {imagePicker?:MessagePort}).imagePicker?.postMessage(show?'settings':'viewer')
+  }
+  get saveOnApply() { return this.platform === 'android' }
+
+  override async download(ext: string, data: AsyncIterable<Uint8Array>) {
+    if (this.platform !== 'android') return super.download(ext, data)
+    const port = (this.host as Window & {imagePicker?:MessagePort}).imagePicker
+    if (!port) throw new Error('保存先を選択できません')
+    return saveDocument(port, ext, data)
   }
 
   async setFullscreen(active:boolean) {

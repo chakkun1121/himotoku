@@ -1,30 +1,28 @@
 import { createHash } from 'node:crypto'
+import { mkdir } from 'node:fs/promises'
+
+// Only the Pages build has a guide. Tauri still boots the viewer at index.html.
+const app = (await Bun.file('dist/index.html').text()).replace('<head>',
+  '<head>\n  <base href="/">\n  <script defer src="/register.js"></script>')
+await mkdir('dist/app', {recursive:true})
+await Bun.write('dist/app/index.html', app)
+const font = Array.from(new Bun.Glob('*.ttf').scanSync('dist/assets')).find(name=>name.includes('衡山'))
+if (!font) throw Error('毛筆フォントが見つかりません')
+await Bun.write('dist/guide.css', (await Bun.file('pwa/guide.css').text()).replace('__FONT__', font))
+for (const name of ['index.html','register.js']) await Bun.write('dist/'+name, Bun.file('pwa/'+name))
 const files = (await Array.fromAsync(new Bun.Glob('**/*').scan({cwd:'dist',onlyFiles:true})))
-  .filter(file => file !== 'sw.js').sort()
-const hash = createHash('sha256')
-for (const file of files) hash.update(file).update(await Bun.file('dist/'+file).bytes())
-const key='himotoku-'+hash.digest('hex').slice(0,16)
-await Bun.write('dist/sw.js',`
-const version = '${key}'
-const assets = ${JSON.stringify(files.map(f=>'./'+f))}
-self.addEventListener('install', e => {
-  e.waitUntil(caches.open(version).then(cache => cache.addAll(assets)).then(() => self.skipWaiting()))
-})
-self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys
-    .filter(k => k.startsWith('himotoku-') && k !== version).map(k => caches.delete(k))))
-    .then(() => self.clients.claim()))
-})
-const acceptedTypes = ${JSON.stringify(Object.keys((await Bun.file('public/manifest.webmanifest').json()).file_handlers[0].accept))}
-${await Bun.file('packages/file-launch/share-worker.js').text()}
-self.addEventListener('fetch', e => {
-  const url = new URL(e.request.url)
-  if (e.request.method !== 'GET' || !url.href.startsWith(self.registration.scope)) return
-  if (e.request.mode === 'navigate') {
-    e.respondWith(fetch(e.request, {cache: 'no-cache'})
-      .catch(() => caches.open(version).then(cache => cache.match('./index.html'))))
-    return
-  }
-  e.respondWith(caches.open(version).then(cache => cache.match(e.request)).then(res => res || fetch(e.request)))
-})
-`)
+  .filter(file => file !== 'sw.js' && !file.endsWith('.sources')).sort()
+const assets = []
+for (const file of files) {
+  const digest = createHash('sha256').update(await Bun.file('dist/'+file).bytes()).digest('base64')
+  assets.push(['/'+file, 'sha256-'+digest])
+}
+const acceptedTypes = Object.keys((await Bun.file('public/manifest.webmanifest').json()).file_handlers[0].accept)
+const body = [
+  'const assets = '+JSON.stringify(assets),
+  'const acceptedTypes = '+JSON.stringify(acceptedTypes),
+  await Bun.file('packages/file-launch/share-worker.js').text(),
+  await Bun.file('pwa/worker.js').text()
+].join('\n')
+const key='himotoku-'+createHash('sha256').update(body).digest('hex').slice(0,16)
+await Bun.write('dist/sw.js', "const version = '"+key+"'\n"+body)

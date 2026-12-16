@@ -147,6 +147,9 @@ jobs:
           bun test
           bun run build:pwa
           test -s dist/sw.js
+          test -s dist/app/index.html
+          grep -Fq 'href="/app/"' dist/index.html
+          node --check dist/sw.js
           test "$(jq -r .version dist/version.json)" = "$(node -p 'require("./package.json").version')"
       - uses: actions/upload-pages-artifact@v5
         with:

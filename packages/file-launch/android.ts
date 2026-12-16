@@ -37,3 +37,33 @@ export function receiveFiles(port: MessagePort) {
     }
   })
 }
+
+// Send one bounded chunk at a time. The Android picker replies only after the
+// document is open, and acknowledges the final close before we report success.
+export async function saveDocument(port: MessagePort, ext: string, data: AsyncIterable<Uint8Array>) {
+  if (port.onmessage) throw new Error('保存中です')
+  const exchange = (message: string) => new Promise<string>((resolve, reject) => {
+    port.onmessage = e => e.data === 'error' ? reject(new Error('保存できませんでした')) : resolve(e.data)
+    port.onmessageerror = () => reject(new Error('保存先との通信に失敗しました'))
+    port.postMessage(message)
+  })
+  let writing = false
+  try {
+    const reply = await exchange('save:' + ext)
+    if (reply === 'cancel') return false
+    if (reply !== 'ready') throw new Error('保存先を開けませんでした')
+    writing = true
+    for await (const chunk of data) {
+      for (let i = 0; i < chunk.length; i += 32768) {
+        const encoded = btoa(String.fromCharCode(...chunk.subarray(i, i + 32768)))
+        await exchange('write:' + encoded)
+      }
+    }
+    await exchange('finish')
+    writing = false
+    return true
+  } finally {
+    if (writing) await exchange('abort').catch(() => {})
+    port.onmessage = port.onmessageerror = null
+  }
+}

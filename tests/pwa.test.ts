@@ -5,6 +5,9 @@ import type { OpenedImage } from '../packages/core'
 test('PWA は一つのウィンドウで対応形式を受け取る', async () => {
   const manifest = await Bun.file('public/manifest.webmanifest').json()
   const [handler] = manifest.file_handlers
+  expect(manifest.id).toBe('./')
+  expect(manifest.scope).toBe('./')
+  expect(manifest.start_url).toBe('./app/')
   expect(handler.action).toBe(manifest.start_url)
   expect(handler.launch_type).toBe('single-client')
   expect(manifest.launch_handler.client_mode).toBe('focus-existing')
@@ -95,5 +98,22 @@ test('Android の PNG は本体を転送せずメタデータだけで受け取�
   const [file]=await result
   expect(nativeFiles.get(file)).toBe(native)
   expect(file.size).toBe(0)
+  port2.close()
+})
+
+test('Android の保存先選択をキャンセルした場合はデータを送らず、再試行時は分割して保存', async () => {
+  const {saveDocument} = await import('../packages/file-launch/android')
+  const {port1,port2}=new MessageChannel()
+  const messages:string[]=[]
+  port2.onmessage=event=>{
+    messages.push(event.data)
+    port2.postMessage(event.data==='save:png' ? messages.length===1?'cancel':'ready' : 'ok')
+  }
+  async function* bytes(){yield new Uint8Array(32769)}
+  expect(await saveDocument(port1,'png',bytes())).toBe(false)
+  expect(messages).toEqual(['save:png'])
+  expect(await saveDocument(port1,'png',bytes())).toBe(true)
+  expect(messages.map(v=>v.split(':')[0])).toEqual(['save','save','write','write','finish'])
+  port1.close()
   port2.close()
 })

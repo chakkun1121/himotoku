@@ -3,7 +3,7 @@
   "name": "ひもとく — 絵巻物ビューワー",
   "short_name": "ひもとく",
   "lang": "ja",
-  "start_url": "./",
+  "start_url": "./app/",
   "scope": "./",
   "display": "standalone",
   "background_color": "#fcfaf2",
@@ -20,7 +20,7 @@
   "launch_handler": { "client_mode": "focus-existing" },
   "file_handlers": [
     {
-      "action": "./",
+      "action": "./app/",
       "launch_type": "single-client",
       "accept": {
         "image/jpeg": [".jpg", ".jpeg"],

@@ -11,6 +11,7 @@ import { BrowserFallbackAdapter } from './browser'
 type Listing = { id: number, names: string[] }
 
 export class TauriDesktopAdapter extends BrowserFallbackAdapter {
+  readonly saveOnApply = true
   readonly windowControls = getCurrentWindow()
   private active?: number
   private listening?: Promise<() => void>

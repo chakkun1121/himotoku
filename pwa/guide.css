@@ -1,0 +1,57 @@
+/* 「紐解く絵巻物」の global.css、ja.css、SiteHeader と Layout から移植。
+   Tailwind の指定を静的ページ用の CSS に展開する。 */
+@font-face { font-family: Kouzan; src: url("/assets/__FONT__") format("truetype"); font-display: swap }
+:root {
+  --color-washi: #fcfaf2;
+  --color-washi-border: #d1c8b4;
+  --color-sumi: #2b2b2b;
+  --color-ink-dark: #3b2f2f;
+  --color-enji: #8c3a3a;
+  --color-enji-dark: #6b2c2c;
+  --color-emaki-bg: #d5c5a6;
+}
+* { margin: 0; box-sizing: border-box }
+html, body {
+  width: 100%; height: 100dvh; writing-mode: vertical-rl; text-orientation: upright;
+  overflow-y: hidden; overflow-x: auto; background-color: var(--color-emaki-bg);
+  color: var(--color-sumi); font: 110% Kouzan, serif;
+}
+body, header, main, section { display: flex; flex-direction: column; flex: none }
+header {
+  flex-direction: row; align-items: center; justify-content: space-between;
+  padding: clamp(12px, 3vh, 32px) clamp(12px, 2vw, 24px);
+  border-left: 2px solid #3b2a1e; color: #3b2a1e; gap: 1em;
+}
+h1 { font-size: clamp(21px, 5vh, 34px); letter-spacing: .18em }
+a { color: var(--color-enji); text-underline-offset: .23em }
+a:hover { color: var(--color-enji-dark) }
+header a { font-size: clamp(14px, 2.6vh, 19px) }
+main {
+  min-width: calc(100vw - 50px); background: var(--color-washi);
+  padding: clamp(16px, 6dvh, 60px) clamp(20px, 4vw, 60px);
+  gap: clamp(42px, 6vw, 110px); justify-content: space-evenly;
+  line-height: 2; letter-spacing: .05em; font-size: clamp(17px, 2.7dvh, 22px);
+}
+section { gap: 1em; max-height: 33em; align-self: center; height: 100% }
+h2 { border-right: 2px solid var(--color-enji); padding: .55em .18em; font-size: 1.28em; color: var(--color-ink-dark); letter-spacing: .1em }
+p { text-indent: 1em }
+.intro { justify-content: center; gap: clamp(14px, 2vw, 32px) }
+.intro h2 { font-size: clamp(32px, min(5.7dvh, 10vw), 58px); line-height: 1.38; border: 0; padding: 0 }
+.open {
+  align-self: flex-start; padding: 1.1em .34em; white-space: nowrap; margin-top: 1em;
+  color: var(--color-washi); background: var(--color-enji); font-size: 1.22em;
+  text-decoration: none; letter-spacing: .14em; outline: 1px solid #fcfaf299; outline-offset: -5px;
+  box-shadow: 0 3px 10px #39231122; border-radius: 3px;
+}
+.open:hover { background: var(--color-enji-dark); color: white }
+.open:focus-visible { box-shadow: 0 0 0 3px var(--color-ink-dark) }
+@media (max-height: 500px) {
+  .intro p { display: none }
+  .intro h2 { font-size: min(9dvh, 38px) }
+  header { padding: 10px; gap: 0 }
+}
+@media (max-width: 420px) {
+  .intro p { font-size: min(5vw, 19px) }
+  .intro .open { font-size: min(6vw, 23px) }
+  main { padding-right: 14px }
+}

@@ -45,16 +45,29 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     </nav>
     </div>
     ${editDrawers}
-    <aside class="options" hidden>
-      <label>絵巻の縦横比<input class="threshold" type="text" inputmode="decimal" value="8"></label>
-      <button class="apply"><span>適用</span></button>
-      <label><input type="checkbox" class="show-minimap">ミニマップ</label>
-      <label><input type="checkbox" class="show-scrollbar">スクロールバー</label>
-      <button class="fit"><span>全体表示</span></button>
-      <button class="mark"><span>記す</span></button>
-      <button class="restore"><span>栞へ</span></button>
-      <small class="build-label"></small>
-    </aside>
+    <section class="options" aria-label="設定" hidden>
+      <header><button class="back"><span>戻る</span></button><h2>設定</h2></header>
+      <div class="settings-body">
+        <section>
+          <h3>絵巻の表示</h3>
+          <label><input type="checkbox" class="show-minimap">ミニマップ</label>
+          <label><input type="checkbox" class="show-scrollbar">スクロールバー</label>
+          <small>絵巻物モードのときに表示します。</small>
+        </section>
+        <section>
+          <h3>絵巻の判定</h3>
+          <div><label>横幅と高さの比<input class="threshold" type="text" inputmode="decimal" value="8"></label>
+          <button class="apply"><span>適用</span></button></div>
+        </section>
+        <section class="reading-options">
+          <h3>鑑賞</h3>
+          <button class="fit"><span>全体表示</span></button>
+          <button class="mark"><span>栞を記す</span></button>
+          <button class="restore"><span>栞へ</span></button>
+        </section>
+        <small class="build-label"></small>
+      </div>
+    </section>
     <aside class="guide" hidden>左矢印で進む・右矢印で戻る<br>単体画像は上で拡大・下で縮小<br>絵巻は下で進む・上で戻る<br>紙をつかんで移動<br>＋と－または二本指で拡大・縮小<br>０で全体表示<br>空白キーで進む<br>Ｆ１１で全画面表示<br>初期表示に戻るにはＨｏｍｅ</aside>
     <div class="loading" role="status" hidden></div>
     <output></output>
@@ -158,24 +171,56 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     toolbar.picture(current.name, view.isScroll)
     resize()
   }
-  function closeOptions() {
-    editor.close()
-    options.hidden = true
-    get('.settings').setAttribute('aria-expanded','false')
-  }
-  get('.settings').onclick = () => {
+  const settings = get('.settings')
+  const back = get('.options .back')
+  function settingsPage(show: boolean) {
+    if (show === !options.hidden) return
+    stop()
     editor.close()
     help.hidden = true
     get('.help').setAttribute('aria-expanded','false')
-    options.hidden = !options.hidden
-    get('.settings').setAttribute('aria-expanded', String(!options.hidden))
+    message.textContent = ''
+    options.hidden = !show
+    root.classList.toggle('settings-page',show)
+    settings.setAttribute('aria-expanded',String(show))
+    backend.settingsPage?.(show)
+    if (show) {
+      threshold.value = localStorage.getItem('himotoku:threshold') || '8'
+      get('.reading-options').hidden = !view
+      get('.mark').hidden = get('.restore').hidden = !view?.isScroll
+      get('.settings-body').scrollLeft = 0
+      back.focus({preventScroll:true})
+    } else settings.focus({preventScroll:true})
+  }
+  function closeOptions() {
+    editor.close()
+    if (options.hidden) return
+    settingsPage(false)
+    if (backend.browserHistory && history.state?.himotokuSettings) history.back()
+  }
+  back.onclick = closeOptions
+  settings.onclick = () => {
+    if (backend.browserHistory) history.pushState({himotokuSettings:true}, '', '#settings')
+    settingsPage(true)
+  }
+  window.addEventListener('himotoku-close-settings', closeOptions, {signal})
+  if (backend.browserHistory) {
+    window.addEventListener('popstate', () => settingsPage(!!history.state?.himotokuSettings), {signal})
+    if (history.state?.himotokuSettings) settingsPage(true)
+  }
+  get('.settings-body').onwheel = e => {
+    if (e.ctrlKey || e.metaKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return
+    e.preventDefault()
+    get('.settings-body').scrollLeft -= e.deltaY * (e.deltaMode === 1 ? 16 : 1)
   }
   get('.apply').onclick = () => {
     const value = Number(threshold.value)
     if (!Number.isFinite(value) || value <= 0) { message.textContent = '正の数を入力してください'; return }
+    const changeMode = view && !editor.image.layers && !editor.image.remote &&
+      view.isScroll !== (view.aspect >= value)
     localStorage.setItem('himotoku:threshold', String(value))
     message.textContent = ''
-    reset()
+    if (changeMode) reset()
     closeOptions()
   }
   const markKey = () => ['himotoku',current?.name,current?.image.naturalWidth,current?.image.naturalHeight].join(':')
@@ -351,6 +396,10 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     draw()
   }
   window.addEventListener('keydown', e => {
+    if (!options.hidden) {
+      if (e.key === 'Escape') { e.preventDefault(); closeOptions() }
+      return
+    }
     if (e.target instanceof HTMLInputElement) return
     if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return
     if(e.key==='F11' || (fullscreen && e.key==='Escape')) {

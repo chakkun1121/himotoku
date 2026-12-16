@@ -28,6 +28,9 @@ export class Gallery {
 }
 
 export interface BackendAdapter {
+  readonly saveOnApply?: boolean
+  readonly browserHistory?: boolean
+  settingsPage?(show:boolean): void
   setFullscreen?(enabled:boolean): Promise<void>
   windowControls?: {
     isFullscreen(): Promise<boolean>

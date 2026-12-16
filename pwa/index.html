@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#fcfaf2">
+  <meta name="description" content="ひもとくは、長い絵巻を右から左へ手繰りながら鑑賞する画像ビューアーです。端末の画像や美術館の公開資料を開いて、場面の切り出しや印刷もできます。">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/tauri-192.png">
+  <link rel="stylesheet" href="/guide.css">
+  <title>ひもとく｜絵巻物ビューワー</title>
+  <script>
+    // Installed copies of the original manifest still launch at the site root.
+    if (matchMedia('(display-mode: standalone)').matches || navigator.standalone ||
+        new URLSearchParams(location.search).has('share')) location.replace('/app/' + location.search)
+  </script>
+  <script defer src="/register.js"></script>
+</head>
+<body>
+  <header><h1>ひもとく</h1><a href="https://emakimono.chakkun1121.com/">紐解く絵巻物</a></header>
+  <main>
+    <section class="intro">
+      <h2>右から左へ、<br>絵巻を手繰る。</h2>
+      <p>巻頭から少しずつ、絵の続きをひらく。<br>「ひもとく」は、絵巻物のための画像ビューワーです。</p>
+      <a class="open" href="/app/">アプリを開く</a>
+    </section>
+    <section>
+      <h2>一、鑑賞する</h2>
+      <p>「絵巻を開く」で端末の画像を選びます。絵をつかんで右へ引くと、左の場面が現れます。マウスのホイールを下に回しても進めます。</p>
+      <p>歯車から、絵巻全体を見渡せるミニマップやスクロールバーを表示できます。</p>
+    </section>
+    <section>
+      <h2>二、場面を切り出す</h2>
+      <p>鉛筆を押し、「範囲指定」で残したい場面を囲みます。チェックで適用し、保存ボタンから別の画像に書き出せます。</p>
+      <p>絵巻を紙に再現するなら、印刷ボタンから用紙に合わせて分割した印刷用の文書を作れます。</p>
+    </section>
+    <section>
+      <h2>三、手元に置く</h2>
+      <p>ブラウザーのメニューからインストールするか、ホーム画面に追加できます。初回の読み込みが済めば、通信のない場所でも端末の画像を開けます。</p>
+      <p><a href="https://github.com/chakkun1121/himotoku/releases/latest">各端末向けのアプリ</a>　<a href="https://github.com/chakkun1121/himotoku#readme">使い方と導入手順</a></p>
+    </section>
+  </main>
+  <script>
+    document.body.addEventListener('wheel', e => {
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+      e.preventDefault()
+      document.body.scrollBy({left: -e.deltaY * (e.deltaMode === 1 ? 16 : 1)})
+    }, {passive: false})
+  </script>
+</body>
+</html>

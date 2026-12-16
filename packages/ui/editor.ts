@@ -8,7 +8,7 @@ import type { TilePainter } from './tiles'
 const button = (key: string, label: string) => `<button class="${key}"><span>${label}</span></button>`
 const number = (key: string, label: string) => `<label>${label}<input class="${key}" inputmode="decimal" value="0"></label>`
 
-export const editTools = button('combine','連結')+button('editing','編集モード')+button('adjustments','編集道具')+button('saving','保存')+button('printing','印刷')+button('remote','IIIF')
+export const editTools = button('combine','連結')+button('editing','編集モード')+button('adjustments','編集道具')+button('confirmEdit','適用')+button('saveEdit','保存')+button('cancelEdit','キャンセル')+button('saving','保存')+button('printing','印刷')+button('remote','IIIF')
 export const editDrawers = `
 <aside class="drawer remote-panel" hidden>
   <label>画像情報・目録<input type="url" class="address" placeholder="https://…" spellcheck="false"></label>
@@ -71,14 +71,65 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
       try { await run() } catch (e) { message.textContent = String(e) }
     }
   }
+  let before: { image: Raster, edit: Edit, zoom: number, offset: number, top: number } | undefined
+  let committing = false
+  el('confirmEdit').hidden = !!backend.saveOnApply
+  el('saveEdit').hidden = !backend.saveOnApply
   setEditing(false)
   bind('editing', () => {
-    const enter = !root.classList.contains('edit-mode')
+    const v = viewport()
+    if (!v || before) return
     closeOthers()
     cancel()
-    setEditing(enter)
-    el('adjustments-panel').hidden = !enter
+    before = {image, edit: {...edit}, zoom: v.zoom, offset: v.offset, top: v.top}
+    setEditing(true)
+    el('adjustments-panel').hidden = false
     draw()
+  })
+  function finish(restore: boolean) {
+    const old = before
+    if (!old) return
+    before = undefined
+    version++
+    cancel()
+    close()
+    setEditing(false)
+    if (restore) {
+      image = old.image
+      edit = old.edit
+      sync()
+      if (image.seams?.length) {
+        input('pair').value = '1'
+        updatePair()
+      }
+      reset()
+      const v = viewport()!
+      v.zoom = old.zoom
+      v.offset = old.offset
+      v.top = old.top
+      v.move(0)
+    }
+    draw()
+  }
+  function discard() { if (!committing) finish(true) }
+  bind('cancelEdit', discard)
+  bind('confirmEdit', () => finish(false))
+  bind('saveEdit', async () => {
+    if (committing || !before) return
+    const session = before
+    committing = true
+    const controls = ['saveEdit','cancelEdit','adjustments'].map(name => el(name) as HTMLButtonElement)
+    for (const button of controls) button.disabled = true
+    cancel()
+    try {
+      if (await save({...edit}) && before === session) {
+        finish(false)
+        message.textContent = '保存しました'
+      }
+    } finally {
+      committing = false
+      for (const button of controls) button.disabled = false
+    }
   })
   for (const name of panels) bind(name, () => {
     const panel = el(name+'-panel')
@@ -99,6 +150,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
   }
   function setImage(value: Raster) {
     version++
+    before = undefined
     image = value
     edit = original(image)
     cancel()
@@ -247,15 +299,16 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
       done=await backend.download(format,(async function*(){yield bytes})())
     }
     if (id === version) message.textContent = done ? '保存しました' : ''
+    return done && id === version
   }
-  bind('all', () => save(edit))
+  bind('all', async () => { await save(edit) })
   function point(p: Point) {
     const v = viewport()!
     return { x:(p.x-v.x)*edit.w/v.w, y:(p.y-v.y)*edit.h/v.h }
   }
-  bind('visible', () => {
+  bind('visible', async () => {
     const v = viewport()!
-    return save(selection(edit,point({x:0,y:0}),point({x:v.width,y:v.height})))
+    await save(selection(edit,point({x:0,y:0}),point({x:v.width,y:v.height})))
   })
   for (const name of ['crop','scene','level']) bind(name, () => {
     cancel()
@@ -333,5 +386,5 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
   return { close() {
     close()
     if (mode) { cancel(); draw() }
-  }, exitEditing() { cancel(); setEditing(false) }, load, pointer, paint, interruptSelection, get image(){return image}, get edit(){return edit} }
+  }, exitEditing: discard, load, pointer, paint, interruptSelection, get image(){return image}, get edit(){return edit} }
 }

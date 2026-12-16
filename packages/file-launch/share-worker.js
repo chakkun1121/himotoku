@@ -17,7 +17,7 @@ self.addEventListener('fetch', e => {
     e.respondWith(e.request.formData().then(form => {
       const files = form.getAll('images').filter(f => f instanceof File && acceptedTypes.includes(f.type))
       shares.set(id, {files, finish})
-      return Response.redirect(self.registration.scope + '?share=' + id, 303)
+      return Response.redirect(self.registration.scope + 'app/?share=' + id, 303)
     }))
     return
   }

@@ -33,6 +33,7 @@ jobs:
       - name: Build Android ARM64 with the runner's SDK and NDK
         run: |
           python3 tests/android_manifest.py
+          bun test tests/pwa.test.ts
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export NDK_HOME="$ANDROID_NDK_HOME"
           set -o pipefail
