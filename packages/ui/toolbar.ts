@@ -54,12 +54,14 @@ export function setupToolbar(nav: HTMLElement, controls: BackendAdapter['windowC
     button('close').onclick = () => controls.close().catch(console.error)
     button('minimize').onclick = () => controls.minimize().catch(console.error)
     button('maximize').onclick = maximize
-    handle.onmousedown = e => {
-      if (e.button !== 0) return
+    // Include the empty rail around the filename, but leave the buttons and scrollbar alone.
+    nav.addEventListener('mousedown', e => {
+      if (e.button !== 0 || !(e.target instanceof Element) || e.target.closest('button')) return
+      if (e.target !== nav && e.target !== handle) return
       e.preventDefault()
       if (e.detail === 2) void maximize()
       else void controls.startDragging().catch(console.error)
-    }
+    }, { signal })
     let last: boolean | undefined
     async function update() {
       const full = await controls!.isMaximized()
