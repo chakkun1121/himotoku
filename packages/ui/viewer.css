@@ -362,3 +362,36 @@
 @media (max-width: 420px) {
   .himotoku .options { height: 94%; padding: 10px; font-size: 17px }
 }
+
+/* Keep vertical writing, but use the space between the toolbar and the bottom controls. */
+@media (orientation: portrait) and (max-width: 600px) {
+  .himotoku .cover { left: calc((100% - var(--tool-width, 42px)) / 2) }
+  .himotoku:has(> output:not(:empty)) { --status-space: 48px }
+  .himotoku aside:is(.drawer,.options,.guide) {
+    --panel-bottom: calc(var(--dock-height, 0px) + var(--status-space, 0px));
+    --panel-space: calc(100% - var(--panel-bottom) - 16px);
+    right: calc(var(--tool-width, 42px) + 6px);
+    max-width: calc(100% - var(--tool-width, 42px) - 12px);
+    top: calc((100% - var(--panel-bottom)) / 2);
+    max-height: var(--panel-space);
+    padding: 8px;
+    font-size: clamp(16px, 4.4vw, 18px);
+    line-height: 1.5;
+    scrollbar-width: thin;
+    overscroll-behavior: contain;
+    z-index: 2;
+  }
+  .himotoku aside:is(.options,.drawer) {
+    height: min(660px, var(--panel-space));
+    align-content: flex-start;
+    align-items: center;
+    gap: 5px;
+  }
+  .himotoku aside button { margin: 0 }
+  .himotoku aside.guide:not([hidden]) {
+    height: min(26em, var(--panel-space));
+    line-height: 1.4;
+  }
+  .himotoku .drawer input.address { height: min(40dvh, 320px) }
+  .himotoku .tool-hint { display: none }
+}
