@@ -22,6 +22,12 @@ export const editDrawers = `
 <aside class="drawer combine-panel" hidden>
   ${button('plain','並べる')}${button('align','重なり補正')}${button('separate','解除')}
 </aside>
+<dialog class="alignDialog" aria-label="重なり補正">
+  <strong>重なり補正</strong>
+  <section class="alignInfo">処理に時間がかかります。上下の目盛りは自動で照合から外し、画像には残します。</section>
+  <section class="alignStatus" role="status"></section>
+  ${button('alignStart','開始')}${button('alignCancel','キャンセル')}
+</dialog>
 <aside class="drawer adjustments-panel" hidden>
   ${button('level','二点水平')}${number('degrees','角度')}
   <input type="range" class="angle" min="-5" max="5" step="0.01" value="0" aria-label="微調整">
@@ -170,20 +176,64 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     if (image.seams?.length) updatePair()
     close()
   }
+  const dialog = el('alignDialog') as HTMLDialogElement
+  const status = el('alignStatus')
+  const stop = el('alignCancel') as HTMLButtonElement
+  let running: AbortController | undefined
   function load(value: OpenedImage) {
+    running?.abort()
+    running = undefined
+    dialog.close()
     opened = value
     setImage(value.image)
   }
-  async function combine(align: boolean) {
+  bind('plain', async () => {
     const id = version
-    message.textContent = align ? '継ぎ目を計算中' : '連結中'
-    const joined = await backend.join!(opened, align)
-    if (id !== version) return
+    message.textContent = '連結中'
+    const joined = await backend.join!(opened)
+    if (id !== version || !joined) return
     setImage(joined)
     reset()
+  })
+  bind('align', () => {
+    close()
+    el('alignInfo').hidden = el('alignStart').hidden = stop.disabled = false
+    status.textContent = '対象　'+opened.gallery!.names.length+'枚'
+    dialog.showModal()
+  })
+  function cancelAlignment() {
+    if (!running) return dialog.close()
+    stop.disabled = true
+    status.textContent = '中止中'
+    running.abort()
   }
-  bind('plain', () => combine(false))
-  bind('align', () => combine(true))
+  bind('alignCancel', cancelAlignment)
+  dialog.oncancel = e => { e.preventDefault(); cancelAlignment() }
+  bind('alignStart', async () => {
+    if (running) return
+    const controller = running = new AbortController()
+    const total = opened.gallery!.names.length
+    const progress = (done: number) => {
+      if (controller === running && !controller.signal.aborted)
+        status.textContent = '照合中　'+done+'／'+total+'枚'
+    }
+    el('alignStart').hidden = el('alignInfo').hidden = true
+    stop.focus()
+    progress(0)
+    try {
+      const joined = await backend.join!(opened,{signal:controller.signal,progress})
+      if (!joined || controller.signal.aborted) return
+      setImage(joined)
+      reset()
+    } catch (error) {
+      if (!controller.signal.aborted) throw error
+    } finally {
+      if (running === controller) {
+        running = undefined
+        dialog.close()
+      }
+    }
+  })
   bind('separate', () => { setImage(opened.image); reset() })
   function read(name: string) {
     const result = Number(input(name).value)
@@ -362,15 +412,18 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     ctx.rotate(edit.angle*Math.PI/180)
     ctx.translate(-cx,-cy)
     if (remote) painter.remote.paint(ctx,image)
-    else if (image.layers) {
-      for (const l of image.layers) {
+    else {
+      painter.beginFrame()
+      if (!image.layers) painter.paint(ctx,image)
+      else for (const l of image.layers) {
         ctx.save()
         ctx.translate(l.x,l.y)
         ctx.scale(l.w/l.image.naturalWidth,l.h/l.image.naturalHeight)
         painter.paint(ctx,l.image)
         ctx.restore()
       }
-    } else painter.paint(ctx,image)
+      painter.endFrame()
+    }
     ctx.restore()
     if (overview) return
     ctx.save()

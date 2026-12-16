@@ -122,8 +122,8 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   },open)
   const navigatorUI=navigation(root,draw,resize,stop,(context,v,p)=>editor.paint(context,v,p,true))
   function trim() {
-    if (!document.hidden && current?.image.remote) {
-      painter.remote.trim()
+    if (!document.hidden && current) {
+      painter.trim()
       navigatorUI.trim()
       return
     }
@@ -429,6 +429,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     if (offset!==view.offset || top!==view.top || oldZoom!==view.zoom) drawMotion()
   }
   window.addEventListener('keydown', e => {
+    if (root.querySelector('dialog[open]')) return
     if (!options.hidden) {
       if (e.key === 'Escape') { e.preventDefault(); closeOptions() }
       return

@@ -16,6 +16,8 @@ export class RemoteTiles {
   private direct?: CanvasRenderingContext2D
   private image?: Raster
   private transform = ''
+  private preview = false
+  private previous?: {matrix:DOMMatrix,width:number,height:number}
   private jobs = new Map<string,Job>()
   private pending = new Map<string,AbortController>()
   private cache = new Map<string,Tile>()
@@ -37,17 +39,7 @@ export class RemoteTiles {
       this.transform=transform
       this.jobs.clear()
       this.direct=direct?ctx:undefined
-      if (direct) {
-        if (this.buffer.width) this.buffer.width=0
-        ctx.save()
-        ctx.resetTransform()
-        ctx.clearRect(0,0,width,height)
-        ctx.restore()
-      } else {
-        if (this.buffer.width!==width) this.buffer.width=width
-        if (this.buffer.height!==height) this.buffer.height=height
-        this.buffer.getContext('2d')!.clearRect(0,0,width,height)
-      }
+      const ready: [Job,Tile][]=[]
       // Invert once for the entire scroll. Layers differ only by translation
       // and scale, so a page outside these bounds needs no matrix or tile list.
       const inv=m.inverse()
@@ -71,10 +63,33 @@ export class RemoteTiles {
           else {
             this.cache.delete(key)
             this.cache.set(key,tile)
-            this.blit(job,tile)
+            ready.push([job,tile])
           }
         }
       }
+      this.preview=false
+      if (direct) {
+        if (this.buffer.width) this.buffer.width=0
+        ctx.save()
+        ctx.resetTransform()
+        const prev=this.previous
+        if (this.jobs.size && prev && prev.width===width && prev.height===height) {
+          // Reproject only when exact tiles are missing. Copy also clears the
+          // newly exposed area. The browser snapshots self-draws before writing.
+          const sx=m.a/prev.matrix.a, sy=m.d/prev.matrix.d
+          this.preview=true
+          ctx.globalCompositeOperation='copy'
+          ctx.drawImage(ctx.canvas,m.e-prev.matrix.e*sx,m.f-prev.matrix.f*sy,width*sx,height*sy)
+        } else ctx.clearRect(0,0,width,height)
+        ctx.restore()
+        this.previous={matrix:m,width,height}
+      } else {
+        this.previous=undefined
+        if (this.buffer.width!==width) this.buffer.width=width
+        if (this.buffer.height!==height) this.buffer.height=height
+        this.buffer.getContext('2d')!.clearRect(0,0,width,height)
+      }
+      for (const [job,tile] of ready) this.blit(job,tile)
       for (const [key,controller] of this.pending)
         if (!this.jobs.has(key)) controller.abort()
       // Coalesce intermediate zoom levels, but keep loading during long pans.
@@ -104,7 +119,9 @@ export class RemoteTiles {
       const x=Math.round(m.a*r.x+m.e), y=Math.round(m.d*r.y+m.f)
       ctx.save()
       ctx.resetTransform()
-      ctx.drawImage(tile,x,y,Math.round(m.a*right+m.e)-x,Math.round(m.d*bottom+m.f)-y)
+      const w=Math.round(m.a*right+m.e)-x, h=Math.round(m.d*bottom+m.f)-y
+      if (this.preview) ctx.clearRect(x,y,w,h)
+      ctx.drawImage(tile,x,y,w,h)
       ctx.restore()
     } else {
       ctx.save()
@@ -168,6 +185,7 @@ export class RemoteTiles {
     this.frame=0
     this.image=undefined
     this.direct=undefined
+    this.previous=undefined
     this.jobs.clear()
     for (const c of this.pending.values()) c.abort()
     this.pending.clear()

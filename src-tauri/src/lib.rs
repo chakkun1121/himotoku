@@ -96,6 +96,7 @@ pub fn run() {
     let app = app
         .plugin(tauri_plugin_dialog::init())
         .manage(download::Download::default())
+        .manage(align::Alignment::default())
         .on_window_event(gallery::on_window_event)
         .invoke_handler(tauri::generate_handler![
             startup_image,
@@ -107,6 +108,7 @@ pub fn run() {
             raster::dimensions,
             edit::sizes,
             align::align,
+            align::cancel_align,
             edit::auto_trim,
             edit::export_scene,
             raster::tile

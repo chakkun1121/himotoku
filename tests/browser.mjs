@@ -1,3 +1,4 @@
+import { testAlignment } from './align-browser.mjs'
 import { testIIIF } from './iiif-browser.mjs'
 // Run against the production bundle on a fresh loopback origin. No external files
 // or remote releases are necessary, and the test never installs a package.
@@ -210,6 +211,7 @@ async function run() {
   await shown('.reading')
   assert.equal(page.url(),origin+'/app/')
   assert.match(await page.title(), /scroll\.png/)
+  await testAlignment(page)
   assert.deepEqual(errors,[])
   console.log('OK  オフラインでの共有画像の受け取りとファイル名表示')
 }

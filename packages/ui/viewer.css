@@ -485,3 +485,21 @@
   .himotoku .settings-body section { height: max-content; max-height: 100% }
   .himotoku .settings-body .build-label { align-self: flex-start }
 }
+
+.himotoku .alignDialog {
+  margin: auto;
+  padding: 1em;
+  border: 1px solid var(--edge);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: clamp(15px, 5dvh, 20px);
+  max-height: calc(100dvh - 16px);
+  max-width: calc(100vw - 16px);
+}
+.himotoku .alignDialog[open] { display: flex; flex-direction: column; gap: .6em; align-items: center }
+.himotoku .alignDialog::backdrop { background: #19130e80 }
+.himotoku .alignInfo { height: min(18em, 78dvh); line-height: 1.6 }
+.himotoku .alignStatus { font-family: NotoUI, Kouzan, serif }
+.himotoku .alignDialog button { height: auto; padding: .6em 0; border: 1px solid var(--edge) }
+.himotoku .alignStart { background: var(--red); color: var(--paper) }
+.himotoku .alignStart:hover { color: var(--paper); text-decoration: underline }

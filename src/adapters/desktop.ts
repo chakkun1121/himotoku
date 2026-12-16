@@ -6,7 +6,7 @@ import { join, original, type Edit, type Format } from '../../packages/core/edit
 import type { Region, Raster, Source } from '../../packages/core/raster'
 import { Channel, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
-import { Gallery, type OpenedImage, type BackendAdapter } from '../../packages/core'
+import { Gallery, type AlignmentOptions, type OpenedImage, type BackendAdapter } from '../../packages/core'
 import { BrowserFallbackAdapter } from './browser'
 
 type Listing = { id: number, names: string[] }
@@ -46,13 +46,23 @@ export class TauriDesktopAdapter extends BrowserFallbackAdapter {
     return opened
   }
 
-  async join(opened: OpenedImage, align: boolean) {
+  async join(opened: OpenedImage, alignment?: AlignmentOptions) {
     const id = opened.image.source!.id
     const sources = opened.gallery!.order.map(index => ({id, index}))
-    const sizes = await invoke<[number,number][]>('sizes',{sources})
-    const seams = align ? await invoke<[number,number][]>('align',{sources})
-      : sources.slice(1).map((): [number,number] => [0,0])
-    return join(sources.map((source,i) => raster(source,...sizes[i])),seams)
+    const build = (sizes: [number,number][], seams: [number,number][]) =>
+      join(sources.map((source,i) => raster(source,...sizes[i])),seams)
+    if (!alignment) return build(await invoke('sizes',{sources}),sources.slice(1).map(() => [0,0]))
+
+    const progress = new Channel<number>()
+    progress.onmessage = alignment.progress
+    const cancel = () => { void invoke('cancel_align').catch(console.error) }
+    alignment.signal.addEventListener('abort',cancel,{once:true})
+    try {
+      const result = await invoke<{sizes:[number,number][], seams:[number,number][]}|null>('align',{sources,progress})
+      if (result && !alignment.signal.aborted) return build(result.sizes,result.seams)
+    } finally {
+      alignment.signal.removeEventListener('abort',cancel)
+    }
   }
 
   trim(image: Raster) { return invoke<Edit>('auto_trim',{source:image.source}) }

@@ -93,7 +93,7 @@ export function navigation(root: HTMLElement, redraw: () => void, resize: () => 
       }
     },
     invalidate(){dirty=true},
-    trim(){painter.remote.trim()},
+    trim(){painter.trim()},
     clear(){painter.clear();dirty=true},
     dispose(){painter.dispose()}
   }

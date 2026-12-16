@@ -27,6 +27,8 @@ export class Gallery {
   }
 }
 
+export type AlignmentOptions = { signal: AbortSignal, progress: (completed: number) => void }
+
 export interface BackendAdapter {
   readonly saveOnApply?: boolean
   readonly browserHistory?: boolean
@@ -45,7 +47,7 @@ export interface BackendAdapter {
   download(ext: string, data: AsyncIterable<Uint8Array>): Promise<boolean>
   progress?: (percent: number) => void
   preview?: (packet: ArrayBuffer) => void
-  join?(image: OpenedImage, align: boolean): Promise<Raster>
+  join?(image: OpenedImage, alignment?: AlignmentOptions): Promise<Raster | undefined>
   trim?(image: Raster): Promise<Edit>
   save?(image: Raster, edit: Edit, format: Format, quality: number): Promise<boolean>
   onDrop?(callback: (load: () => Promise<OpenedImage | undefined>) => void): Promise<() => void>
