@@ -17,28 +17,28 @@ fetch() {
   gh release download "$tag" -p "$1"
   awk -v name="$1" '$2 == name' SHA256SUMS | sha256sum -c -
 }
-mapfile -t versions < <(awk '$2 ~ /^himotoku-dev_.*_amd64.deb$/ {split($2,a,"_");print a[2]}' SHA256SUMS)
+mapfile -t versions < <(awk '$2 ~ /^himotoku-beta_.*_amd64.deb$/ {split($2,a,"_");print a[2]}' SHA256SUMS)
 (( ${#versions[@]} <= 1 ))
 # The asset name uses SemVer. Debian control uses ~ for pre-releases.
 if (( ${#versions[@]} )); then
-  [[ ${versions[0]} =~ ^[0-9]+\.[0-9]+\.[0-9]+(-dev\.[1-9][0-9]*)?$ ]]
-  previous_dev=${versions[0]/-dev./~dev.}
+  [[ ${versions[0]} =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta\.[1-9][0-9]*$ ]]
+  previous_beta=${versions[0]/-/\~}
 fi
 case "$channel" in
   stable)
-    # A stable release retains the last dev snapshot, even on a patch release.
+    # A stable release retains the last beta, even on a patch release.
     if [[ ${#versions[@]} == 0 ]]; then
-      ! grep -q '  himotoku-dev_' SHA256SUMS || exit 1
+      ! grep -q '  himotoku-beta_' SHA256SUMS || exit 1
       exit 0
     fi
-    name=himotoku-dev
-    version=$previous_dev
+    name=himotoku-beta
+    version=$previous_beta
     ;;
-  dev)
+  beta)
     name=himotoku
     version=${tag#v}
     if [[ ${#versions[@]} != 0 ]]; then
-      dpkg --compare-versions "$(dpkg-deb -f "$dir"/himotoku-dev_*_amd64.deb Version)" gt "$previous_dev"
+      dpkg --compare-versions "$(dpkg-deb -f "$dir"/himotoku-beta_*_amd64.deb Version)" ge "$previous_beta"
     fi
     # Keep the verified old index for rollback. Preserve non-APT checksums.
     for f in Packages Packages.gz Release InRelease himotoku.sources; do fetch "$f"; done

@@ -20,8 +20,17 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
     update(file, /himotoku\/[0-9.]+/, 'himotoku/' + version)
   for (const file of ['src-tauri/Cargo.toml', 'src-tauri/Cargo.lock'])
     update(file, /name = "himotoku"\r?\nversion = "[0-9.]+"/, 'name = "himotoku"\nversion = "' + version + '"')
-  if (beta)
-    update('src-tauri/tauri.conf.json', /"identifier": "com\.chakkun1121\.himotoku"/, '"identifier": "com.chakkun1121.himotokubeta"')
+  if (beta) {
+    for (const file of ['src-tauri/tauri.conf.json', 'src-tauri/tauri.android.conf.json']) {
+      const config = JSON.parse(read(file))
+      if (file === 'src-tauri/tauri.conf.json') {
+        config.productName = 'himotoku-beta'
+        config.identifier = 'com.chakkun1121.himotokubeta'
+      }
+      config.app.windows[0].title = 'himotoku-beta'
+      writeFileSync(file, JSON.stringify(config, null, 2) + '\n')
+    }
+  }
   if (process.platform === 'win32')
     update('src-tauri/tauri.conf.json', /X11; Linux x86_64/, 'Windows NT 10.0; Win64; ' + (process.env.RUNNER_ARCH === 'ARM64' || process.arch === 'arm64' ? 'ARM64' : 'x64'))
   if (process.platform === 'darwin')

@@ -11,17 +11,14 @@ cd "$tmp"
 opts=(-o Dir::Etc::sourceparts="$tmp/sources" -o Dir::Etc::sourcelist=/dev/null
       -o Dir::State::lists="$tmp/lists" -o Dir::Cache="$tmp" -o Acquire::Languages=none)
 apt-get "${opts[@]}" update --error-on=any
-for name in himotoku himotoku-dev; do
+for name in himotoku himotoku-beta; do
   for arch in amd64 arm64; do
     apt-get "${opts[@]}" -o APT::Architecture="$arch" download "$name:$arch"
     cmp "${name}_"*"_${arch}.deb" "$dir/${name}_"*"_${arch}.deb"
-    if [[ $name == himotoku-dev ]]; then
+    if [[ $name == himotoku-beta ]]; then
       version=$(dpkg-deb -f "${name}_"*"_${arch}.deb" Version)
-      if [[ $version == *~dev.* ]]; then
-        [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+~dev\.[1-9][0-9]*$ ]]
-        dpkg --compare-versions "$version" gt 0.0.67
-        dpkg --compare-versions "$version" lt "${version%~dev.*}"
-      fi
+      [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+~beta\.[1-9][0-9]*$ ]]
+      dpkg --compare-versions "$version" lt "${version%~beta.*}"
     fi
   done
 done

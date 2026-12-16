@@ -1,3 +1,4 @@
+import build from '../public/version.json'
 import { isTauri, invoke } from "@tauri-apps/api/core"
 import { TauriDesktopAdapter } from "./adapters/desktop"
 import { listen } from '@tauri-apps/api/event'
@@ -28,6 +29,6 @@ if(target==='android'){
 }
 const backend = target === 'desktop' ? new TauriDesktopAdapter() : new FileAdapter(target)
 mount(document.querySelector('main')!, backend, name => {
-  document.title = name + ' — himotoku'
+  document.title = name + (build.channel==='beta' ? ' — himotoku-beta' : ' — himotoku')
   if (target === 'desktop') void getCurrentWindow().setTitle(document.title).catch(console.error)
 })

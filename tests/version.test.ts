@@ -50,6 +50,11 @@ test('正式版とベータ版で表示、アプリID、UA、Rust の版を一�
       expect(JSON.parse(read('package.json')).version).toBe(version)
       const config = JSON.parse(read('src-tauri/tauri.conf.json'))
       expect(config.version).toBe(version)
+      if (channel==='beta') {
+        expect(config.productName).toBe('himotoku-beta')
+        expect(config.app.windows[0].title).toBe('himotoku-beta')
+        expect(JSON.parse(read('src-tauri/tauri.android.conf.json')).app.windows[0].title).toBe('himotoku-beta')
+      }
       expect(config.identifier).toBe('com.chakkun1121.himotoku' + (channel==='beta' ? 'beta' : ''))
       expect(JSON.parse(read('src-tauri/tauri.android.conf.json')).app.windows[0].userAgent)
         .toEndWith('himotoku/' + version)

@@ -28,8 +28,8 @@ gpgv --keyring "$GNUPGHOME/public.gpg" InRelease || fail 'APT signature verifica
 
 if [[ "${2:-}" == --refresh ]]; then
   # merge-apt.sh authenticated the old checksums. Keep all unrelated assets unchanged.
-  awk '$2 !~ /^himotoku-dev_/ && $2 !~ /^(InRelease|Packages|Packages.gz|Release)$/' SHA256SUMS > SHA256SUMS.new
-  sha256sum -- himotoku-dev_*.deb InRelease Packages Packages.gz Release >> SHA256SUMS.new
+  awk '$2 !~ /^himotoku-(dev|beta)_/ && $2 !~ /^(InRelease|Packages|Packages.gz|Release)$/' SHA256SUMS > SHA256SUMS.new
+  sha256sum -- himotoku-beta_*.deb InRelease Packages Packages.gz Release >> SHA256SUMS.new
   mv SHA256SUMS.new SHA256SUMS
 elif [[ "$1" != --check && -f install.sh ]]; then
   sha256sum -- *.deb himotoku-winget.zip himotoku-macos-universal.zip *.exe *.apk *.AppImage install.sh himotoku.sources himotoku.png InRelease Packages Packages.gz Release > SHA256SUMS

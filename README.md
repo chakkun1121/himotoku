@@ -6,7 +6,7 @@
 
 手元の画像や博物館などの IIIF 対応資料を開くアプリです。作品画像は提供していません。絵巻を探す方は [紐解く絵巻物](https://emakimono.chakkun1121.com/) をご覧ください。
 
-通常版と、試験公開時に提供するベータ版があります。[ベータ版の公開状況](https://himotoku.chakkun1121.com/download/#beta) はダウンロードページで確認できます。APT の `himotoku-dev` は開発版で、ベータ版とは別に更新します。
+通常版と、試験公開時に提供するベータ版があります。[ベータ版の公開状況](https://himotoku.chakkun1121.com/download/#beta) はダウンロードページで確認できます。APT では通常版が `himotoku`、ベータ版が `himotoku-beta` です。
 
 ## Linux 用インストーラーと AppImage
 
@@ -46,7 +46,7 @@ Linux 版では `~/.config/com.chakkun1121.himotoku/` に **startup.png** とい
 
 ## 操作
 
-バージョンは起動画面の左下と、右端の歯車を開いた「設定」に表示されます。正式版は `v0.3.0`、開発版は `開発版 v0.4.0~dev.79`、ベータ版は `ベータ版 v0.4.0~beta.1` のように表示します。手元の通常ビルドでは「開発版」とビルド元の短いコミット番号を表示します。
+バージョンは起動画面の左下と、右端の歯車を開いた「設定」に表示されます。正式版は `v0.3.0`、ベータ版は `ベータ版 v0.4.0~beta.1` のように表示します。手元の通常ビルドでは「開発版」とビルド元の短いコミット番号を表示します。
 
 幅が高さの8倍未満の画像は、道具を除く領域に余白を取って全体表示します。8倍以上の絵巻は高さを合わせて右端から表示します。デスクトップ版では右端に開いたファイル名が表示されます。
 
@@ -145,9 +145,9 @@ Windows 上でのビルドには Visual Studio の C++ デスクトップ開発�
 | 配布元 | パッケージ・起動コマンド | 登録するファイル |
 | --- | --- | --- |
 | `main` の正式リリース | `himotoku` | `himotoku.sources` |
-| `dev` の公開済みスナップショット | `himotoku-dev` | `himotoku.sources` |
+| `dev` のベータ版 | `himotoku-beta` | `himotoku.sources` |
 
-配布元の登録は一度だけです。両方を同じ PC にインストールでき、安定版だけを使っている環境に開発版が自動で入ることはありません。
+配布元の登録は一度だけです。両方を同じ PC にインストールでき、安定版だけを使っている環境にベータ版が自動で入ることはありません。
 
 ### 安定版の初回インストール
 
@@ -166,21 +166,21 @@ sudo apt install himotoku
 
 アプリ一覧の「ひもとく」から起動できます。端末から画像を開く場合は `himotoku "/画像のパス/第一巻.png"` のように指定します。
 
-### 開発版のインストールと更新
+### ベータ版のインストールと更新
 
-すでに `himotoku.sources` を登録している場合は次のコマンドだけで開発版を追加できます。開発版だけを使う場合は、初回インストール手順の最後のコマンドを `sudo apt install himotoku-dev` に置き換えます。
+すでに `himotoku.sources` を登録している場合は次のコマンドだけでベータ版を追加できます。ベータ版だけを使う場合は、初回インストール手順の最後のコマンドを `sudo apt install himotoku-beta` に置き換えます。
 
 ```sh
 sudo apt update
-sudo apt install himotoku-dev
+sudo apt install himotoku-beta
 ```
 
-アプリ一覧の「ひもとく 開発版」または `himotoku-dev` で起動します。設定とキャッシュは別のアプリ ID で管理します。更新は通常の `sudo apt update` と `sudo apt upgrade` が使えます。開発版は手動公開した時点の `dev` を収録し、次の正式版の予定番号に `~dev.N` を付けます。N はビルド元までのコミット数です。旧形式の `0.0.N` からもそのまま更新できます。配布ファイル名とベータ版の Git タグでは `~` の代わりに `-` を使います。
+アプリ一覧の「himotoku-beta」または `himotoku-beta` で起動します。通常版と設定やキャッシュを分けて使えます。`sudo apt update` の後に `sudo apt install --only-upgrade himotoku-beta` で更新できます。
 
-開発版だけを削除するには以下を実行します。
+ベータ版だけを削除するには以下を実行します。
 
 ```sh
-sudo apt remove himotoku-dev
+sudo apt remove himotoku-beta
 ```
 
 ### 手動インストール版から移行する場合
@@ -302,11 +302,9 @@ JDK、Android SDK・NDK、Rustup を用意し、`JAVA_HOME`、`ANDROID_HOME`、`
 
 ### ベータ版を公開する
 
-通常の `dev` への push ではベータ版は公開されません。まず変更をコミットして `origin/dev` に反映し、ローカルの `dev` で `bun run beta` を実行すると、次のベータタグだけを確認できます。
+`dev` への push で[ベータ版のワークフロー](.github/workflows/beta.yml) が動きます。テストと全環境のビルドが成功すると、GitHub Releases のプレリリースと APT の `himotoku-beta` を更新します。連続した push は待機中の最新版を優先します。
 
-公開する場合に限り、`bun run beta --publish` を実行します。未コミットの変更がある場合や、手元とリモートの `dev` が異なる場合は中止します。最新の正式版タグが `v0.2.0` で新機能を含む場合は、`v0.3.0-beta.1`、`v0.3.0-beta.2` の順にタグを送信します。
-
-[ベータ版のワークフロー](.github/workflows/beta.yml) がテストとビルドを行い、GitHub Releases のプレリリースとして Linux amd64・arm64 の AppImage、Windows x64・ARM64 のポータブル版、macOS Universal 版、Android ARM64 のデバッグ APK と SHA256SUMS を公開します。ベータ版のアプリ ID は正式版と別です。正式版の採番、Latest、APT、WinGet、GitHub Pages は更新しません。
+次の通常版が `0.4.0` の場合、ベータ版の表示と APT の番号は `0.4.0~beta.1`、`0.4.0~beta.2` の順です。Git タグとファイル名は `v0.4.0-beta.1` の形式です。GitHub では Linux amd64・arm64 の AppImage、Windows x64・ARM64 のポータブル版、macOS Universal 版、Android ARM64 のデバッグ APK を配布します。通常版の公開と GitHub Pages の更新は `main` で行います。
 
 ### iPhone・iPad
 

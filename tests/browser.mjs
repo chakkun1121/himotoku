@@ -65,7 +65,7 @@ async function run() {
     ...['x64','arm64'].map(cpu=>'himotoku-windows-'+cpu+'-setup.exe')])
     assert(files.includes(base+file),file)
   beta = [{prerelease:true,tag_name:'v1.2.3-beta.1',assets:[
-    {name:'himotoku-v1.2.3-beta.1-linux-amd64.AppImage',state:'uploaded'}]}]
+    {name:'himotoku-beta-v1.2.3-beta.1-linux-amd64.AppImage',state:'uploaded'}]}]
   await page.reload()
   await shown('#beta-links a')
   assert.equal(await find('#beta-links a').count(),1)

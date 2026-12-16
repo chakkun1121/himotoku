@@ -2,24 +2,32 @@ name: Publish beta
 
 on:
   push:
-    tags: ['v*.*.*-beta.*']
+    branches: [dev]
+
+# Let a publication finish before allocating the next beta number.
+concurrency:
+  group: himotoku-beta
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
   check:
-    if: github.event.created && !github.event.deleted
+    if: github.event.deleted == false
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Check the tag and dev ancestry
+      - id: version
         run: |
-          git merge-base --is-ancestor HEAD origin/dev
-          node scripts/version.mjs --beta "$GITHUB_REF_NAME"
+          tag=$(node scripts/beta.mjs)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          node scripts/version.mjs --beta "$tag"
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
@@ -29,6 +37,8 @@ jobs:
 
   build:
     needs: check
+    env:
+      BETA_TAG: ${{ needs.check.outputs.tag }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
@@ -64,7 +74,7 @@ jobs:
       - name: Stamp the beta version
         shell: bash
         run: |
-          node scripts/version.mjs --beta "$GITHUB_REF_NAME"
+          node scripts/version.mjs --beta "$BETA_TAG"
           mkdir -p artifacts
       - name: Build Linux AppImage
         if: startsWith(matrix.platform, 'linux-')
@@ -76,8 +86,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev build-essential pkg-config file libfuse2t64 patchelf xdg-utils
           cargo test --release --locked --lib --manifest-path src-tauri/Cargo.toml
           rm -rf src-tauri/target/release/bundle/appimage
-          bun run tauri build --bundles appimage
-          cp src-tauri/target/release/bundle/appimage/*.AppImage "artifacts/himotoku-$GITHUB_REF_NAME-${{ matrix.platform }}.AppImage"
+          scripts/build-apt-beta.sh "$BETA_TAG"
+          cp src-tauri/target/release/bundle/appimage/*.AppImage "artifacts/himotoku-beta-$BETA_TAG-${{ matrix.platform }}.AppImage"
       - name: Build portable Windows application
         if: startsWith(matrix.platform, 'windows-')
         shell: pwsh
@@ -86,12 +96,12 @@ jobs:
         run: |
           $arch = $env:PLATFORM.Split('-')[1]
           ./scripts/windows.ps1 -Arch $arch -PortableOnly
-          Move-Item "artifacts/himotoku-$env:PLATFORM.exe" "artifacts/himotoku-$env:GITHUB_REF_NAME-$env:PLATFORM.exe"
+          Move-Item "artifacts/himotoku-$env:PLATFORM.exe" "artifacts/himotoku-beta-$env:BETA_TAG-$env:PLATFORM.exe"
       - name: Build macOS universal app
         if: matrix.platform == 'macos-universal'
         run: |
           bun run build:macos
-          mv artifacts/himotoku-macos-universal.zip "artifacts/himotoku-$GITHUB_REF_NAME-macos-universal.zip"
+          mv artifacts/himotoku-macos-universal.zip "artifacts/himotoku-beta-$BETA_TAG-macos-universal.zip"
       - name: Build Android ARM64
         if: matrix.platform == 'android'
         run: |
@@ -103,7 +113,7 @@ jobs:
             if [[ $attempt == 3 ]] || ! grep -Eq '429 Too Many Requests|status code 429' "$RUNNER_TEMP/android.log"; then exit 1; fi
             sleep $((60 * attempt))
           done
-          mv artifacts/*.apk "artifacts/himotoku-$GITHUB_REF_NAME-android-arm64-debug.apk"
+          mv artifacts/*.apk "artifacts/himotoku-beta-$BETA_TAG-android-arm64-debug.apk"
       - uses: actions/upload-artifact@v7
         with:
           name: beta-${{ matrix.platform }}
@@ -113,25 +123,55 @@ jobs:
           compression-level: 0
 
   publish:
-    needs: build
+    needs: [check, build]
+    concurrency: himotoku-apt-publish
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+    env:
+      BETA_TAG: ${{ needs.check.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
           pattern: beta-*
           merge-multiple: true
           path: packages
-      - name: Publish a prerelease without updating Latest
-        working-directory: packages
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Verify beta artifacts and merge the signed stable channel
         run: |
-          tag="$GITHUB_REF_NAME"
-          files=(himotoku-"$tag"-{linux-amd64.AppImage,linux-arm64.AppImage,windows-x64.exe,windows-arm64.exe,macos-universal.zip,android-arm64-debug.apk})
+          mkdir apt
+          semver=${BETA_TAG#v}
+          for arch in amd64 arm64; do
+            file="packages/himotoku-beta_${semver}_${arch}.deb"
+            test "$(dpkg-deb -f "$file" Package)" = himotoku-beta
+            test "$(dpkg-deb -f "$file" Architecture)" = "$arch"
+            test "$(dpkg-deb -f "$file" Version)" = "${semver/-beta./\~beta.}"
+            mv "$file" apt/
+          done
+          cp public/himotoku.sources apt/
+          scripts/merge-apt.sh beta apt previous
+      - name: Sign APT metadata
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: scripts/sign-apt.sh apt --refresh
+      - name: Verify downloads for both architectures
+        run: bash tests/apt-beta.sh apt
+      - name: Publish beta without moving Latest
+        working-directory: packages
+        run: |
+          tag="$BETA_TAG"
+          files=(himotoku-beta-"$tag"-{linux-amd64.AppImage,linux-arm64.AppImage,windows-x64.exe,windows-arm64.exe,macos-universal.zip,android-arm64-debug.apk})
           for file in "${files[@]}"; do test -s "$file"; done
           sha256sum -- "${files[@]}" > SHA256SUMS
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --title "${tag/-beta./~beta.}" \
-            --prerelease --latest=false --notes "動作確認用ベータ版。Android はデバッグ APK です。ビルド元 $GITHUB_SHA" \
-            "${files[@]}" SHA256SUMS
+          if gh release view "$tag" --json isPrerelease --jq .isPrerelease | grep -qx true; then
+            test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" = "$GITHUB_SHA"
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --title "${tag/-beta./\~beta.}" \
+              --prerelease --latest=false --notes "ベータ版。APT は himotoku-beta で更新できます。Android はデバッグ APK です。ビルド元 $GITHUB_SHA" \
+              "${files[@]}" SHA256SUMS
+          fi
+      - name: Update the shared APT repository
+        run: scripts/publish-apt-beta.sh apt previous

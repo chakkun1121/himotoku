@@ -1,0 +1,9 @@
+{
+  "productName": "himotoku-beta",
+  "mainBinaryName": "himotoku-beta",
+  "identifier": "com.chakkun1121.himotokubeta",
+  "bundle": {
+    "shortDescription": "ひもとく ベータ版",
+    "linux": { "deb": { "desktopTemplate": "himotoku-beta.desktop" } }
+  }
+}

@@ -24,7 +24,7 @@ async function beta() {
     return
   }
   for (const [suffix,label] of Object.entries(platforms)) {
-    const file = 'himotoku-'+release.tag_name+'-'+suffix
+    const file = 'himotoku-beta-'+release.tag_name+'-'+suffix
     if (!release.assets.some(a => a.name === file && a.state === 'uploaded')) continue
     const a = document.createElement('a')
     a.href = 'https://github.com/'+repo+'/releases/download/'+release.tag_name+'/'+file

@@ -19,6 +19,9 @@ manifest = root / 'AndroidManifest.xml'
 doc = ET.parse(manifest)
 name = f'{{{ns}}}name'
 main = doc.find(f"./application/activity[@{name}='.MainActivity']")
+if json.loads(Path('public/version.json').read_text())['channel'] == 'beta':
+    for element in (doc.find('application'), main):
+        element.set(f'{{{ns}}}label', 'himotoku-beta')
 main.set(f'{{{ns}}}windowSoftInputMode', 'adjustResize')
 # Avoid a fixed manifest orientation: Android should allow resizable windows
 # before the Activity has started. Only the single-window phone requests rotation.
