@@ -44,6 +44,7 @@ jobs:
             sleep $((60 * attempt))
           done
           mv artifacts/*.apk artifacts/himotoku-arm64-dev-debug.apk
+          unzip -tq artifacts/himotoku-arm64-dev-debug.apk
       - uses: actions/upload-artifact@v7
         with:
           name: android-arm64-dev

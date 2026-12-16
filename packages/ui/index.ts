@@ -141,6 +141,9 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   }
   const observer = new ResizeObserver(resize)
   observer.observe(root)
+  // Insets can change without resizing the viewport, e.g. when a system bar appears.
+  observer.observe(nav, { box: 'border-box' })
+  observer.observe(get('.navigation'), { box: 'border-box' })
   function stop() { cancelAnimationFrame(animation) }
   function reset() {
     if (!current) return
@@ -210,6 +213,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   function syncFullscreen(active:boolean) {
     if(active===fullscreen || signal.aborted)return
     fullscreen=active
+    root.classList.toggle('touch-fullscreen', active && !backend.windowControls && navigator.maxTouchPoints > 0)
     toolbar.fullscreen(active)
     if(active)previousTools=!nav.hidden
     setTools(active?false:previousTools)

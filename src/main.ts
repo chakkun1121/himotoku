@@ -8,7 +8,14 @@ import { platform } from '../packages/file-launch'
 const native = isTauri()
 const target = platform(native)
 if(target==='android'){
-  const host=window as Window & { himotokuMemory?:(freeMiB:number,trim:boolean)=>void }
+  const host=window as Window & {
+    himotokuMemory?:(freeMiB:number,trim:boolean)=>void
+    himotokuInsets?:(left:number,top:number,right:number,bottom:number)=>void
+  }
+  host.himotokuInsets=(left,top,right,bottom)=>{
+    for (const [edge, pixels] of Object.entries({left,top,right,bottom}))
+      document.documentElement.style.setProperty('--native-'+edge, Math.ceil(pixels / devicePixelRatio)+'px')
+  }
   let underPressure=false
   host.himotokuMemory=(freeMib,trim)=>{
     void invoke('mobile_memory',{freeMib,trim}).catch(console.error)
