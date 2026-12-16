@@ -1,0 +1,53 @@
+name: Check Android ARM64
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev]
+    paths: [.github/workflows/check-android.yml]
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            src-tauri/target/debug
+            !src-tauri/target/release/bundle/**
+            src-tauri/target/aarch64-linux-android/debug
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: cargo-v2-android-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: cargo-v2-android-
+      - name: Build Android ARM64 with the runner's SDK and NDK
+        run: |
+          python3 tests/android_manifest.py
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export NDK_HOME="$ANDROID_NDK_HOME"
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if bun run build:android 2>&1 | tee "$RUNNER_TEMP/android.log"; then break; fi
+            if [[ $attempt == 3 ]] || ! grep -Eq '429 Too Many Requests|status code 429' "$RUNNER_TEMP/android.log"; then
+              exit 1
+            fi
+            sleep $((60 * attempt))
+          done
+          mv artifacts/*.apk artifacts/himotoku-arm64-dev-debug.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-arm64-dev
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 0

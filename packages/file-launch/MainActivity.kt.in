@@ -83,7 +83,7 @@ class MainActivity : TauriActivity() {
         content.setBackgroundColor(if (dark == Configuration.UI_MODE_NIGHT_YES) Color.BLACK else Color.WHITE)
         ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
             val fixed = WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime() or
-                WindowInsetsCompat.Type.captionBar()
+                WindowInsetsCompat.Type.captionBar() or WindowInsetsCompat.Type.mandatorySystemGestures()
             val safe = if (exitFullscreen.isEnabled) insets.getInsets(fixed)
                 else insets.getInsets(fixed or WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.systemGestures())
             view.setPadding(safe.left, safe.top, safe.right, safe.bottom)

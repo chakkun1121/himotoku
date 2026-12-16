@@ -287,6 +287,37 @@
 .himotoku .drawer input.address { height: min(44dvh,360px); text-orientation:mixed }
 
 .himotoku .collapsed .toggle { right: 0 }
+@media (pointer: coarse), (max-height: 500px), (max-width: 500px) {
+  /* Keep the same touch target when nav disappears, above the scroll controls. */
+  .himotoku .tools {
+    --toggle-bottom: calc(var(--dock-height, 0px) + env(safe-area-inset-bottom, 0px));
+    --toggle-right: env(safe-area-inset-right, 0px);
+  }
+  .himotoku .tools nav {
+    width: calc(42px + var(--toggle-right));
+    padding-right: var(--toggle-right);
+    padding-bottom: calc(46px + var(--toggle-bottom));
+  }
+  .himotoku .tools .toggle {
+    right: var(--toggle-right);
+    bottom: var(--toggle-bottom);
+    width: 42px;
+    height: 46px;
+    background: transparent;
+    box-shadow: none;
+    touch-action: manipulation;
+  }
+  .himotoku .toggle span {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 30px;
+    letter-spacing: 0;
+    border-radius: 15px 0 0 15px;
+    background: color-mix(in srgb, var(--edge) 90%, transparent);
+    box-shadow: 0 1px 3px #0002;
+  }
+}
 .himotoku > canvas.preview {
   width: calc(100% - var(--tool-width,42px));
   object-fit: cover; object-position: right top;
