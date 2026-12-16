@@ -86,7 +86,7 @@ jobs:
           mkdir -p artifacts
           version=$(node -p 'require("./package.json").version')
           cp "src-tauri/target/release/bundle/deb/himotoku_${version}_${arch}.deb" artifacts/
-          cp src-tauri/target/release/bundle/appimage/*.AppImage "artifacts/himotoku-$arch.AppImage"
+          cp "src-tauri/target/release/bundle/appimage/himotoku_${version}_${arch}.AppImage" "artifacts/himotoku-$arch.AppImage"
           app="$PWD/artifacts/himotoku-$arch.AppImage"
           chmod +x "$app"
           cd "$RUNNER_TEMP"
