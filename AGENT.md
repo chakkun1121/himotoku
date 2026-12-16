@@ -151,6 +151,7 @@
 - ベータ版はユーザーが公開を明示した場合のみ、同期済みの `dev` から `bun run beta --publish` で専用タグを送る。番号の確認には `bun run beta` を使う。ベータ版は GitHub のプレリリースに限定し、`main`・正式版の採番・Latest・APT・WinGet・Pages は変更しない。
 - 起動画面と設定にビルド時の版番号または開発版の識別情報を縦書きで表示し、正式版とベータ版を区別する。
 - PWA は GitHub Pages でのみ配信する。PWA 配布用 ZIP は作成せず、GitHub Releases に添付しない。WinGet 用 ZIP は引き続き配布する。
+- 開発版 APT は `himotoku-dev` として正式版 `himotoku` と別に配布する。通常の dev push では更新しない。開発版 APT の公開指示がある場合だけ、同期済みの dev で `git rev-parse HEAD > .github/apt-dev-request` を実行し、このファイルを件名 `chore: publish apt-dev` でコミットして dev へ push する。専用ワークフローが Linux の両 CPU を検証し、固定プレリリース `apt-dev` のみを更新する。通常の検証ではこの公開用件名を使わない。main、Latest、正式版 APT、Pages は更新しない。
 - APT の署名専用秘密鍵は GitHub Actions の Secret `APT_SIGNING_KEY` で管理し、リポジトリや公開ファイルに含めない。
 
 ## 7. スマートフォン

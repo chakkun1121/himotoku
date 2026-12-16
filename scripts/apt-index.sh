@@ -4,7 +4,7 @@ set -eu
 cd "$(dirname "$0")/.."
 repo=${1:-artifacts/apt}
 mkdir -p "$repo"
-if [ "$#" -eq 0 ]; then cp src-tauri/target/release/bundle/deb/*.deb "$repo/"; fi
+if [ "$#" -eq 0 ]; then cp src-tauri/target/release/bundle/deb/himotoku_*.deb "$repo/"; fi
 cd "$repo"
 dpkg-scanpackages --multiversion . /dev/null > Packages
 gzip -9nc Packages > Packages.gz

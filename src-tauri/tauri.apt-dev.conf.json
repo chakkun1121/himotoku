@@ -1,0 +1,9 @@
+{
+  "productName": "himotoku-dev",
+  "mainBinaryName": "himotoku-dev",
+  "identifier": "com.chakkun1121.himotokudev",
+  "bundle": {
+    "shortDescription": "ひもとく 開発版",
+    "linux": { "deb": { "desktopTemplate": "himotoku-dev.desktop" } }
+  }
+}

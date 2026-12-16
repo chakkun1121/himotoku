@@ -138,7 +138,14 @@ FUSE が使えないときは `APPIMAGE_EXTRACT_AND_RUN=1 ./himotoku-amd64.AppIm
 
 ## APT でのインストールと更新
 
-### 初回インストール
+| 配布元 | パッケージ・起動コマンド | 登録するファイル |
+| --- | --- | --- |
+| `main` の正式リリース | `himotoku` | `himotoku.sources` |
+| `dev` の公開済みスナップショット | `himotoku-dev` | `himotoku-dev.sources` |
+
+両方を同じ PC にインストールできます。安定版だけを利用する場合は開発版の登録は不要です。
+
+### 安定版の初回インストール
 
 Ubuntu・Debian 系の amd64・arm64、APT 2.4 以降が対象です。`dpkg --print-architecture` で `amd64` または `arm64` と表示されることを確認してください。`curl` がない場合は先に `sudo apt install curl` を実行します。
 
@@ -154,6 +161,27 @@ sudo apt install himotoku
 公開鍵のフィンガープリントは `EFCE F87F CA60 055A DD66 EF27 72CD F154 C2AE A947` です。
 
 アプリ一覧の「ひもとく」から起動できます。端末から画像を開く場合は `himotoku "/画像のパス/第一巻.png"` のように指定します。
+
+### 開発版のインストールと更新
+
+初回の開発版公開後、[開発版 APT の配布ページ](https://github.com/chakkun1121/himotoku/releases/tag/apt-dev) にある署名用公開鍵入りの設定を登録します。公開前はダウンロードできません。安定版と同じ公開鍵を使用します。
+
+```sh
+curl -fsSL https://github.com/chakkun1121/himotoku/releases/download/apt-dev/himotoku-dev.sources -o himotoku-dev.sources &&
+sudo install -m 0644 himotoku-dev.sources /etc/apt/sources.list.d/himotoku-dev.sources &&
+sudo apt update &&
+sudo apt install himotoku-dev
+```
+
+アプリ一覧の「ひもとく 開発版」または `himotoku-dev` で起動します。設定とキャッシュは別のアプリ ID で管理します。更新は通常の `sudo apt update` と `sudo apt upgrade` が使えます。開発版は手動公開した時点の `dev` を収録し、パッケージ番号 `0.0.N` の N はそのコミットまでの履歴の件数です。起動画面にはコミットの短縮 ID を表示します。
+
+開発版だけを削除するには以下を実行します。
+
+```sh
+sudo apt remove himotoku-dev
+sudo rm -f /etc/apt/sources.list.d/himotoku-dev.sources
+sudo apt update
+```
 
 ### 手動インストール版から移行する場合
 
@@ -250,7 +278,7 @@ PWA のテストとビルドが成功した時点で、ほかのプラットフ�
 
 ### ベータ版を公開する
 
-通常の `dev` への push では公開されません。まず変更をコミットして `origin/dev` に反映し、ローカルの `dev` で `bun run beta` を実行すると、次のベータタグだけを確認できます。
+通常の `dev` への push ではベータ版は公開されません。まず変更をコミットして `origin/dev` に反映し、ローカルの `dev` で `bun run beta` を実行すると、次のベータタグだけを確認できます。
 
 公開する場合に限り、`bun run beta --publish` を実行します。未コミットの変更がある場合や、手元とリモートの `dev` が異なる場合は中止します。最新の正式版タグが `v0.2.0` で新機能を含む場合は、`v0.3.0-beta.1`、`v0.3.0-beta.2` の順にタグを送信します。
 

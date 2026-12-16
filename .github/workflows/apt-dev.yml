@@ -1,0 +1,103 @@
+name: Build dev APT packages
+
+on:
+  push:
+    branches: [dev]
+    paths: [.github/apt-dev-request]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Update the apt-dev prerelease
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: himotoku-apt-dev
+  cancel-in-progress: false
+
+jobs:
+  deb:
+    if: github.ref == 'refs/heads/dev'
+    strategy:
+      matrix:
+        include:
+          - {arch: amd64, runner: ubuntu-24.04}
+          - {arch: arm64, runner: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            src-tauri/target/release
+            !src-tauri/target/release/bundle/**
+            src-tauri/target/aarch64-linux-android/debug
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: cargo-v2-linux-${{ matrix.arch }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: cargo-v2-linux-${{ matrix.arch }}-
+      - run: |
+          sudo apt-get -o Acquire::Retries=2 update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev build-essential pkg-config file
+          bun test
+          cargo test --release --locked --lib --manifest-path src-tauri/Cargo.toml
+          scripts/build-apt-dev.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: deb-dev-${{ matrix.arch }}
+          path: artifacts/apt-dev/*.deb
+          retention-days: 2
+          if-no-files-found: error
+          compression-level: 0
+
+  index:
+    needs: deb
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: deb-dev-*
+          path: packages
+          merge-multiple: true
+      - name: Verify packages and sign the isolated index
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: |
+          version="0.0.$(git rev-list --count HEAD)"
+          for arch in amd64 arm64; do
+            file="packages/himotoku-dev_${version}_${arch}.deb"
+            test "$(dpkg-deb -f "$file" Package)" = himotoku-dev
+            test "$(dpkg-deb -f "$file" Architecture)" = "$arch"
+            test "$(dpkg-deb -f "$file" Version)" = "$version"
+          done
+          test "$(find packages -name '*.deb' | wc -l)" = 2
+          cp public/himotoku-dev.sources packages/
+          scripts/sign-apt.sh packages
+      - name: Test signed APT metadata
+        run: bash tests/apt-dev.sh packages
+      - name: Publish only on explicit request
+        if: >-
+          inputs.publish || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore: publish apt-dev'))
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/publish-apt-dev.sh packages
