@@ -81,3 +81,19 @@ test('dev の連続 push と共用 APT 公開で待機中の版を置き換え�
       .toContainEqual({group:'himotoku-apt-publish',queue:'max'})
   }
 })
+
+test('Android の Gradle キャッシュを Rust のロックファイルから独立して保存・復元する', () => {
+  const yaml = (path:string) => Bun.YAML.parse(readFileSync('.github/'+path+'.yml','utf8'))
+  type Step = { uses?:string, with?:Record<string,string> }
+  const action = yaml('actions/android-cache/action') as {runs:{steps:Step[]}}
+  const gradle = action.runs.steps.find(step=>step.with?.key.startsWith('gradle-android-'))
+  expect(gradle?.uses).toBe('actions/cache@v6')
+  expect(gradle?.with?.path).toContain('~/.gradle/caches/modules-2')
+  expect(gradle?.with?.key).not.toContain('Cargo.lock')
+  expect(gradle?.with?.['restore-keys']).toBe('gradle-android-v1-')
+  for (const name of ['beta','release','android-emulator','check-android']) {
+    const workflow = yaml('workflows/'+name) as {jobs:Record<string,{steps:Step[]}>}
+    expect(Object.values(workflow.jobs).flatMap(job=>job.steps).map(step=>step.uses))
+      .toContain('./.github/actions/android-cache')
+  }
+})

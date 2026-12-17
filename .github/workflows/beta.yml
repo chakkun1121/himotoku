@@ -71,7 +71,10 @@ jobs:
           bun-version: 1.4.5
           bun-download-url: ${{ matrix.platform == 'windows-arm64' && 'https://github.com/oven-sh/bun/releases/download/bun-v1.4.5/bun-windows-aarch64.zip' || '' }}
       - run: bun install --frozen-lockfile
+      - uses: ./.github/actions/android-cache
+        if: matrix.platform == 'android'
       - uses: actions/cache/restore@v6
+        if: matrix.platform != 'android'
         with:
           path: |
             ~/.cargo/registry/cache
@@ -82,6 +85,7 @@ jobs:
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper/dists
           key: cargo-v2-${{ matrix.platform }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: cargo-v2-${{ matrix.platform }}-
       - name: Stamp the beta version
         shell: bash
         run: |

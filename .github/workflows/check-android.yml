@@ -18,18 +18,7 @@ jobs:
         with:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
-      - uses: actions/cache/restore@v6
-        with:
-          path: |
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-            src-tauri/target/debug
-            !src-tauri/target/release/bundle/**
-            src-tauri/target/aarch64-linux-android/debug
-            ~/.gradle/caches/modules-2
-            ~/.gradle/wrapper/dists
-          key: cargo-v2-android-${{ hashFiles('src-tauri/Cargo.lock') }}
-          restore-keys: cargo-v2-android-
+      - uses: ./.github/actions/android-cache
       - name: Build Android ARM64 with the runner's SDK and NDK
         run: |
           python3 tests/android_manifest.py

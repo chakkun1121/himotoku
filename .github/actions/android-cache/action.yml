@@ -1,0 +1,37 @@
+name: Android build cache
+description: Keep Gradle downloads available across Rust dependency changes
+runs:
+  using: composite
+  steps:
+    - id: gradle
+      uses: actions/cache@v6
+      with:
+        path: |
+          ~/.gradle/caches/modules-2
+          ~/.gradle/wrapper/dists
+        key: gradle-android-v1-${{ hashFiles('bun.lock', 'scripts/android.sh', 'packages/file-launch/android.py') }}
+        restore-keys: gradle-android-v1-
+    # Seed the first independent cache from a previous combined release archive.
+    # The paths must match the old archive exactly for Actions to find it.
+    - if: steps.gradle.outputs.cache-hit == ''
+      uses: actions/cache/restore@v6
+      with:
+        path: |
+          ~/.cargo/registry/cache
+          ~/.cargo/git/db
+          src-tauri/target/debug
+          !src-tauri/target/release/bundle/**
+          src-tauri/target/aarch64-linux-android/debug
+          ~/.gradle/caches/modules-2
+          ~/.gradle/wrapper/dists
+        key: cargo-v2-android-${{ hashFiles('src-tauri/Cargo.lock') }}
+        restore-keys: cargo-v2-android-
+    - uses: actions/cache@v6
+      with:
+        path: |
+          ~/.cargo/registry/cache
+          ~/.cargo/git/db
+          src-tauri/target/debug
+          src-tauri/target/aarch64-linux-android/debug
+        key: cargo-v3-android-${{ hashFiles('src-tauri/Cargo.lock') }}
+        restore-keys: cargo-v3-android-

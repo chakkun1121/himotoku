@@ -62,7 +62,10 @@ jobs:
           bun-download-url: ${{ matrix.platform == 'windows-arm64' && 'https://github.com/oven-sh/bun/releases/download/bun-v1.4.5/bun-windows-aarch64.zip' || '' }}
       - run: bun install --frozen-lockfile
       # Hash the original lockfile before stamping the release version.
+      - uses: ./.github/actions/android-cache
+        if: matrix.platform == 'android'
       - uses: actions/cache@v6
+        if: matrix.platform != 'android'
         with:
           path: |
             ~/.cargo/registry/cache
