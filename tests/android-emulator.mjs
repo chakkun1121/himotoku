@@ -48,14 +48,14 @@ try {
   for (let attempt=0; attempt<3; attempt++) {
     adb('shell','uiautomator','dump','/sdcard/himotoku-ui.xml')
     const ui = adb('exec-out','cat','/sdcard/himotoku-ui.xml').toString()
-    // A first-boot Pixel Launcher ANR may cover the app on slow runners.
+    // A first-boot launcher or System UI ANR may cover the app on slow runners.
     // Never dismiss a failure dialog for the application under test.
-    const launcher=/Pixel Launcher isn[^"]*responding/i.test(ui)
-    const prompt = launcher
+    const systemPrompt=/text="(?:Pixel Launcher|System UI) isn[^"]*responding"/i.test(ui)
+    const prompt = systemPrompt
       ? ui.match(/text="Wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/i)
       : ui.match(/text="Got it"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/i)
     if (!prompt) break
-    console.log(launcher?'Waiting for Pixel Launcher':'Dismissing immersive tutorial')
+    console.log(systemPrompt?'Waiting for Android system process':'Dismissing immersive tutorial')
     const [,left,top,right,bottom] = prompt.map(Number)
     adb('shell','input','tap',String(Math.floor((left+right)/2)),String(Math.floor((top+bottom)/2)))
     await delay(800)
