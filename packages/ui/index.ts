@@ -1,3 +1,4 @@
+import { recent } from './recent'
 import { sizeCanvas } from './canvas'
 import { navigation } from './navigation'
 import { createEditor, editTools, editDrawers } from './editor'
@@ -16,10 +17,12 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       <div class="scrollbar" tabindex="0" role="slider" aria-label="絵巻のスクロールバー" hidden><i></i></div>
     </div>
     <section class="cover">
+      <div class="title-block">
       <h1>ひもとく</h1>
-      <span class="seal">絵巻</span>
-      <button class="open"><span>絵巻を開く</span></button>
+      <button class="open"><span>開く</span></button>
       <small>ここに画像をドロップ</small>
+      </div>
+      <div class="recent-preview" aria-label="最近開いた画像" hidden></div>
     </section>
     <small class="build-label"></small>
     <div class="tools">
@@ -91,20 +94,6 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   const events = new AbortController()
   const { signal } = events
   const toolbar = setupToolbar(nav, backend.windowControls, signal)
-  let coverUrl: string | undefined
-  backend.startupImage?.().then(async blob => {
-    if (!blob || signal.aborted) return
-    coverUrl = URL.createObjectURL(blob)
-    const preview = new Image()
-    preview.src = coverUrl
-    await preview.decode()
-    if (signal.aborted) return
-    root.classList.add("custom-cover")
-    root.style.setProperty('--startup-image', `url("${coverUrl}")`)
-  }).catch(() => {
-    if (!signal.aborted) message.textContent = '背景画像を読み込めませんでした'
-  })
-
   let view: Viewport | undefined
   let current: OpenedImage | undefined
   let requested = 0
@@ -115,6 +104,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   let drag: { id: number, x: number, y: number, time: number } | undefined
   let vx = 0, vy = 0
 
+  const recents=recent(root,backend,open,closeOptions,signal)
   const editor = createEditor(root,backend,()=>{navigatorUI.invalidate();draw()},reset,()=>view,()=>{
     stop()
     closeOptions()
@@ -138,6 +128,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   function draw() {
     if (!view || !current || document.hidden) return
     editor.paint(ctx,view,painter)
+    recents.painted()
     navigatorUI.draw(view)
     const count = current.gallery?.names.length ?? 0
     const text = view.isScroll ? (view.progress * 100).toFixed(1) + '%'
@@ -147,7 +138,9 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   function resize() {
     // Ignore zero-sized intermediate layouts during rotation or split-screen.
     if (root.clientWidth<=nav.offsetWidth || !root.clientHeight) return
-    const w = root.clientWidth-nav.offsetWidth
+    const editorWidth=get('.adjustments-panel').offsetWidth
+    const w = Math.max(1,root.clientWidth-nav.offsetWidth-editorWidth)
+    root.style.setProperty('--edit-width',editorWidth+'px')
     const h = root.clientHeight-navigatorUI.layout(view,w)
     if (h<=0) return
     canvas.style.width=w+'px'
@@ -172,6 +165,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   const observer = new ResizeObserver(resize)
   observer.observe(root)
   // Insets can change without resizing the viewport, e.g. when a system bar appears.
+  observer.observe(get('.adjustments-panel'),{box:'border-box'})
   observer.observe(nav, { box: 'border-box' })
   observer.observe(get('.navigation'), { box: 'border-box' })
   function stop() { cancelAnimationFrame(animation) }
@@ -254,6 +248,11 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     view.offset = Number(saved) * view.range
     closeOptions()
     draw()
+  }
+  for(const panel of root.querySelectorAll<HTMLElement>('.drawer'))panel.onwheel=e=>{
+    if(e.ctrlKey||e.metaKey||panel.scrollWidth<=panel.clientWidth||Math.abs(e.deltaX)>=Math.abs(e.deltaY))return
+    e.preventDefault()
+    panel.scrollLeft-=e.deltaY*(e.deltaMode===1?16:1)
   }
   const toggle = get('button.toggle')
   function setTools(visible: boolean) {
@@ -341,6 +340,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       help.hidden = true
       root.classList.add('reading')
       reset()
+      recents.remember(result)
       onOpen?.(result.name)
       void backend.fitWindow?.(result.image.naturalWidth, result.image.naturalHeight).catch(console.error)
     } catch (e) {
@@ -377,7 +377,13 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   prev.onclick = () => step(-1)
   const unlisten = backend.onDrop?.(open)
   if (backend.launchImage) void open(backend.launchImage.bind(backend))
-  root.querySelectorAll<HTMLButtonElement>('.open').forEach(b => b.onclick = () => open(() => backend.open()))
+  root.querySelectorAll<HTMLButtonElement>('.open').forEach(b => b.onclick = () => {
+    const show=get('.open-panel').hidden
+    closeOptions()
+    help.hidden=true
+    get('.open-panel').hidden=!show
+  })
+  get('.local-file').onclick=()=>{closeOptions();void open(()=>backend.open())}
   get('.reset').onclick = reset
   function fit() {
     stop()
@@ -444,7 +450,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       if (e.key === 'Escape') { e.preventDefault(); closeOptions() }
       return
     }
-    if (e.target instanceof HTMLInputElement) return
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
     if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return
     if(e.key==='F11' || (fullscreen && e.key==='Escape')) {
       e.preventDefault()
@@ -562,14 +568,12 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     painter.dispose()
     events.abort()
     void unlisten?.then(dispose => dispose())
-    if (coverUrl) URL.revokeObjectURL(coverUrl)
-    root.style.removeProperty('--startup-image')
     clearTimeout(motionTimer)
     cancelAnimationFrame(motionFrame)
     observer.disconnect()
     stop()
     root.ondrop = root.ondragover = null
     root.replaceChildren()
-    root.classList.remove('himotoku', 'reading', 'night', 'custom-cover')
+    root.classList.remove('himotoku', 'reading', 'night')
   }
 }

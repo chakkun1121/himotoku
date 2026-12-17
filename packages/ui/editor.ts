@@ -1,6 +1,6 @@
 import { openIIIF } from './iiif'
 import { fullPNG, printPDF, region } from './render'
-import { join, level, original, selection, type Edit, type Point, type Format } from '../core/edit'
+import { join, level, original, selection, selectedArea, type Edit, type Point, type Format } from '../core/edit'
 import type { BackendAdapter, OpenedImage, Viewport } from '../core'
 import type { Raster } from '../core/raster'
 import type { TilePainter } from './tiles'
@@ -8,10 +8,22 @@ import type { TilePainter } from './tiles'
 const button = (key: string, label: string) => `<button class="${key}"><span>${label}</span></button>`
 const number = (key: string, label: string) => `<label>${label}<input class="${key}" inputmode="decimal" value="0"></label>`
 
-export const editTools = button('combine','連結')+button('editing','編集モード')+button('adjustments','編集道具')+button('confirmEdit','適用')+button('saveEdit','保存')+button('cancelEdit','キャンセル')+button('saving','保存')+button('printing','印刷')+button('remote','IIIF')
+export const editTools = button('combine','連結')+button('editing','編集モード')+button('adjustments','編集道具')+button('confirmEdit','適用')+button('saveEdit','保存')+button('cancelEdit','キャンセル')+button('saving','保存')+button('printing','印刷')
 export const editDrawers = `
+<aside class="drawer open-panel" aria-label="開く" hidden>
+  ${button('local-file','ローカルファイル')}
+  <button class="remote"><img src="${import.meta.env.BASE_URL}iiif-logo.png" alt="" width="22" height="19"><span>IIIF</span></button>
+  ${button('history','履歴から開く')}
+  ${button('close-open','閉じる')}
+</aside>
+<aside class="drawer history-panel" aria-label="履歴から開く" hidden>
+  ${button('back-open','戻る')}
+  <span class="empty-history">履歴はありません</span>
+  <div class="recent-list"></div>
+  ${button('clear-history','履歴を全て削除')}
+</aside>
 <aside class="drawer remote-panel" hidden>
-  <label>画像情報・目録<input type="url" class="address" placeholder="https://…" spellcheck="false"></label>
+  ${button('back-remote','戻る')}<label>画像情報・目録<input type="url" class="address" placeholder="https://…" spellcheck="false"></label>
   ${button('connect','開く')}${button('full','原寸保存')}
 </aside>
 <aside class="drawer printing-panel" hidden>
@@ -31,9 +43,12 @@ export const editDrawers = `
 <aside class="drawer adjustments-panel" hidden>
   ${button('level','二点水平')}${number('degrees','角度')}
   <input type="range" class="angle" min="-5" max="5" step="0.01" value="0" aria-label="微調整">
-  ${button('grid','方眼')}${button('trim','自動余白除去')}${button('crop','範囲指定')}${button('scene','範囲を書き出す')}
-  ${number('top','上')}${number('bottom','下')}${number('left','左')}${number('right','右')}
-  ${button('cut','余白適用')}${button('undo','元に戻す')}
+  ${button('grid','方眼')}${button('trim','自動余白除去')}<label>縦横比<select class="ratio" aria-label="選択範囲の縦横比">
+    <option value="">自由</option>
+    ${['1:1','4:5','9:16','16:9','4:3','3:4','3:2','2:3'].map(r=>`<option>${r}</option>`).join('')}
+  </select></label>
+  ${button('crop','範囲指定')}${button('cut','切り抜く')}${button('scene','選択範囲を書き出す')}
+  ${button('undo','元に戻す')}
   <section class="seams" hidden>
     ${number('pair','継ぎ目')}${number('overlap','重なり幅')}${number('offset','上下差')}
     ${button('adjust','補正適用')}
@@ -53,15 +68,32 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
   let image: Raster
   let edit: Edit
   let mode = ''
+  const ratio=el('ratio') as HTMLSelectElement
+  let selected:Edit|undefined
+  let corners:[Point,Point]|undefined
+  function updateArea() {
+    selected=undefined
+    if(corners){
+      try {selected=selectedArea(edit,corners[0],corners[1],ratio.value)}
+      catch { /* An empty drag has no exportable area. */ }
+    }
+    for(const name of ['cut','scene'])(el(name) as HTMLButtonElement).disabled=!selected
+    el('crop').setAttribute('aria-pressed',String(mode==='crop'))
+    el('crop').querySelector('span')!.textContent=mode==='crop'?'選択を解除':'範囲指定'
+  }
+  updateArea()
   let first: Point | undefined, last: Point | undefined
   let grid = false, format: Format = 'png'
   let version = 0
-  const panels = ['combine','adjustments','saving','printing','remote']
+  const panels = ['combine','adjustments','saving','printing','remote','history']
   const close = () => {
+    el('open-panel').hidden=true
     panels.forEach(name => { el(name+'-panel').hidden = true })
   }
   function cancel() {
     mode = ''
+    corners=undefined
+    updateArea()
     first = last = undefined
     message.textContent = ''
     root.classList.remove('selecting')
@@ -146,13 +178,14 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     panel.hidden = !show
   })
 
+  bind('close-open',close)
+  for(const key of ['back-open','back-remote']) bind(key,()=>{
+    close()
+    el('open-panel').hidden=false
+  })
   function sync() {
     input('degrees').value = String(+edit.angle.toFixed(2))
     input('angle').value = String(edit.angle)
-    input('left').value = String(edit.x)
-    input('top').value = String(edit.y)
-    input('bottom').value = String(image.naturalHeight - edit.y - edit.h)
-    input('right').value = String(image.naturalWidth - edit.x - edit.w)
   }
   function setImage(value: Raster) {
     version++
@@ -267,6 +300,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
       throw new Error('継ぎ目の指定を確認してください')
     const seams = image.seams.slice()
     seams[i] = [w,dy]
+    cancel()
     const old = edit
     image = join(layers.map(l=>l.image), seams)
     edit = {...original(image), angle:old.angle}
@@ -275,6 +309,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     centerPair()
   })
   function rotate(value: number) {
+    cancel()
     edit.angle = Math.round(value*100)/100
     sync()
     draw()
@@ -284,19 +319,22 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
   }
   input('angle').oninput = () => rotate(read('angle'))
   bind('grid', () => { grid = !grid; draw() })
-  bind('undo', () => { edit = original(image); grid = false; sync(); reset() })
-  function crop(value: Edit) { edit = value; sync(); reset(); close() }
+  bind('undo', () => { cancel(); edit = original(image); grid = false; sync(); reset() })
+  function crop(value: Edit) { cancel(); edit = value; sync(); reset() }
   bind('trim', async () => {
     const id = version
     const rect = await backend.trim!(image)
     if (id === version) crop({...rect, angle:edit.angle})
   })
-  bind('cut', () => {
-    const [x,y,r,b] = ['left','top','right','bottom'].map(name=>Math.round(read(name)))
-    const w = image.naturalWidth-x-r, h = image.naturalHeight-y-b
-    if (Math.min(x,y,r,b)<0 || w<1 || h<1) throw new Error('余白の指定を確認してください')
-    crop({x,y,w,h,angle:edit.angle})
+  bind('cut', () => { if(selected) crop(selected) })
+  bind('scene',async()=>{
+    if(!selected) return
+    await save(selected)
   })
+  ratio.onchange=()=>{
+    if(mode!=='crop')startSelection('crop')
+    else {updateArea();draw()}
+  }
   el('full').hidden=true
   input('rows').value='1'
   input('over').value='5'
@@ -333,7 +371,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
   })
   async function save(area: Edit) {
     const id = version
-    close()
+    if (!before) close()
     message.textContent = '保存中'
     const quality=read('quality')
     let done: boolean
@@ -360,31 +398,38 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     const v = viewport()!
     await save(selection(edit,point({x:0,y:0}),point({x:v.width,y:v.height})))
   })
-  for (const name of ['crop','scene','level']) bind(name, () => {
+  function startSelection(name:string) {
+    const active=mode===name
     cancel()
-    close()
-    mode = name
-    root.classList.add('selecting')
-    message.textContent = name==='level' ? '水平にする二点を選択' : '範囲をドラッグ'
-  })
+    if(!active) {
+      mode=name
+      root.classList.add('selecting')
+      message.textContent=name==='level'?'水平にする二点を選択':'範囲をドラッグ'
+    }
+    updateArea()
+    draw()
+  }
+  for(const name of ['crop','level']) bind(name,()=>startSelection(name))
   function pointer(e: PointerEvent) {
     if (!mode) return false
     const p={x:e.offsetX,y:e.offsetY}
     if (e.type==='pointercancel') { cancel(); draw(); return true }
-    if (mode==='level' ? e.type==='pointerup' : e.type==='pointerdown') {
-      if (mode==='level' && first) {
-        try { rotate(edit.angle+level(first,p)); cancel() } catch(e) { message.textContent = String(e) }
-      } else first = p
-    } else if (first && e.type==='pointermove') last = p
-    else if (first && mode!=='level' && e.type==='pointerup') {
-      const start = first, action = mode
-      cancel()
-      try {
-        const rect = selection(edit,point(start),point(p))
-        if (action==='crop') crop(rect)
-        else void save(rect).catch(e=>{message.textContent=String(e)})
-      } catch(e) {message.textContent=String(e)}
-    }
+    if(mode==='crop'){
+      if(e.type==='pointerdown'){
+        first=point(p)
+        corners=undefined
+        message.textContent=''
+      }else if(first && (e.type==='pointermove'||e.type==='pointerup')){
+        corners=[first,point(p)]
+        if(e.type==='pointerup')first=undefined
+      }
+      updateArea()
+      if(e.type==='pointerup'&&!selected)message.textContent='選択範囲を広げてください'
+    }else if(e.type==='pointerup'){
+      if(first){
+        try { rotate(edit.angle+level(first,p)) } catch(e) { message.textContent = String(e) }
+      }else first=p
+    }else if(first && e.type==='pointermove')last=p
     draw()
     return true
   }
@@ -434,7 +479,22 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
       for (let y=0;y<v.height;y+=48){ctx.moveTo(0,y);ctx.lineTo(v.width,y)}
       ctx.stroke()
     }
-    if (first) {
+    if(selected){
+      const x=v.x+(selected.x-edit.x)*v.w/edit.w,y=v.y+(selected.y-edit.y)*v.h/edit.h
+      const w=selected.w*v.w/edit.w,h=selected.h*v.h/edit.h
+      ctx.beginPath()
+      ctx.rect(0,0,v.width,v.height)
+      ctx.rect(x,y,w,h)
+      ctx.fillStyle='#0005'
+      ctx.fill('evenodd')
+      ctx.strokeStyle='white'
+      ctx.lineWidth=3
+      ctx.strokeRect(x,y,w,h)
+      ctx.strokeStyle='#ac352a'
+      ctx.lineWidth=1.5
+      ctx.strokeRect(x,y,w,h)
+    }
+    if (first && mode==='level') {
       ctx.strokeStyle='#cc3f1b'
       ctx.lineWidth=2
       ctx.strokeRect(first.x-3,first.y-3,6,6)

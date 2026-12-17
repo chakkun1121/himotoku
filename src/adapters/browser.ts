@@ -68,7 +68,7 @@ export class BrowserFallbackAdapter implements BackendAdapter {
     }
     if (!file) return
     const files = Array.isArray(file) ? file : [file]
-    const gallery = new Gallery(files.map(item => item.name), index => this.image(files[index]))
+    const gallery = new Gallery(files.map(item => item.name), index => this.image(files[index]), files)
     return gallery.at(0)
   }
 

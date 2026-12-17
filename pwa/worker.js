@@ -13,7 +13,7 @@ self.addEventListener('install', event => {
     await self.skipWaiting()
   })())
 })
-const ownCache = key => /^himotoku-[a-f0-9]{16}$/.test(key)
+const ownCache = key => (beta ? /^himotoku-beta-[a-f0-9]{16}$/ : /^himotoku-[a-f0-9]{16}$/).test(key)
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     // An open viewer can still request a lazy PDF or PNG module from the old build.
@@ -22,7 +22,7 @@ self.addEventListener('activate', event => {
     await self.clients.claim()
   })())
 })
-const pages = new Map([
+const pages = new Map(beta ? [[base,base+'index.html'],[base+'index.html',base+'index.html']] : [
   ['/', '/index.html'], ['/index.html', '/index.html'],
   ['/download', '/download/index.html'], ['/download/', '/download/index.html'],
   ['/download/index.html', '/download/index.html'],
@@ -34,12 +34,12 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || url.origin !== self.location.origin) return
   const page = request.mode === 'navigate' && pages.get(url.pathname)
   if (!page && !assets.some(([path]) => new URL(path, self.location).href === url.href)
-      && !url.pathname.startsWith('/assets/')) return
+      && !url.pathname.startsWith(base+'assets/')) return
   event.respondWith((async () => {
     const cache = await caches.open(version)
     const hit = await cache.match(page || request)
     if (hit) return hit
-    if (url.pathname.startsWith('/assets/')) {
+    if (url.pathname.startsWith(base+'assets/')) {
       for (const key of await caches.keys()) {
         if (!ownCache(key) || key === version) continue
         const old = await (await caches.open(key)).match(request)

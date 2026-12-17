@@ -3,6 +3,8 @@ import type { Raster } from './raster'
 export type OpenedImage = {
   image: Raster
   name: string
+  url?: string
+  file?: File
   gallery?: Gallery
   position?: number
 }
@@ -13,7 +15,7 @@ export class Gallery {
   readonly order: number[]
   readonly start: number
 
-  constructor(readonly names: string[], private read: (index: number) => Promise<Raster>) {
+  constructor(readonly names: string[], private read: (index: number) => Promise<Raster>, private files?: File[]) {
     this.order = names.map((_, i) => i).sort((a, b) =>
       natural.compare(names[a], names[b]) || names[a].localeCompare(names[b]))
     this.start = this.order.indexOf(0)
@@ -23,7 +25,7 @@ export class Gallery {
     const index = this.order[position]
     if (index === undefined) return
     const image = await this.read(index)
-    return { image, name: this.names[index], gallery: this, position }
+    return { image, name: this.names[index], gallery: this, position, ...(this.files && {file:this.files[index]}) }
   }
 }
 
@@ -52,7 +54,10 @@ export interface BackendAdapter {
   save?(image: Raster, edit: Edit, format: Format, quality: number): Promise<boolean>
   onDrop?(callback: (load: () => Promise<OpenedImage | undefined>) => void): Promise<() => void>
   launchImage?(signal?:AbortSignal): Promise<OpenedImage | undefined>
-  startupImage?(): Promise<Blob | undefined>
+  remember?(source: NonNullable<Raster['source']>): Promise<string>
+  reopen?(key:string): Promise<OpenedImage | undefined>
+  retain?(key:string):void
+  forget?(key:string): Promise<void>
   open(file?: File | File[]): Promise<OpenedImage | undefined>
 }
 

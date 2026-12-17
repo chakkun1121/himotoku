@@ -1,4 +1,5 @@
 if ('serviceWorker' in navigator) {
+  const scope = new URL('./',document.currentScript.src)
   const worker = navigator.serviceWorker
   let controlled = !!worker.controller
   worker.addEventListener('controllerchange', () => {
@@ -10,7 +11,7 @@ if ('serviceWorker' in navigator) {
       if (label) label.textContent += '　次の起動で更新'
     }
   })
-  worker.register('/sw.js', {scope: '/', updateViaCache: 'none'}).then(registration => {
+  worker.register(new URL('sw.js',scope), {scope: scope.href, updateViaCache: 'none'}).then(registration => {
     const check = () => {
       if (!document.hidden && navigator.onLine && !registration.installing)
         registration.update().catch(() => {})

@@ -33,8 +33,8 @@ export class TauriDesktopAdapter extends BrowserFallbackAdapter {
       await win.setPosition(new PhysicalPosition(bounds.x, bounds.y))
   }
 
-  private async folder(source: 'launch' | 'dialog' | 'drop') {
-    const listing = await invoke<Listing | null>('open_gallery', { source, active: this.active })
+  private async folder(source: 'launch' | 'dialog' | 'drop' | 'recent', recent?:string) {
+    const listing = await invoke<Listing | null>('open_gallery', { source, recent, active: this.active })
     if (!listing) return
     const { id, names } = listing
     const gallery = new Gallery(names, async index => {
@@ -109,14 +109,10 @@ export class TauriDesktopAdapter extends BrowserFallbackAdapter {
     return this.listening
   }
 
-  async startupImage() {
-    const bytes = await invoke<ArrayBuffer>('startup_image')
-    if (!bytes.byteLength) return
-    const header = new Uint8Array(bytes)[0]
-    const type = header === 0x89 ? 'image/png' : header === 0xff ? 'image/jpeg'
-      : header === 0x52 ? 'image/webp' : 'image/svg+xml'
-    return new Blob([bytes], { type })
-  }
+  remember(source: Source) { return invoke<string>('remember_source',{source}) }
+  reopen(key:string) { return this.folder('recent',key) }
+  forget(key:string) { return invoke<void>('forget_source',{key}) }
+
 }
 
 export async function nativeRaster(source:Source,adapter:Pick<BackendAdapter,"preview"|"progress">):Promise<Raster>{

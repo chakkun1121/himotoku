@@ -273,7 +273,28 @@ class MainActivity : TauriActivity() {
         deliver()
     }
 
-    // The WebView may still be loading when the file manager launches us.
+    private var documents = emptyMap<String,Uri>()
+    private fun historyKey(uri: Uri) = UUID.nameUUIDFromBytes(uri.toString().toByteArray()).toString()
+
+    private fun recentDocument(message: String) {
+        val key = message.substringAfter(':')
+        if (message.startsWith("retain:")) {
+            documents[key]?.let { uri ->
+                runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            }
+            return
+        }
+        val saved = contentResolver.persistedUriPermissions.firstOrNull {
+            it.isReadPermission && historyKey(it.uri) == key
+        }
+        if (message.startsWith("forget:")) {
+            saved?.let { runCatching { contentResolver.releasePersistableUriPermission(it.uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
+        } else if (saved != null) {
+            pending = listOf(saved.uri)
+            deliver()
+        } else picker.launch(arrayOf(__MIME_TYPES__))
+    }
+
     private fun deliver() {
         val view = browser ?: return
         if (pending.isEmpty() && pickerPort != null) return
@@ -296,7 +317,10 @@ class MainActivity : TauriActivity() {
                             "windowed" -> fullscreen(false)
                             "settings" -> exitSettings.isEnabled = true
                             "viewer" -> exitSettings.isEnabled = false
-                            else -> message.data?.let { saveMessage(it) }
+                            else -> message.data?.let {
+                                if (it.startsWith("recent:") || it.startsWith("forget:") || it.startsWith("retain:")) recentDocument(it)
+                                else saveMessage(it)
+                            }
                         }
                     }
                 })
@@ -305,6 +329,7 @@ class MainActivity : TauriActivity() {
             }
             if (pending.isEmpty()) return@evaluateJavascript
             val files = pending
+            documents = files.associateBy { historyKey(it) }
             pending = emptyList()
             val ports = view.createWebMessageChannel()
             val ack = Semaphore(0)
@@ -328,6 +353,7 @@ class MainActivity : TauriActivity() {
                             null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
                         requireNotNull(contentResolver.openInputStream(uri)).use { input ->
                             val meta = JSONObject().put("name", name ?: "file").put("type", type)
+                            meta.put("document", historyKey(uri))
                             if (type == "image/png") {
                                 val dir = File(cacheDir, "himotoku-import")
                                 dir.mkdirs()

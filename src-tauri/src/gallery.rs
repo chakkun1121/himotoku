@@ -8,6 +8,7 @@ use tauri_plugin_dialog::DialogExt;
 
 #[derive(Default)]
 pub struct Gallery {
+    recents: Mutex<()>,
     dropped: Mutex<Option<PathBuf>>,
     #[cfg(target_os = "macos")]
     finder: Mutex<Finder>,
@@ -100,14 +101,90 @@ fn siblings(selected: PathBuf) -> Vec<PathBuf> {
     files
 }
 
+// Keep paths on the native side. The WebView can only reopen a file
+// previously selected through a trusted picker, CLI or gallery listing.
+fn path_key(path: &Path) -> String {
+    use std::hash::{Hash, Hasher};
+    let mut hash = std::collections::hash_map::DefaultHasher::new();
+    path.hash(&mut hash);
+    format!("{:016x}", hash.finish())
+}
+
+fn recent_paths(
+    window: &tauri::Window,
+    state: &Gallery,
+    update: impl FnOnce(&mut Vec<PathBuf>),
+) -> Result<Vec<PathBuf>, String> {
+    let _guard = state.recents.lock().map_err(|_| "履歴が使用中です")?;
+    let dir = window
+        .app_handle()
+        .path()
+        .app_config_dir()
+        .map_err(|e| e.to_string())?;
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let file = dir.join("recent.json");
+    let mut paths: Vec<PathBuf> = match fs::read(&file) {
+        Ok(data) => serde_json::from_slice(&data).unwrap_or_default(),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => vec![],
+        Err(e) => return Err(e.to_string()),
+    };
+    let before = paths.clone();
+    update(&mut paths);
+    if paths != before {
+        let temp = tempfile::NamedTempFile::new_in(dir).map_err(|e| e.to_string())?;
+        serde_json::to_writer(temp.as_file(), &paths).map_err(|e| e.to_string())?;
+        temp.persist(file).map_err(|e| e.to_string())?;
+    }
+    Ok(paths)
+}
+
+#[tauri::command]
+pub fn remember_source(
+    window: tauri::Window,
+    state: State<'_, Gallery>,
+    source: crate::raster::Source,
+) -> Result<String, String> {
+    let file = path(&state, source.id, source.index)?;
+    let key = path_key(&file);
+    recent_paths(&window, &state, |paths| {
+        paths.retain(|p| p != &file);
+        paths.insert(0, file);
+        paths.truncate(12);
+    })?;
+    Ok(key)
+}
+
+#[tauri::command]
+pub fn forget_source(
+    window: tauri::Window,
+    state: State<'_, Gallery>,
+    key: String,
+) -> Result<(), String> {
+    recent_paths(&window, &state, |paths| {
+        paths.retain(|p| path_key(p) != key)
+    })?;
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn open_gallery(
     window: tauri::Window,
     state: State<'_, Gallery>,
     source: &str,
+    recent: Option<String>,
     active: Option<u64>,
 ) -> Result<Option<Listing>, String> {
     let mut paths = match source {
+        "recent" => {
+            let key = recent.ok_or("履歴がありません")?;
+            let paths = recent_paths(&window, &state, |_| {})?;
+            vec![
+                paths
+                    .into_iter()
+                    .find(|p| path_key(p) == key)
+                    .ok_or("履歴がありません")?,
+            ]
+        }
         "launch" => launch_paths(&state)?,
         "drop" => state
             .dropped

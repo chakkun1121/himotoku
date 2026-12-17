@@ -96,12 +96,15 @@ async function run() {
     const canvas=document.createElement('canvas')
     canvas.width=2400
     canvas.height=120
+    canvas.getContext("2d").fillRect(0,0,2400,120)
     return canvas.toDataURL().split(',')[1]
   })
   const file = {name:'scroll.png', mimeType:'image/png', buffer:Buffer.from(png,'base64')}
   async function open() {
-    const chooser = page.waitForEvent('filechooser')
     await click('.cover .open')
+    await shown('.open-panel')
+    const chooser = page.waitForEvent('filechooser')
+    await click('.local-file')
     await (await chooser).setFiles(file)
     await shown('.reading')
   }
@@ -212,7 +215,80 @@ async function run() {
   revision = 'new'
   assert.equal(await update(),'activated')
   assert.equal(await find('.degrees').inputValue(),'2')
+  await size(900,520)
+  await page.reload()
+  await shown('.cover .recent-item img')
+  assert.equal(await find('.recent-preview .recent-item').count(),1)
+  assert(!await find('.seal').count())
+  for (const [w,h] of [[375,812],[844,390],[900,520]]){
+    await size(w,h)
+    await page.waitForFunction(([w,h])=>{
+      const card=document.querySelector('.recent-preview .recent-item')
+      const r=card.getBoundingClientRect()
+      const title=document.querySelector('.title-block').getBoundingClientRect()
+      return innerWidth===w && innerHeight===h && r.x>=0 && r.right<=title.left &&
+        document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('.recent-item')===card
+    },[w,h])
+  }
+  await click('.recent-preview .recent-item')
+  await shown('.reading')
+  await click('nav .open')
+  await click('.open-panel .history')
+  await click('.recent-list .forget')
+  await shown('.empty-history')
+  await click('.back-open')
+  const selectLocal=page.waitForEvent('filechooser')
+  await click('.local-file')
+  const art=await page.evaluate(()=>{
+    const c=document.createElement('canvas')
+    c.width=800;c.height=600
+    c.getContext('2d').fillRect(0,0,c.width,c.height)
+    return c.toDataURL().split(',')[1]
+  })
+  await (await selectLocal).setFiles({name:'test.png',mimeType:'image/png',buffer:Buffer.from(art,'base64')})
+  await page.waitForFunction(()=>document.title.includes('test.png'))
+  await click('.editing')
+  for(const [width,height] of [[375,812],[844,390],[900,520]]){
+    await size(width,height)
+    await page.waitForFunction(([w,h])=>{
+      const panel=document.querySelector('.adjustments-panel').getBoundingClientRect()
+      const canvas=document.querySelector('main > canvas').getBoundingClientRect()
+      return innerWidth===w&&innerHeight===h&&canvas.width>0&&Math.abs(canvas.right-panel.left)<1
+    },[width,height])
+  }
+  await find('.ratio').selectOption('4:5')
+  const box=await find('main > canvas').first().boundingBox()
+  await page.mouse.move(box.x+box.width*.25,box.y+box.height*.2)
+  await page.mouse.down()
+  await page.mouse.move(box.x+box.width*.70,box.y+box.height*.8,{steps:5})
+  await page.mouse.up()
+  await page.evaluate(()=>{
+    HTMLAnchorElement.prototype.click=async function(){
+      const data=await (await fetch(this.href)).blob()
+      const image=await createImageBitmap(data)
+      window.exported=[image.width,image.height]
+      image.close()
+    }
+  })
+  await click('.scene')
+  await page.waitForFunction(()=>!!window.exported)
+  const [width,height]=await page.evaluate(()=>window.exported)
+  assert(width>0 && width*5===height*4 && height<600)
+  await click('.cut')
+  await click('.cancelEdit')
+  console.log('OK  起動履歴の復元・削除、編集領域と選択範囲の原寸書き出し',width,height)
   await testIIIF(page,origin)
+  if(dist.has('/app-beta/index.html')){
+    await page.goto(origin+'/app-beta/')
+    await page.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.endsWith('/app-beta/sw.js'))
+    await page.waitForFunction(async()=> (await caches.keys()).some(key=>key.startsWith('himotoku-beta-')))
+    assert.equal(await page.evaluate(()=>navigator.serviceWorker.getRegistration('/app/').then(r=>r.scope)),origin+'/')
+    assert.equal(await page.evaluate(()=>navigator.serviceWorker.getRegistration().then(r=>r.scope)),origin+'/app-beta/')
+    revision='offline'
+    await page.reload()
+    await shown('.cover')
+    console.log('OK  /app-beta/ の専用キャッシュとオフライン起動')
+  }
   revision = 'offline'
   for (const [path,selector] of [['/','.intro'],['/download/','#linux'],['/app','.cover'],['/app/','.cover']]) {
     await page.goto(origin+path)

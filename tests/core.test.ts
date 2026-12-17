@@ -138,3 +138,16 @@ test('移動した単体画像もマウス直下を中心にズームし、画�
   expect(v.x + v.w).toBeGreaterThan(0)
   expect(v.y).toBeLessThan(v.height)
 })
+
+import {selectedArea} from '../packages/core/edit'
+test('SNS 用の選択範囲は逆方向や余白からのドラッグでも原寸比を保つ',()=>{
+  const area={x:12,y:33,w:300,h:240,angle:1}
+  expect(selectedArea(area,{x:310,y:240},{x:17,y:70},'4:5')).toEqual({x:176,y:103,w:136,h:170,angle:1})
+  for(const ratio of ['1:1','9:16','16:9','3:4']){
+    const [w,h]=ratio.split(':').map(Number)
+    const box=selectedArea(area,{x:-1,y:10},{x:228,y:300},ratio)
+    expect(box.w*h).toBe(box.h*w)
+    expect(box.x).toBe(12)
+    expect(box.y+box.h).toBeLessThanOrEqual(273)
+  }
+})

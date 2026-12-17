@@ -49,5 +49,5 @@ export async function openIIIF(url:string, signal?:AbortSignal): Promise<OpenedI
   }
   const image=images.length===1 ? images[0] : join(images)
   image.remote=true
-  return {image,name:new URL(root).hostname+' — IIIF'}
+  return {image,url:root,name:new URL(root).hostname+' — IIIF'}
 }

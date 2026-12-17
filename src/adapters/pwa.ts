@@ -25,6 +25,19 @@ export class FileAdapter extends BrowserFallbackAdapter {
     return saveDocument(port, ext, data)
   }
 
+  async reopen(key:string) {
+    const port=(this.host as Window & {imagePicker?:MessagePort}).imagePicker
+    if(port) { port.postMessage('recent:'+key); return }
+    return this.open()
+  }
+  retain(key:string) {
+    const port=(this.host as Window & {imagePicker?:MessagePort}).imagePicker
+    port?.postMessage('retain:'+key)
+  }
+  async forget(key:string) {
+    ;(this.host as Window & {imagePicker?:MessagePort}).imagePicker?.postMessage('forget:'+key)
+  }
+
   async setFullscreen(active:boolean) {
     const port=(this.host as Window & {imagePicker?:MessagePort}).imagePicker
     if(this.platform==='android' && port) {

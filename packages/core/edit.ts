@@ -41,3 +41,18 @@ export function selection(edit: Edit, a: Point, b: Point): Edit {
   if (w <= 0 || h <= 0) throw new Error('画像の内側を指定してください')
   return { angle: edit.angle, x: edit.x + x, y: edit.y + y, w, h }
 }
+
+// Keep the chosen aspect exact in original image pixels, even at an edge or
+// when dragging towards the upper left. The fixed corner stays under the pointer.
+export function selectedArea(edit:Edit,a:Point,b:Point,ratio:string):Edit {
+  if(!ratio)return selection(edit,a,b)
+  const [rw,rh]=ratio.split(':').map(Number)
+  if(![rw,rh].every(n=>Number.isSafeInteger(n)&&n>0))throw new Error('比率が不正です')
+  const clip=(p:number,max:number)=>Math.round(Math.max(0,Math.min(max,p)))
+  const x=clip(a.x,edit.w),y=clip(a.y,edit.h)
+  const dx=clip(b.x,edit.w)-x,dy=clip(b.y,edit.h)-y
+  const scale=Math.floor(Math.min(Math.abs(dx)/rw,Math.abs(dy)/rh))
+  if(!scale)throw new Error('選択範囲を広げてください')
+  const w=rw*scale,h=rh*scale
+  return {x:edit.x+x-(dx<0?w:0),y:edit.y+y-(dy<0?h:0),w,h,angle:edit.angle}
+}

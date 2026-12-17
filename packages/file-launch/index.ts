@@ -6,6 +6,8 @@ export function platform(native: boolean, userAgent = navigator.userAgent): Plat
   return /Android/i.test(userAgent) ? 'android' : 'desktop'
 }
 
+export const fileHandles = new WeakMap<File, FileSystemFileHandle>()
+
 export interface FileLaunchQueue {
   setConsumer(handler: (launch: { files?: Pick<FileSystemFileHandle, 'getFile'>[] }) => void): void
 }
@@ -71,7 +73,12 @@ export function listenForFiles<T>(options: {
   }
   const queue = host.launchQueue
   queue?.setConsumer(({files}) => {
-    if (files?.length) deliver(() => Promise.all(files.map(handle => handle.getFile())))
+    if (files?.length) deliver(() => Promise.all(files.map(async handle => {
+      const file=await handle.getFile()
+      if(typeof FileSystemFileHandle!=='undefined' && handle instanceof FileSystemFileHandle)
+        fileHandles.set(file,handle)
+      return file
+    })))
   })
   return Promise.resolve(() => queue?.setConsumer(() => {}))
 }
