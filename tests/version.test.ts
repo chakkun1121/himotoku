@@ -1,3 +1,4 @@
+import { betaLabel } from "../scripts/build-label"
 import { devVersion } from '../scripts/dev-version.mjs'
 import { betaVersion, nextBeta } from '../scripts/beta.mjs'
 import { execFileSync } from 'node:child_process'
@@ -96,4 +97,12 @@ test('Android の Gradle キャッシュを Rust のロックファイルから�
     expect(Object.values(workflow.jobs).flatMap(job=>job.steps).map(step=>step.uses))
       .toContain('./.github/actions/android-cache')
   }
+})
+
+test('ベータ版は SHA-1 と SHA-256 のいずれでもコミットの先頭7桁を表示する', () => {
+  for (const length of [40, 64]) {
+    expect(betaLabel('0.5.0-beta.1', '926ab84'.padEnd(length, 'a')))
+      .toBe('ベータ版 v0.5.0~beta.1 · 926ab84')
+  }
+  expect(betaLabel('0.5.0-beta.1')).toBe('ベータ版 v0.5.0~beta.1')
 })

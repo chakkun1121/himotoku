@@ -4,6 +4,7 @@ import process from "node:process";
 // @ts-expect-error Vite runs the config in Node without @types/node
 import { execFileSync } from "node:child_process";
 import build from "./public/version.json";
+import { betaLabel } from "./scripts/build-label";
 
 function versionLabel() {
   if (build.channel === "stable") return "v" + build.version
@@ -16,8 +17,7 @@ function versionLabel() {
         // Source archives may not contain a Git checkout.
       }
     }
-    const suffix = commit && /^[0-9a-f]{7,40}$/i.test(commit) ? " · " + commit.slice(0,7) : ""
-    return "ベータ版 v" + build.version.replace("-beta.", "~beta.") + suffix
+    return betaLabel(build.version, commit)
   }
   if (process.env.HIMOTOKU_DEV_VERSION) return "開発版 v" + process.env.HIMOTOKU_DEV_VERSION
   try {
