@@ -92,6 +92,29 @@ async function run() {
   await session.send('Emulation.setTouchEmulationEnabled',{enabled:true})
   await size(844,390)
   console.log('OK  PC の開閉ボタンがバーの幅と下端に一致し、畳んでも動かない')
+  async function centered(selector) {
+    await shown(selector)
+    const panel=await find(selector).boundingBox()
+    const rail=await find('nav').boundingBox()
+    assert(Math.abs(panel.x+panel.width/2-rail.x/2)<1,selector)
+    assert(Math.abs(panel.y+panel.height/2-rail.height/2)<1,selector)
+    assert(panel.x>=0 && panel.y>=0 && panel.x+panel.width<=rail.x)
+    assert(!await find('.cover').isVisible())
+  }
+  for (const [width,height] of [[360,660],[844,390]]) {
+    await size(width,height)
+    await click('.cover .open')
+    await centered('.open-panel')
+    await click('.remote')
+    await centered('.remote-panel')
+    await click('.back-remote')
+    await click('.history')
+    await centered('.history-panel')
+    await click('.back-open')
+    await click('.close-open')
+    await shown('.cover')
+  }
+  console.log('OK  起動画面の開く・IIIF・履歴を縦横とも中央に配置')
   const png = await page.evaluate(()=>{
     const canvas=document.createElement('canvas')
     canvas.width=2400
@@ -139,6 +162,33 @@ async function run() {
   assert.deepEqual(scales.defaults,[false,false,false,false])
   console.log('OK  タッチパッドのピンチで画像だけを拡大し、道具バーとページ倍率を維持')
   assert(!await find('.navigation').isVisible())
+  // Normal landscape mode with a left cutout and a right back-swipe zone.
+  await page.evaluate(()=>{
+    const html=document.documentElement
+    html.classList.add('android')
+    html.style.setProperty('--frame-left','68px')
+    html.style.setProperty('--native-right','30px')
+  })
+  await page.waitForFunction(()=>document.querySelector('nav').offsetWidth===58)
+  const handle = await checkRail(16)
+  assert.equal((await find('nav').boundingBox()).x+58,844)
+  await click('.toggle')
+  await page.waitForFunction(()=>document.querySelector('.himotoku > canvas').getBoundingClientRect().right===844)
+  assert.deepEqual(await find('.toggle').boundingBox(),handle)
+  assert.equal(await find('.toggle').evaluate(el=>el.getBoundingClientRect().right-
+    parseFloat(getComputedStyle(el,'::before').right)),844)
+  // The painted extension all the way to the edge also reopens the rail.
+  await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:841,y:handle.y+handle.height/2}]})
+  await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+  await shown('nav')
+  await page.evaluate(()=>{
+    const html=document.documentElement
+    html.classList.remove('android')
+    html.style.removeProperty('--frame-left')
+    html.style.removeProperty('--native-right')
+  })
+  await page.waitForFunction(()=>document.querySelector('.himotoku > canvas').clientWidth===802)
+  console.log('OK  Android の右端の余白と開閉時の矢印位置')
   await page.keyboard.press('ArrowLeft')
   const progress = await find('output').textContent()
   assert.notEqual(progress,'0.0%')

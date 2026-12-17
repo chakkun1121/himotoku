@@ -7,7 +7,18 @@ import build from "./public/version.json";
 
 function versionLabel() {
   if (build.channel === "stable") return "v" + build.version
-  if (build.channel === "beta") return "ベータ版 v" + build.version.replace("-beta.", "~beta.")
+  if (build.channel === "beta") {
+    let commit = process.env.GITHUB_SHA
+    if (!commit) {
+      try {
+        commit = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim()
+      } catch {
+        // Source archives may not contain a Git checkout.
+      }
+    }
+    const suffix = commit && /^[0-9a-f]{7,40}$/i.test(commit) ? " · " + commit.slice(0,7) : ""
+    return "ベータ版 v" + build.version.replace("-beta.", "~beta.") + suffix
+  }
   if (process.env.HIMOTOKU_DEV_VERSION) return "開発版 v" + process.env.HIMOTOKU_DEV_VERSION
   try {
     return "開発版 " + execFileSync("git", ["rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim()

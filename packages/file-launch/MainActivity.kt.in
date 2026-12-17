@@ -221,10 +221,13 @@ class MainActivity : TauriActivity() {
         }
         ViewCompat.setOnApplyWindowInsetsListener(content) { _, insets ->
             val fixed = WindowInsetsCompat.Type.ime() or WindowInsetsCompat.Type.captionBar()
-            val edges = WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.systemGestures() or
-                WindowInsetsCompat.Type.mandatorySystemGestures() or WindowInsetsCompat.Type.systemBars()
-            val safe = insets.getInsets(fixed or edges)
-            val frame = if (exitFullscreen.isEnabled) insets.getInsets(fixed) else safe
+            // Back-swipe zones accept taps and do not obscure the picture. Shrinking
+            // the whole viewport by their width leaves a blank strip beside the rail.
+            val bars = WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.systemBars()
+            val gestures = WindowInsetsCompat.Type.systemGestures() or
+                WindowInsetsCompat.Type.mandatorySystemGestures()
+            val safe = insets.getInsets(fixed or bars or gestures)
+            val frame = insets.getInsets(if (exitFullscreen.isEnabled) fixed else fixed or bars)
             val values = listOf(frame.left, frame.top, frame.right, frame.bottom,
                 safe.left - frame.left, safe.top - frame.top, safe.right - frame.right,
                 safe.bottom - frame.bottom).joinToString(",")

@@ -1,5 +1,6 @@
 from pathlib import Path
 import json
+import shutil
 import re
 import xml.etree.ElementTree as ET
 
@@ -17,6 +18,18 @@ ns = 'http://schemas.android.com/apk/res/android'
 ET.register_namespace('android', ns)
 manifest = root / 'AndroidManifest.xml'
 doc = ET.parse(manifest)
+# Regeneration of the Android project restores Tauri's launcher resources.
+# Use our own resource names for both round and adaptive launchers (API 26+).
+res = root / 'res'
+for folder in ('mipmap-anydpi-v26', 'drawable-nodpi', 'values'):
+    (res / folder).mkdir(parents=True, exist_ok=True)
+shutil.copyfile('public/himotoku-512.png', res / 'drawable-nodpi/himotoku_icon.png')
+shutil.copyfile(Path(__file__).with_name('himotoku_launcher.xml'),
+                res / 'mipmap-anydpi-v26/himotoku_launcher.xml')
+(res / 'values/himotoku.xml').write_text(
+    '<resources><color name="himotoku_paper">#fcfaf2</color></resources>\n')
+for attr in ('icon', 'roundIcon'):
+    doc.find('application').set(f'{{{ns}}}{attr}', '@mipmap/himotoku_launcher')
 name = f'{{{ns}}}name'
 main = doc.find(f"./application/activity[@{name}='.MainActivity']")
 if json.loads(Path('public/version.json').read_text())['channel'] == 'beta':

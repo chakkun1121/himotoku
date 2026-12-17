@@ -12,6 +12,8 @@ with tempfile.TemporaryDirectory() as directory:
     (root / 'packages').symlink_to(repo / 'packages', target_is_directory=True)
     (root / 'public').mkdir()
     (root / 'public/manifest.webmanifest').symlink_to(repo / 'public/manifest.webmanifest')
+    icon = repo / 'public/himotoku-512.png'
+    (root / 'public/himotoku-512.png').symlink_to(icon)
     src = root / 'src-tauri/gen/android/app/src/main'
     src.mkdir(parents=True)
     (src / 'MainActivity.kt').write_text('package com.chakkun1121.himotoku')
@@ -23,6 +25,11 @@ with tempfile.TemporaryDirectory() as directory:
     for channel in ['stable', 'beta', 'beta']:
         (root / 'public/version.json').write_text('{"channel":"' + channel + '"}')
         subprocess.run([sys.executable, 'packages/file-launch/android.py'], cwd=root, check=True)
+        application = ET.parse(manifest).find('application')
+        for key in ('icon', 'roundIcon'):
+            assert application.get(ns+key) == '@mipmap/himotoku_launcher'
+        assert (src / 'res/drawable-nodpi/himotoku_icon.png').read_bytes() == icon.read_bytes()
+        assert ET.parse(src / 'res/mipmap-anydpi-v26/himotoku_launcher.xml').getroot().tag == 'adaptive-icon'
         activity = ET.parse(manifest).find('./application/activity')
         for element in (ET.parse(manifest).find('./application'), activity):
             assert element.get(ns+'label') == ('himotoku-beta' if channel == 'beta' else None)

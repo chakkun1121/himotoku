@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="name">
+<title id="name">ひもとく</title>
+<defs>
+  <linearGradient id="sheet">
+    <stop stop-color="#795939"/><stop offset=".15" stop-color="#ddc9a4"/><stop offset=".29" stop-color="#f6ebd2"/><stop offset=".76" stop-color="#fff6df"/><stop offset="1" stop-color="#ebd8b0"/>
+  </linearGradient>
+  <linearGradient id="roll">
+    <stop stop-color="#98815b"/><stop offset=".09" stop-color="#d1bb93"/><stop offset=".25" stop-color="#f1e5ce"/><stop offset=".41" stop-color="#fffdf2"/><stop offset=".62" stop-color="#f2ebd9"/><stop offset=".87" stop-color="#c1ac88"/><stop offset="1" stop-color="#817054"/>
+  </linearGradient>
+  <linearGradient id="ivory">
+    <stop stop-color="#967045"/><stop offset=".34" stop-color="#fff1c6"/><stop offset=".7" stop-color="#d9c29a"/><stop offset="1" stop-color="#8d6335"/>
+  </linearGradient>
+  <linearGradient id="brocade">
+    <stop stop-color="#ac7a29"/><stop offset=".08" stop-color="#cf9f3f"/><stop offset=".42" stop-color="#dfb65a"/><stop offset=".85" stop-color="#c79a40"/><stop offset="1" stop-color="#966321"/>
+  </linearGradient>
+  <linearGradient id="indigo">
+    <stop stop-color="#101b3e"/><stop offset=".39" stop-color="#3a507d"/><stop offset="1" stop-color="#14204a"/>
+  </linearGradient>
+  <pattern id="weave" width="24" height="32" patternUnits="userSpaceOnUse">
+    <path d="M0 16 12 0 24 16 12 32Z M6 16 12 8 18 16 12 24Z" fill="none" stroke="#fff2b4" stroke-width="1.45"/>
+  </pattern>
+  <pattern id="braid" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(37)">
+    <rect width="7" height="7" fill="#8e2536"/><path d="M1 0V7" stroke="#c26b7b" stroke-width="2.5"/>
+  </pattern>
+</defs>
+<g stroke-linejoin="round">
+  <path fill="url(#sheet)" stroke="#917346" stroke-width="3" d="M64 51H398V461H64Z"/>
+  <g id="ink" fill="#302417" stroke="#302417" stroke-width="1.6">
+    <path d="M223 150 220 148Q213 139 211.5 128.0Q210 117 211 106Q211 102 212.0 98.5Q213 95 214 92Q211 92 208.5 91.0Q206 90 204 88V87L202 86L201 84H202Q205 87 209.5 87.0Q214 87 218 87H220L221 84V85H224V86L230 87V90Q227 91 224.0 91.0Q221 91 219 94Q217 97 216.0 101.0Q215 105 215 109V124Q215 129 216.0 134.0Q217 139 220 143H221Q226 140 229.0 135.0Q232 130 236 125V123H237Q238 121 239.0 119.5Q240 118 240 117L241 116Q242 114 243.5 112.0Q245 110 245 108H246V106H247L249 101L250 100L252 94H253H254Q254 91 254.5 89.0Q255 87 255 84H254V83H257L259 85L260 87Q258 90 258.0 94.0Q258 98 258 102Q259 109 259.5 115.5Q260 122 261 129Q258 122 257.0 114.5Q256 107 255 100H254Q248 111 241.5 122.5Q235 134 228 145Z"/>
+    <path d="M232 247Q229 246 226.5 244.5Q224 243 222 241Q221 240 220.5 237.5Q220 235 219 233L220 232L219 231H220L219 225L221 211Q219 211 216.5 209.0Q214 207 212 205H213V204L222 206Q222 202 223.0 198.5Q224 195 224 191L212 189H213V188H212H213V187L225 186V178L224 169H225L228 173L229 181V186L236 189L237 192Q236 193 234.5 193.5Q233 194 232 194L229 196H228L225 208L233 209L234 213H233L232 214L224 212Q222 217 222.0 222.0Q222 227 222 232Q222 234 222.5 236.0Q223 238 225 240Q226 241 228.0 241.5Q230 242 232 242L235 241V240L238 239L239 237L242 234H243L244 231H245V226Q245 224 244.0 222.0Q243 220 243 218L245 219Q247 222 249.0 224.5Q251 227 251 231L250 233H249L248 236L247 237H246L245 238L244 239H243V240L241 241V242L237 245L236 246L232 247V246ZM229 195V194H228V195Z"/>
+    <path d="M226 338 219 334Q217 331 217.0 327.0Q217 323 217 319Q217 314 219.0 308.5Q221 303 222 298Q220 291 219.5 283.5Q219 276 217 269Q221 274 222.5 280.0Q224 286 226 292Q228 290 229.0 288.5Q230 287 232 287L234 286V285H237L238 289Q237 291 237.0 294.5Q237 298 236 301L237 304Q236 306 236.0 308.5Q236 311 235 313H232L228 310L227 306H226Q223 310 222.0 314.5Q221 319 221 323V325V326L222 329Q225 331 228.5 331.0Q232 331 236 331Q239 331 241.0 330.5Q243 330 246 329Q241 333 236.5 336.0Q232 339 226 338ZM230 300 231 298H230L229 300L230 301Z"/>
+    <path d="M251 438 249 435 243 429Q237 424 231.0 420.5Q225 417 218 417L212 418H209Q209 417 209.0 415.0Q209 413 208 412H210L211 410L213 412V411H214V410L215 409L214 411H213V412H214L220 411Q228 412 234.0 416.5Q240 421 246 425V426H247V427L253 432L255 436H252L250 435V436ZM249 435V434H248L249 435ZM248 433V432H247V433V434ZM224 399 227 395H228V393Q229 389 230.0 384.5Q231 380 231 375L230 370Q230 368 230.0 365.5Q230 363 232 361V363H233V362V363H234L235 367L234 372Q236 373 237.5 375.0Q239 377 239 379Q237 382 236.0 385.5Q235 389 232 392L229 396L228 399H227L231 391H230L229 393L228 394L227 395Q227 396 226.0 397.0Q225 398 225 399Z"/>
+  </g>
+  <g id="cover">
+    <path fill="url(#brocade)" stroke="#98692b" stroke-width="3" d="M350 51H447V461H350Z"/>
+    <path fill="url(#weave)" opacity=".38" d="M353 53H444V459H353Z"/>
+    <path d="M354 53V459M438 53V459" stroke="#f6d284" stroke-width="2"/>
+    <rect x="441" y="48" width="15" height="416" rx="3" fill="url(#indigo)" stroke="#101a39" stroke-width="2"/>
+  </g>
+  <g id="roller">
+    <rect x="47" y="25" width="38" height="462" rx="6" fill="url(#ivory)" stroke="#785333" stroke-width="3"/>
+    <path fill="url(#roll)" stroke="#826b49" stroke-width="3" d="M22 53Q22 48 28 47Q66 42 104 47Q110 48 110 53V459Q110 464 104 465Q66 470 28 465Q22 464 22 459Z"/>
+    <path d="M26 54Q66 60 106 54M26 458Q66 452 106 458" fill="none" stroke="#907553" stroke-width="3" opacity=".54"/>
+    <path d="M28 60Q66 66 104 60M28 452Q66 446 104 452" fill="none" stroke="#907553" stroke-width="1.5" opacity=".4"/>
+  </g>
+  <g id="cord" fill="none" stroke-linecap="round">
+    <path d="M448 256C478 256 492 271 488 303S464 355 487 395" stroke="#631a27" stroke-width="14"/>
+    <path d="M448 255C478 255 492 270 488 302S464 354 487 394" stroke="url(#braid)" stroke-width="10"/>
+    <path d="M440 249L457 253M440 257L457 261M440 265L457 269" stroke="#651723" stroke-width="10"/>
+    <path d="M440 248L457 252M440 256L457 260M440 264L457 268" stroke="#ae4050" stroke-width="6"/>
+  </g>
+</g>
+</svg>

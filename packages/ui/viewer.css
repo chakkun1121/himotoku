@@ -112,6 +112,11 @@ html.android .himotoku { height: 100% }
   position: absolute;
   inset: 0 0 0 auto;
 }
+/* In windowed Android the system bars and cutout are already outside the
+   viewport. Keep the arrow inside the back-swipe boundary without moving the rail. */
+html.android .himotoku:not(.touch-fullscreen) .tools {
+  --toggle-right: max(0px, calc(var(--native-right, 0px) - 14px));
+}
 .himotoku .tools.collapsed { width: 0 }
 .himotoku .tools nav {
   position: relative;
@@ -191,16 +196,21 @@ html.android .himotoku { height: 100% }
   pointer-events: none;
 }
 .himotoku .collapsed .toggle::before {
+  pointer-events: auto;
   background: color-mix(in srgb, var(--paper) 90%, transparent);
   border: 1px solid var(--edge);
   border-right: 0;
 }
 .himotoku .toggle span {
   position: relative;
-  text-orientation: upright;
-  letter-spacing: 0;
+  font-size: 0;
+  width: 9px;
+  height: 9px;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
 }
-.himotoku .collapsed .toggle span { transform: rotate(180deg) }
+.himotoku .collapsed .toggle span { transform: rotate(225deg) }
 .himotoku aside {
   top: 50%;
   right: 76px;
@@ -326,6 +336,12 @@ html.android .himotoku { height: 100% }
 }
 @media (any-pointer: coarse), (max-height: 500px), (max-width: 500px) {
   .himotoku .tools { --toggle-height: 46px }
+  /* Only the small edge tab is painted. The whole touch target stays active. */
+  .himotoku .collapsed .toggle::before {
+    inset: 7px calc(-1 * var(--toggle-right)) 7px 7px;
+    border-radius: 16px 0 0 16px;
+    background: color-mix(in srgb, var(--paper) 78%, transparent);
+  }
 }
 .himotoku > canvas.preview {
   width: calc(100% - var(--tool-width,42px));
@@ -350,7 +366,8 @@ html.android .himotoku { height: 100% }
   font: 14px/1.4 NotoUI, Kouzan, serif;
   font-variant-numeric: tabular-nums;
   letter-spacing: .04em;
-  white-space: nowrap;
+  white-space: normal;
+  max-height: calc(100% - 24px);
   color: var(--ink);
   user-select: text;
 }
@@ -524,7 +541,7 @@ html.android .himotoku { height: 100% }
   gap:.5em;
   background:var(--paper);
 }
-.himotoku .open-panel .remote { display:flex; align-items:center; gap:8px }
+.himotoku .open-panel .remote { display:flex; align-items:center; justify-content:center; gap:8px }
 /* Fine flecks and crossing fibres, confined to the blank launch sheet. */
 .himotoku:not(.reading):not(.night) {
   background-color:#f7f2e6;
@@ -590,4 +607,36 @@ html.android .himotoku { height: 100% }
   .himotoku .title-block {padding:4px;gap:8px}
   .himotoku .title-block small {display:none}
   .himotoku .title-block button {font-size:22px}
+}
+
+/* The launch chooser replaces the title and recents in the available sheet.
+   During reading the same controls stay in the right-hand drawer. */
+.himotoku:not(.reading):has(> :is(.open-panel,.history-panel,.remote-panel):not([hidden])) > .cover {
+  visibility: hidden;
+}
+.himotoku:not(.reading) > aside:is(.open-panel,.history-panel,.remote-panel) {
+  --left-limit: var(--safe-left, 0px);
+  --right-limit: max(var(--tool-width,42px), var(--safe-right,0px));
+  right: auto;
+  left: calc((100% + var(--left-limit) - var(--right-limit)) / 2);
+  top: calc((100% + var(--safe-top,0px) - var(--safe-bottom,0px)) / 2);
+  transform: translate(-50%, -50%);
+  max-width: calc(100% - var(--left-limit) - var(--right-limit) - 16px);
+  max-height: calc(100% - var(--safe-top,0px) - var(--safe-bottom,0px) - 16px);
+  animation: none;
+  background: var(--paper);
+}
+.himotoku:not(.reading) > .open-panel:not([hidden]) {
+  flex-flow: column nowrap;
+  height: auto;
+  padding: clamp(10px, 3vmin, 24px);
+  gap: clamp(6px, 2vw, 18px);
+}
+.himotoku:not(.reading) > .open-panel button {
+  height: 10em;
+  margin: 0;
+}
+.himotoku:not(.reading) > .open-panel .local-file {
+  background: var(--red);
+  color: var(--paper);
 }
