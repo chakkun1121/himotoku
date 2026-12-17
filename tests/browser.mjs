@@ -109,12 +109,44 @@ async function run() {
     await shown('.reading')
   }
   await open()
+  const rail = await find('nav').boundingBox()
+  const pinch = x=>session.send('Input.synthesizePinchGesture',
+    {x, y:180, scaleFactor:1.8, gestureSourceType:'mouse'})
+  await pinch(Math.floor(rail.x+rail.width/2))
+  assert.equal(await find('output').textContent(),'0.0%')
+  await pinch(250)
+  assert.equal(await page.evaluate(()=>visualViewport.scale),1)
+  assert.deepEqual(await find('nav').boundingBox(),rail)
+  assert.notEqual(await find('output').textContent(),'0.0%')
+  await page.keyboard.press('Home')
+  const scales = await page.evaluate(railX=>{
+    const progress = ()=>document.querySelector('output').textContent
+    const native = x=>window.dispatchEvent(new CustomEvent('himotoku-pinch',{detail:[2,x,180]}))
+    native(railX)
+    const initial=progress()
+    native(250)
+    const enlarged=progress()
+    const canvas=document.querySelector('.himotoku > canvas')
+    const gesture=(type,scale)=>canvas.dispatchEvent(Object.assign(
+      new Event(type,{bubbles:true,cancelable:true}),{scale,clientX:250,clientY:180}))
+    const defaults=[gesture('gesturestart',1),gesture('gesturechange',.75),
+      gesture('gesturechange',.5),gesture('gestureend',.5)]
+    return {initial,enlarged,final:progress(),defaults}
+  },rail.x+rail.width/2)
+  assert.equal(scales.initial,'0.0%')
+  assert.notEqual(scales.enlarged,scales.initial)
+  assert.equal(scales.final,scales.initial)
+  assert.deepEqual(scales.defaults,[false,false,false,false])
+  console.log('OK  タッチパッドのピンチで画像だけを拡大し、道具バーとページ倍率を維持')
   assert(!await find('.navigation').isVisible())
   await page.keyboard.press('ArrowLeft')
   const progress = await find('output').textContent()
   assert.notEqual(progress,'0.0%')
   await click('.settings')
   assert(!await find('nav').isVisible())
+  await pinch(250)
+  assert.equal(await page.evaluate(()=>visualViewport.scale),1)
+  assert.equal(await find('output').textContent(),progress)
   for (const name of ['minimap','scrollbar']) {
     assert(!await find('.show-'+name).isChecked())
     await find('.show-'+name).check()

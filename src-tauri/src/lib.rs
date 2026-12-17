@@ -12,6 +12,8 @@ mod edit;
 mod gallery;
 #[cfg(any(desktop, target_os = "android"))]
 mod memory;
+#[cfg(target_os = "linux")]
+mod pinch;
 #[cfg(any(desktop, target_os = "android"))]
 mod raster;
 
@@ -65,6 +67,10 @@ pub fn run() {
         .setup(|app| {
             #[cfg(target_os = "android")]
             gallery::CACHE_DIR.set(app.path().app_cache_dir()?).ok();
+            #[cfg(target_os = "linux")]
+            if let Some(window) = app.get_webview_window("main") {
+                pinch::install(&window)?;
+            }
             let handle = app.handle().clone();
             std::thread::spawn(move || {
                 handle.state::<raster::Cache>().watch(|| {

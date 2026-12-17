@@ -432,6 +432,39 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       if (!document.hidden) motionFrame=requestAnimationFrame(render)
     },wait)
   }
+  // Chromium exposes trackpad pinch as Ctrl+wheel, including over controls.
+  const capture = { capture:true, passive:false, signal }
+  window.addEventListener('wheel', e => {
+    if (e.ctrlKey || e.metaKey) e.preventDefault()
+  }, capture)
+  function pinchAt(factor:number, x:number, y:number) {
+    if (!view || pinching || document.hidden || !Number.isFinite(factor) || factor<=0 ||
+        !Number.isFinite(x) || !Number.isFinite(y) || document.elementFromPoint(x,y)!==canvas) return
+    const rect = canvas.getBoundingClientRect()
+    cursor = { x:x-rect.left, y:y-rect.top }
+    stop()
+    zoom(factor)
+    drawMotion()
+  }
+  window.addEventListener('himotoku-pinch', e => {
+    const detail = (e as CustomEvent).detail
+    if (Array.isArray(detail)) pinchAt(detail[0], detail[1], detail[2])
+  }, { signal })
+  // WebKit GestureEvent.scale is relative to gesturestart. Touchscreens
+  // already use the two-pointer handler below.
+  let gestureScale = 0
+  for (const name of ['gesturestart','gesturechange','gestureend']) {
+    window.addEventListener(name, event => {
+      event.preventDefault()
+      const e = event as MouseEvent & { scale:number }
+      if (name==='gesturestart') gestureScale = e.target===canvas ? 1 : 0
+      else if (name==='gestureend') gestureScale = 0
+      else if (gestureScale && e.scale>0 && Number.isFinite(e.scale)) {
+        pinchAt(e.scale/gestureScale, e.clientX, e.clientY)
+        gestureScale = e.scale
+      }
+    }, capture)
+  }
   canvas.onwheel = e => {
     e.preventDefault()
     if (!view) return
@@ -440,7 +473,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     const {offset,top,zoom:oldZoom}=view
     const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? view.width : 1
     const horizontal = Math.abs(e.deltaX) > Math.abs(e.deltaY)
-    if (e.ctrlKey || (!view.isScroll && !horizontal)) zoom(Math.exp(-e.deltaY * unit / 500))
+    if (e.ctrlKey || e.metaKey || (!view.isScroll && !horizontal)) zoom(Math.exp(-e.deltaY * unit / 500))
     else view.move((horizontal ? -e.deltaX : e.deltaY) * unit)
     if (offset!==view.offset || top!==view.top || oldZoom!==view.zoom) drawMotion()
   }
