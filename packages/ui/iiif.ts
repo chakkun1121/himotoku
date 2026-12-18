@@ -28,7 +28,11 @@ async function metadata(url:string, signal?:AbortSignal) {
 
 export async function openIIIF(url:string, signal?:AbortSignal): Promise<OpenedImage> {
   const root=httpUrl(url)
-  const entries=serviceEntries(await metadata(root,signal),root)
+  const doc=await metadata(root,signal)
+  const entries=serviceEntries(doc,root)
+  // Retain descriptive fields without holding all canvas and tile definitions.
+  const description=Object.fromEntries(Object.entries(doc).filter(([key])=>
+    !['items','sequences','structures','annotations'].includes(key)))
   const images:Raster[]=[]
   for (let start=0;start<entries.length;start+=4) {
     images.push(...await Promise.all(entries.slice(start,start+4).map(async (entry):Promise<Raster>=>{
@@ -49,5 +53,5 @@ export async function openIIIF(url:string, signal?:AbortSignal): Promise<OpenedI
   }
   const image=images.length===1 ? images[0] : join(images)
   image.remote=true
-  return {image,url:root,name:new URL(root).hostname+' — IIIF'}
+  return {image,url:root,metadata:description,name:new URL(root).hostname+' — IIIF'}
 }

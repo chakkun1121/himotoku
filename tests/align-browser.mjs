@@ -30,7 +30,17 @@ export async function testAlignment(page) {
       mount(document.querySelector('main'),{
         launchImage:()=>gallery.at(0),
         async fitWindow(){calls.fit++},
-        async imageInfo({index}){ return {path:'/画像/'+index+'.jpg',size:1024,header:[],modified:null} },
+        async imageInfo({index}){ return {path:'/画像/'+index+'.jpg',size:1024,modified:null} },
+        async metadataHeader(){
+          return Uint8Array.of(73,73,42,0,8,0,0,0,1,0,14,1,2,0,7,0,0,0,26,0,0,0,0,0,0,0,147,250,150,123,140,234,0)
+        },
+        async imageTags(){
+          return {
+            ...Object.fromEntries(Array.from({length:1200},(_,i)=>['Archive:Tag'+i,'資料番号 '+i])),
+            'IFD0:ImageDescription':'????','IPTC:Credit':'<img src=x>','XMP:Rights':{ja:'公開可'},
+            'IFD1:ThumbnailImage':'(Binary data 123 bytes, use -b option to extract)'
+          }
+        },
         async join(_,options) {
           if (options) {
             calls.started++
@@ -50,6 +60,20 @@ export async function testAlignment(page) {
     await page.waitForFunction(()=>!document.querySelector('.prev').disabled)
     await click('.imageInfo')
     await page.waitForFunction(()=>document.querySelector('.image-details').textContent.includes('/画像/1.jpg'))
+    await page.waitForFunction(()=>document.querySelector('.tag-list').textContent.includes('Tag1199'))
+    const dialog=page.locator('.image-details')
+    assert.match(await dialog.textContent(),/日本語/)
+    assert.match(await dialog.textContent(),/公開可/)
+    assert.equal(await dialog.locator('img').count(),0)
+    assert.doesNotMatch(await dialog.textContent(),/ThumbnailImage/)
+    const search=dialog.locator('input')
+    await search.fill('資料番号 1199')
+    assert.equal(await dialog.locator('dt').textContent(),'Tag1199')
+    await search.fill('説明')
+    await dialog.locator('.code').selectOption('utf-8')
+    assert.notEqual(await dialog.locator('dd').textContent(),'日本語')
+    await dialog.locator('.code').selectOption('shift_jis')
+    assert.equal(await dialog.locator('dd').textContent(),'日本語')
     await click('.image-details button')
     await click('.prev')
     await page.waitForFunction(()=>document.querySelector('.prev').disabled)
@@ -83,6 +107,11 @@ export async function testAlignment(page) {
     await click('.combine')
     await click('.plain')
     assert.equal(await page.evaluate(()=>calls.started),2)
+    await click('.imageInfo')
+    await page.locator('.source-file').selectOption('3')
+    await page.waitForFunction(()=>document.querySelector('.image-details').textContent.includes('/画像/3.jpg'))
+    await click('.image-details button')
+    console.log('OK  タグ1200件・Shift-JISとUTF-8の切替・値検索・連結元の画像情報')
     const stitched=await page.evaluate(async()=>{
       const {TilePainter}=await import('/packages/ui/tiles.ts')
       const surface=document.createElement('canvas')

@@ -76,8 +76,16 @@ async function checkDesktop() {
 async function clearSystemPrompts() {
   // Some system images show the tutorial despite the secure setting.
   for (let attempt=0; attempt<3; attempt++) {
-    adb('shell','uiautomator','dump','/sdcard/himotoku-ui.xml')
+    const path='/sdcard/himotoku-ui.xml'
+    adb('shell','rm','-f',path)
+    try {
+      adb('shell','uiautomator','dump',path)
+    } catch (error) {
+      // API 37 can kill the dumper during shutdown after it wrote the XML.
+      if (error.status!==137 || !error.stdout?.toString().includes('dumped to: '+path)) throw error
+    }
     const ui = adb('exec-out','cat','/sdcard/himotoku-ui.xml').toString()
+    assert.ok(ui.trimEnd().endsWith('</hierarchy>'),'Incomplete Android UI dump')
     // A first-boot launcher or System UI ANR may cover the app on slow runners.
     // Never dismiss a failure dialog for the application under test.
     const systemPrompt=/text="(?:Pixel Launcher|Quickstep|System UI) isn[^"]*responding"/i.test(ui)

@@ -10,6 +10,8 @@ mod download;
 mod edit;
 #[cfg(desktop)]
 mod gallery;
+#[cfg(desktop)]
+mod metadata;
 #[cfg(any(desktop, target_os = "android"))]
 mod memory;
 #[cfg(target_os = "linux")]
@@ -91,6 +93,7 @@ pub fn run() {
         gallery::mobile_source,
         gallery::mobile_release,
         memory::mobile_memory,
+        raster::metadata_header,
         raster::dimensions,
         raster::tile
     ]);
@@ -102,6 +105,7 @@ pub fn run() {
         .on_window_event(gallery::on_window_event)
         .invoke_handler(tauri::generate_handler![
             gallery::image_info,
+            metadata::image_tags,
             memory::tile_budget,
             gallery::remember_source,
             gallery::forget_source,
@@ -110,6 +114,7 @@ pub fn run() {
             download::write_chunk,
             download::finish_download,
             gallery::open_gallery,
+            raster::metadata_header,
             raster::dimensions,
             edit::sizes,
             align::align,

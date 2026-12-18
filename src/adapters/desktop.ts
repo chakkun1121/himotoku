@@ -18,6 +18,10 @@ export class TauriDesktopAdapter extends BrowserFallbackAdapter {
   private listening?: Promise<() => void>
 
   tileBudget() { return invoke<number>('tile_budget') }
+  async metadataHeader(source:Source) {
+    return new Uint8Array(await invoke<ArrayBuffer>('metadata_header',{source}))
+  }
+  imageTags: NonNullable<BackendAdapter['imageTags']> = source => invoke('image_tags', {source})
   imageInfo: NonNullable<BackendAdapter['imageInfo']> = source => invoke('image_info', {source})
 
   private resizeRequest = 0

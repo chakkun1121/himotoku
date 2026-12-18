@@ -4,6 +4,7 @@ export type OpenedImage = {
   image: Raster
   name: string
   url?: string
+  metadata?: Record<string,unknown>
   file?: File
   gallery?: Gallery
   position?: number
@@ -37,7 +38,9 @@ export interface BackendAdapter {
   settingsPage?(show:boolean): void
   setFullscreen?(enabled:boolean): Promise<void>
   tileBudget?(): Promise<number>
-  imageInfo?(source: NonNullable<Raster['source']>): Promise<{path:string, size:number, modified:number|null, header:number[]}>
+  metadataHeader?(source: NonNullable<Raster['source']>): Promise<Uint8Array>
+  imageTags?(source: NonNullable<Raster['source']>): Promise<Record<string,unknown>|null>
+  imageInfo?(source: NonNullable<Raster['source']>): Promise<{path:string, size:number, modified:number|null}>
   fitWindow?(width: number, height: number): Promise<void>
   windowControls?: {
     isFullscreen(): Promise<boolean>

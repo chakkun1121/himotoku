@@ -75,6 +75,7 @@ export class FileAdapter extends BrowserFallbackAdapter {
     const source=await invoke<Source>('mobile_source',{token})
     const image=await nativeRaster(source,this)
     // Desktop-only editing commands are not available on Android.
+    image.metadataHeader = async()=>new Uint8Array(await invoke<ArrayBuffer>('metadata_header',{source}))
     delete image.source
     return image
   }

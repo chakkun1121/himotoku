@@ -648,7 +648,7 @@ html.android .himotoku:not(.touch-fullscreen) .tools {
   letter-spacing: normal;
 }
 .himotoku .image-details {
-  width: min(580px, calc(100vw - 32px - 2 * max(var(--safe-left,0px),var(--safe-right,0px))));
+  width: min(820px, calc(100vw - 32px - 2 * max(var(--safe-left,0px),var(--safe-right,0px))));
   max-height: calc(100dvh - 32px - 2 * max(var(--safe-top,0px),var(--safe-bottom,0px)));
   border: 1px solid var(--edge);
   background: var(--paper);
@@ -661,6 +661,9 @@ html.android .himotoku:not(.touch-fullscreen) .tools {
 .himotoku .image-details::backdrop { background: #19130e80 }
 .himotoku .image-details header {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  z-index: 1;
   align-items: center;
   justify-content: space-between;
   position: sticky;
@@ -673,12 +676,42 @@ html.android .himotoku:not(.touch-fullscreen) .tools {
 .himotoku .image-details button { width: 5em; height: 44px; border: 1px solid var(--edge) }
 .himotoku .image-details dl {
   display: grid;
-  grid-template-columns: minmax(5em, 8em) minmax(0, 1fr);
+  grid-template-columns: minmax(6em, 34%) minmax(0, 1fr);
   gap: 12px;
   user-select: text;
   -webkit-user-select: text;
 }
-.himotoku .image-details dt { font-weight: 600 }
+.himotoku .image-details dt { font-weight: 600; overflow-wrap: anywhere }
+.himotoku .tag-controls {
+  display: flex;
+  flex: 1 0 100%;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.himotoku .tag-controls input { flex: 1 1 13em; min-width: 0 }
+.himotoku .tag-controls :is(input,select) {
+  color: inherit;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  padding: 4px 8px;
+  height: 40px;
+  font-size: 15px;
+  user-select: text;
+}
+.himotoku .tag-controls label { white-space: nowrap }
+.himotoku .tag-controls .source-file { max-width: 100%; flex: 1 1 12em; min-width: 0 }
+.himotoku .tag-status { margin-top: 10px; font-size: 14px; overflow-wrap: anywhere }
+.himotoku .tag-list h3 {
+  margin: 12px 0;
+  border-bottom: 1px solid var(--edge);
+  padding-bottom: 4px;
+  color: var(--red);
+  font-size: 16px;
+}
+@media (max-height: 360px) {
+  .himotoku .image-details header { position: static }
+}
 .himotoku .image-details dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap }
 @media (max-width: 480px) {
   .himotoku .image-details dl { display: block }

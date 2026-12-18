@@ -483,6 +483,25 @@ fn sample(
     Ok(out)
 }
 
+// Use binary IPC rather than a JSON array of up to a million integers.
+#[tauri::command]
+pub async fn metadata_header(
+    gallery: State<'_, Gallery>,
+    source: Source,
+) -> Result<Response, String> {
+    use std::io::Read;
+    let path = gallery::path(&gallery, source.id, source.index)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut bytes = Vec::new();
+        std::fs::File::open(path)
+            .and_then(|file| file.take(1 << 20).read_to_end(&mut bytes))
+            .map_err(|e| e.to_string())?;
+        Ok(Response::new(bytes))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 pub async fn tile(
     gallery: State<'_, Gallery>,

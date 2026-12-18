@@ -10,6 +10,7 @@ export type Raster = {
   remote?: boolean
   adaptive?: boolean
   source?: Source
+  metadataHeader?:()=>Promise<Uint8Array>
   layers?: Layer[]
   seams?: [number,number][]
   dispose?: () => void

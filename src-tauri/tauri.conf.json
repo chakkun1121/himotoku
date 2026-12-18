@@ -32,7 +32,7 @@
     "category": "Graphics and Design",
     "publisher": "himotoku",
     "shortDescription": "絵巻物ビューワー",
-    "linux": { "deb": { "desktopTemplate": "himotoku.desktop" } },
+    "linux": { "deb": { "recommends": ["libimage-exiftool-perl"], "desktopTemplate": "himotoku.desktop" } },
     "fileAssociations": [
       { "ext": ["jpg", "jpeg"], "mimeType": "image/jpeg", "role": "Viewer" },
       { "ext": ["png"], "mimeType": "image/png", "role": "Viewer" },
