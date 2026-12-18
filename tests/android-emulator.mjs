@@ -1,6 +1,7 @@
 import {fillsPhone} from './android-frame.mjs'
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
+import {fileURLToPath} from 'node:url'
 import {writeFileSync} from 'node:fs'
 import {setTimeout as delay} from 'node:timers/promises'
 
@@ -241,6 +242,21 @@ async function test() {
   adb('shell','input','tap',String(Math.round(button.x*button.scale)),String(Math.round(button.y*button.scale)))
   await wait(()=>evaluate("document.querySelector('nav').hidden"))
   console.log('PASS: Android desktop maximize, forced restore, WebView continuity and touch')
+  if(await evaluate("!!document.querySelector('.desktop-tools')")){
+    const name='himotoku-'+Date.now()+'.tif'
+    const path='/sdcard/Download/'+name
+    adb('push',fileURLToPath(new URL('./fixtures/green.tif',import.meta.url)),path)
+    const base='content://media/external/file'
+    const id=await wait(()=>adb('shell','content','query','--uri',base,'--projection','_id','--where',`"_display_name='${name}'"`).toString().match(/_id=(\d+)/)?.[1])
+    try {
+      adb('shell','am','start','-a','android.intent.action.VIEW','-t','image/tiff','-d',base+'/'+id,'--grant-read-uri-permission','-p',app)
+      await wait(()=>evaluate(`document.title.includes('${name}')`))
+      await wait(()=>evaluate(`(()=>{const c=document.querySelector('canvas');return c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data[1]===180})()`))
+      await evaluate("document.querySelector('.combine').click()")
+      assert(await evaluate("!!document.querySelector('.install-prompt[open]')"))
+      console.log('PASS: Android TIFF intent, LZW pixels and desktop install prompt')
+    } finally {adb('shell','content','delete','--uri',base+'/'+id)}
+  }
 }
 try {
   await test()

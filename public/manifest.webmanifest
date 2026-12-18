@@ -14,7 +14,7 @@
     "method": "POST",
     "enctype": "multipart/form-data",
     "params": {
-      "files": [{ "name": "images", "accept": ["image/jpeg", "image/png", "image/webp", "image/gif"] }]
+      "files": [{ "name": "images", "accept": ["image/jpeg", "image/png", "image/webp", "image/gif", "image/tiff"] }]
     }
   },
   "launch_handler": { "client_mode": "focus-existing" },
@@ -26,7 +26,8 @@
         "image/jpeg": [".jpg", ".jpeg"],
         "image/png": [".png"],
         "image/webp": [".webp"],
-        "image/gif": [".gif"]
+        "image/gif": [".gif"],
+        "image/tiff": [".tif", ".tiff"]
       }
     }
   ],

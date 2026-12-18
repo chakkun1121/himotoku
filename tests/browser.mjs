@@ -489,6 +489,53 @@ async function run() {
   await shown('.reading')
   assert.equal(page.url(),origin+'/app/')
   assert.match(await page.title(), /scroll\.png/)
+  await click('nav .open')
+  // One uncompressed 16-bit grayscale strip, larger than the scanline budget.
+  const raw=Buffer.alloc(128+1024*720*2,95)
+  raw.fill(0,0,128)
+  raw.set([73,73,42,0,8,0,0,0,9])
+  for(const [i,[tag,value]] of [[256,1024],[257,720],[258,16],[259,1],[262,1],[273,128],[277,1],[278,720],[279,raw.length-128]].entries()){
+    const offset=10+i*12
+    raw.writeUInt16LE(tag,offset)
+    raw.writeUInt16LE([273,279].includes(tag)?4:3,offset+2)
+    raw.writeUInt32LE(1,offset+4)
+    raw.writeUInt32LE(value,offset+8)
+  }
+  const pickGray=page.waitForEvent('filechooser')
+  await click('.local-file')
+  await (await pickGray).setFiles({name:'gray.TIFF',mimeType:'',buffer:raw})
+  await page.waitForFunction(()=>document.title.includes('gray.TIFF'))
+  await page.waitForFunction(()=>{
+    const c=document.querySelector('canvas')
+    return c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data[1]===95
+  })
+  await click('nav .open')
+  const pickTiff=page.waitForEvent('filechooser')
+  await click('.local-file')
+  await (await pickTiff).setFiles({name:'green.tif',mimeType:'image/tiff',buffer:readFileSync('tests/fixtures/green.tif')})
+  await page.waitForFunction(()=>document.title.includes('green.tif'))
+  await page.waitForFunction(()=>{
+    const c=document.querySelector('canvas')
+    return c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data[1]===180
+  })
+  async function promptFor(selector,label) {
+    await click(selector)
+    await shown('.install-prompt')
+    assert.equal(await find('.install-prompt strong').textContent(),label)
+    assert.equal(await find('.install-prompt a').getAttribute('href'),'https://himotoku.chakkun1121.com/download/')
+    await click('.install-prompt button')
+  }
+  await promptFor('.combine.pc-only','連結・重なり補正')
+  await click('.editing')
+  await promptFor('.trim.pc-only','自動余白除去')
+  await click('.cancelEdit')
+  await click('.saving')
+  await promptFor('.tiff-save','TIFF 保存')
+  await click('.settings')
+  await promptFor('.desktop-tools button:first-of-type','コマンドライン')
+  await promptFor('.desktop-tools button:last-of-type','ExifTool 連携')
+  await click('.options .back')
+  console.log('OK  オフラインの LZW TIFF 読み込みとデスクトップ版の案内')
   await testAlignment(page)
   assert.deepEqual(errors,[])
   console.log('OK  オフラインでの共有画像の受け取りとファイル名表示')

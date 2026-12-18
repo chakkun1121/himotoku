@@ -11,7 +11,7 @@ test('PWA は一つのウィンドウで対応形式を受け取る', async () =
   expect(handler.action).toBe(manifest.start_url)
   expect(handler.launch_type).toBe('single-client')
   expect(manifest.launch_handler.client_mode).toBe('focus-existing')
-  expect(Object.values(handler.accept).flat()).toEqual(['.jpg','.jpeg','.png','.webp','.gif'])
+  expect(Object.values(handler.accept).flat()).toEqual(['.jpg','.jpeg','.png','.webp','.gif','.tif','.tiff'])
 })
 
 test('ファイル起動、複数選択、再起動時の受信と解除', async () => {

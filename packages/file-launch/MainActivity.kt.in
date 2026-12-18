@@ -315,6 +315,11 @@ class MainActivity : TauriActivity() {
                 pair[0].setWebMessageCallback(object : WebMessagePort.WebMessageCallback() {
                     override fun onMessage(port: WebMessagePort, message: WebMessage) {
                         when (message.data) {
+                            "downloads" -> try {
+                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://himotoku.chakkun1121.com/download/")))
+                            } catch (_: android.content.ActivityNotFoundException) {
+                                android.widget.Toast.makeText(this@MainActivity, "ブラウザーで himotoku.chakkun1121.com/download/ を開いてください", android.widget.Toast.LENGTH_LONG).show()
+                            }
                             "open" -> picker.launch(arrayOf(__MIME_TYPES__))
                             "fullscreen" -> fullscreen(true)
                             "windowed" -> fullscreen(false)
@@ -357,7 +362,7 @@ class MainActivity : TauriActivity() {
                         requireNotNull(contentResolver.openInputStream(uri)).use { input ->
                             val meta = JSONObject().put("name", name ?: "file").put("type", type)
                             meta.put("document", historyKey(uri))
-                            if (type == "image/png") {
+                            if (type == "image/png" || type == "image/tiff") {
                                 val dir = File(cacheDir, "himotoku-import")
                                 dir.mkdirs()
                                 val target = File(dir, UUID.randomUUID().toString().replace("-", ""))

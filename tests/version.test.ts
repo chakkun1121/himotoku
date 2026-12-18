@@ -106,3 +106,19 @@ test('ベータ版は SHA-1 と SHA-256 のいずれでもコミットの先頭7
   }
   expect(betaLabel('0.5.0-beta.1')).toBe('ベータ版 v0.5.0~beta.1')
 })
+
+test('正式版タグが先に付いても同じコミットのベータ版は同じ版番号を使う',()=>{
+  const cwd=mkdtempSync(join(tmpdir(),'himotoku-beta-sync-'))
+  try {
+    const git=(...args:string[])=>execFileSync('git',args,{cwd})
+    git('init','-q')
+    writeFileSync(join(cwd,'package.json'),'{"version":"0.2.0"}')
+    git('add','package.json')
+    git('-c','user.name=test','-c','user.email=test@example.invalid','commit','-qm','feat: TIFF')
+    git('tag','v0.5.0')
+    const tag=()=>execFileSync('node',[resolve('scripts/beta.mjs')],{cwd,encoding:'utf8'}).trim()
+    expect(tag()).toBe('v0.5.0-beta.1')
+    git('tag','v0.5.0-beta.1')
+    expect(tag()).toBe('v0.5.0-beta.1')
+  } finally {rmSync(cwd,{recursive:true,force:true})}
+})

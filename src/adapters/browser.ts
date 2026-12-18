@@ -8,6 +8,10 @@ export class BrowserFallbackAdapter implements BackendAdapter {
   progress?: (percent: number) => void
 
   protected async image(file:File):Promise<Raster> {
+    if(file.type==='image/tiff' || /\.tiff?$/i.test(file.name)) {
+      const {openTiff}=await import('./tiff')
+      return openTiff(file)
+    }
     const info=await pngHeader(file)
     if(!info || (Math.max(info.width,info.height)<=8192 && info.width*info.height<=16000000)
         || !('OffscreenCanvas' in window) || !('DecompressionStream' in window)) return this.decode(file)
@@ -60,7 +64,7 @@ export class BrowserFallbackAdapter implements BackendAdapter {
         const input = document.createElement('input')
         input.type = 'file'
         input.multiple = true
-        input.accept = 'image/jpeg,image/png,image/webp,image/gif'
+        input.accept = 'image/jpeg,image/png,image/webp,image/gif,image/tiff,.tif,.tiff'
         input.onchange = () => resolve(Array.from(input.files ?? []))
         input.oncancel = () => resolve(undefined)
         input.click()

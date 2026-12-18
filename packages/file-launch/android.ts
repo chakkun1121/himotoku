@@ -25,7 +25,7 @@ export function receiveFiles(port: MessagePort) {
           if(info.document) nativeDocuments.set(file,info.document)
           if(info.native) {
             nativeFiles.set(file,info.native)
-            // Native PNGs are represented by an empty File in the WebView.
+            // Native PNGs and TIFFs are represented by an empty File in the WebView.
             if(info.size !== undefined) nativeSizes.set(file,info.size)
           }
           files.push(file)

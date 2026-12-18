@@ -25,5 +25,5 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim()
   const tags = git('tag', '--list', 'v*').split('\n')
   const existing = git('tag', '--points-at', 'HEAD').split('\n').find(tag => beta.test(tag))
-  console.log(existing ?? nextBeta(tags, releaseVersion({preview:true})))
+  console.log(existing ?? nextBeta(tags, releaseVersion()))
 }

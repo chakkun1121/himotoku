@@ -142,6 +142,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with:
@@ -158,14 +159,14 @@ jobs:
           grep -Fq 'href="/app/"' dist/index.html
           node --check dist/sw.js
           test "$(jq -r .version dist/version.json)" = "$(node -p 'require("./package.json").version')"
-      # Pages accepts deployments from main only. Include the last successful
-      # dev build as data, without executing dev code in the deployment job.
-      - name: Locate the latest successful beta website
+      # Only reuse a successful web build of the exact release commit.
+      # Native beta jobs may still be running when the web artifact is ready.
+      - name: Locate the matching beta website
         id: beta
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/beta.yml/runs?branch=dev&event=push&status=success&per_page=1" --jq '.workflow_runs[0].id // empty')
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/beta.yml/runs?branch=dev&event=push&head_sha=$GITHUB_SHA&per_page=1" --jq '.workflow_runs[0].id // empty')
           if [[ -n "$run" ]] && gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" --jq '.artifacts[] | select(.expired == false) | .name' | grep -qx web-preview; then
             echo "run=$run" >> "$GITHUB_OUTPUT"
           fi
@@ -176,6 +177,12 @@ jobs:
           path: dist/app-beta
           github-token: ${{ github.token }}
           run-id: ${{ steps.beta.outputs.run }}
+      - name: Rebuild the matching preview if no artifact is available
+        if: steps.beta.outputs.run == ''
+        run: |
+          node scripts/version.mjs --beta "$(node scripts/beta.mjs)"
+          bun run build:pwa-beta
+          node --check dist/app-beta/sw.js
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist

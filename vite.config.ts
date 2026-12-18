@@ -32,6 +32,7 @@ const host = process.env.TAURI_DEV_HOST;
 // https://vite.dev/config/
 export default defineConfig(() => ({
   base: "./",
+  worker: { format: "es" },
   define: { "import.meta.env.HIMOTOKU_VERSION": JSON.stringify(versionLabel()) },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`

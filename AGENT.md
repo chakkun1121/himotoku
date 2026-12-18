@@ -36,7 +36,7 @@ README.md は一般利用者向けの案内と基本操作に絞る。詳細は 
 ### 2.2 スペック差を吸収するアダプターパターン (`BackendAdapter`)
 画像デコード・結合・編集レンダリング・PDF生成などの重い処理は `BackendAdapter` インターフェースで抽象化する。
 - **`TauriDesktopAdapter`**（`src/adapters/desktop.ts`）は Linux・Windows・macOS のギャラリー、画像処理、連結、保存を Rust に委ねる。
-- **`FileAdapter`**（`src/adapters/pwa.ts`）は Android と PWA のファイル受け取りに対応する。Android の PNG は Rust に渡す。ブラウザー側の処理は `BrowserFallbackAdapter` と PNG ワーカーを使用する。
+- **`FileAdapter`**（`src/adapters/pwa.ts`）は Android と PWA のファイル受け取りに対応する。Android の PNG・TIFF は Rust に渡す。ブラウザー側は `BrowserFallbackAdapter` と PNG・TIFF 用のワーカーを使用する。TIFF 保存、連結・重なり補正、自動余白除去、ExifTool 連携、コマンドラインはデスクトップ版限定。Android・Web 版では灰色のボタンからデスクトップ版のインストールを案内する。
 
 ---
 
@@ -162,10 +162,10 @@ README.md は一般利用者向けの案内と基本操作に絞る。詳細は 
 - `v1.0.0` に達するまでは、マイナー版・パッチ版を含むすべての版を GitHub Releases に公開する。リリース名とタグは同じ `vX.Y.Z` に統一する。
 - パッチ更新は後方互換性のある不具合修正だけに限定する。その場合はコミット件名を `fix: 修正内容` または `fix(対象): 修正内容` にする。機能追加、仕様変更、修正と新機能の混在はマイナーを上げ、パッチを 0 に戻す。新機能には `feat: 変更内容` を使う。**メジャー更新はユーザーが明示的に指示した場合だけ行う。**
 - `scripts/release-version.mjs` で前回の正式版タグ以降の全変更を確認する。修正のみと判定できない場合はマイナー更新とする。再実行は同じコミットの正式版タグを再利用する。明示的なメジャー更新時だけ `package.json` のメジャー番号を変更する。正式版の反映前に `node scripts/release-version.mjs` で予定の版を確認する。
-- `dev` から `main` へは fast-forward で反映する。自動採番のために Actions からブランチにコミットを追加しない。
+- `dev` から `main` へは fast-forward で反映し、公開時の通常版とベータ版を同じコミットに揃える。自動採番のために Actions からブランチにコミットを追加しない。
 - `dev` への push でベータ版を自動ビルドし、全プラットフォームのビルド・検証成功後に GitHub プレリリースと署名付き APT を更新する。手動のタグ送信は不要。連続 push でも各 push の最終コミットごとに1版ずつ公開する。採番から公開まで直列にし、ベータ版と共用 APT の公開はそれぞれ `queue: max`（最大100件待機）で中間の push も残す。通常版のタグ、Latest の指定、WinGet、Pages は変更しない。
 - 起動画面と設定にビルド時の版番号または開発版の識別情報を縦書きで表示し、正式版とベータ版を区別する。
-- PWA は GitHub Pages でのみ配信する。`/` は説明、`/app/` はアプリ、`/download/` は通常版とベータ版の配布案内。通常版のリンクはビルド時に自動生成し、配布物の公開後に Pages を反映する。`dev` では `bun run build:pwa-beta` を実行し、Actions の内部成果物 `web-preview` を作る。Pages は `main` の公開時のみ、最新の成功したベータ版の成果物が残っていれば `/app-beta/` に同梱する。PWA 配布用 ZIP は作成せず、GitHub Releases に添付しない。WinGet 用 ZIP は引き続き配布する。
+- PWA は GitHub Pages でのみ配信する。`/` は説明、`/app/` はアプリ、`/download/` は通常版とベータ版の配布案内。通常版のリンクはビルド時に自動生成し、配布物の公開後に Pages を反映する。`dev` では `bun run build:pwa-beta` を実行し、Actions の内部成果物 `web-preview` を作る。Pages は `main` の公開時のみ、同じコミットのベータ版の Web 成果物を `/app-beta/` に同梱する。見つからなければ同じコミットから再ビルドする。PWA 配布用 ZIP は作成せず、GitHub Releases に添付しない。WinGet 用 ZIP は引き続き配布する。
 - 次の正式版の予定番号にベータの連番を付ける。例は通常版 `0.3.0`、ベータ版 `0.4.0~beta.1`、次の通常版 `0.4.0`。Git タグ・Tauri 内部・配布ファイル名は `-` 区切り（例 `v0.4.0-beta.1`）。履歴とタグを同期して `bun run beta` で確認する。同じコミットを再実行するときは既存のベータタグを再利用する。ローカル開発用の `~dev.N` は配布しない。
 - 同じ `himotoku.sources` から通常版 `himotoku` とベータ版 `himotoku-beta` を提供する。Android のランチャー、デスクトップのアプリ名、配布ファイルの接頭辞も `himotoku-beta` に統一し、通常版と別のアプリ ID を使う。旧 `himotoku-dev` は配布を終了する。両 CPU で署名・取得を確認し、通常版公開時には直近のベータ版を、ベータ版公開時には既存の通常版を引き継ぐ。旧番号の deb は新しい署名付き索引で置き換えた後に削除する。
 - APT の署名専用秘密鍵は GitHub Actions の Secret `APT_SIGNING_KEY` で管理し、リポジトリや公開ファイルに含めない。

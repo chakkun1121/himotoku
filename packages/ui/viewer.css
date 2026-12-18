@@ -418,7 +418,7 @@ html.android .himotoku:not(.touch-fullscreen) .tools {
 
 /* Keep the viewer mounted and measured while the settings page is active. */
 .himotoku.settings-page::before { display: none }
-.himotoku.settings-page > :not(.options,[role=alert],.loading) { visibility: hidden }
+.himotoku.settings-page > :not(.options,[role=alert],.loading,.install-prompt) { visibility: hidden }
 .himotoku.settings-page .window-controls:not([hidden]),
 .himotoku.settings-page .window-grip:not([hidden]) { visibility: visible }
 .himotoku.settings-page:has(.window-controls:not([hidden])) .options { padding-right: 42px }
@@ -717,3 +717,12 @@ html.android .himotoku:not(.touch-fullscreen) .tools {
   .himotoku .image-details dl { display: block }
   .himotoku .image-details dd { margin-bottom: 12px }
 }
+
+.himotoku button.pc-only {
+  color: color-mix(in srgb, var(--ink) 60%, var(--paper));
+  filter: grayscale(1);
+  cursor: help;
+}
+.himotoku .install-prompt { writing-mode: vertical-rl; height: min(20em, 76dvh) }
+.himotoku .install-prompt p { margin: 0; line-height: 1.7 }
+.himotoku .install-prompt a { color: var(--red); padding: .5em; text-underline-offset: .2em }

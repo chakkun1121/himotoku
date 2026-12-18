@@ -71,6 +71,11 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
           <button class="mark"><span>栞を記す</span></button>
           <button class="restore"><span>栞へ</span></button>
         </section>
+        ${backend.join?'':`<section class="desktop-tools">
+          <h3>デスクトップ版の機能</h3>
+          <button class="pc-only"><span>コマンドライン</span></button>
+          <button class="pc-only"><span>ExifTool 連携</span></button>
+        </section>`}
         <small class="build-label"></small>
       </div>
     </section>

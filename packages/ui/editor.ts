@@ -65,7 +65,7 @@ export const editDrawers = `
   </section>
 </aside>
 <aside class="drawer saving-panel" hidden>
-  ${button('format','PNG')}<label>品質<input class="quality" type="range" min="1" max="100" value="92"></label>
+  ${button('format','PNG')}<button class="pc-only tiff-save" hidden><span>TIFF 保存</span></button><label>品質<input class="quality" type="range" min="1" max="100" value="92"></label>
   ${button('all','全体保存')}${button('visible','表示範囲')}
 </aside>`
 
@@ -238,8 +238,8 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     cancel()
     setEditing(false)
     sync()
-    el('combine').hidden = !backend.join || !opened.gallery || opened.gallery.names.length < 2 || !opened.image.source
-    el('trim').hidden = !backend.trim || !image.source
+    el('combine').hidden = backend.join ? !opened.gallery || opened.gallery.names.length < 2 || !opened.image.source : !!image.remote
+    el('trim').hidden = backend.trim ? !image.source : !!image.remote
     el('full').hidden = !image.remote
     el('saving').hidden = false
     if (!image.source && !image.layers?.[0].image.source && format==='tiff') {
@@ -375,6 +375,36 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     const rect = await backend.trim!(image)
     if (id === version) crop({...rect, angle:edit.angle})
   })
+  if(!backend.join) {
+    const dialog=document.createElement('dialog')
+    dialog.className='alignDialog install-prompt'
+    dialog.setAttribute('aria-label','デスクトップ版のご案内')
+    dialog.innerHTML=`<strong></strong><p>この機能はパソコンに「ひもとく」をインストールすると使えます。</p>
+      <small>Linux・Windows・macOS 対応</small>
+      <a href="https://himotoku.chakkun1121.com/download/" target="_blank" rel="noopener noreferrer">ダウンロードページへ</a>
+      <button autofocus><span>閉じる</span></button>`
+    root.append(dialog)
+    dialog.querySelector('button')!.onclick=()=>dialog.close()
+    dialog.querySelector('a')!.onclick=e=>{
+      const port=(window as Window & {imagePicker?:MessagePort}).imagePicker
+      if(port){e.preventDefault();port.postMessage('downloads')}
+    }
+    el('tiff-save').hidden=false
+    for(const item of root.querySelectorAll<HTMLButtonElement>('.pc-only,.combine,.trim')) {
+      const label=item.matches('.combine')?'連結・重なり補正':item.textContent!.trim()
+      item.classList.add('pc-only')
+      item.setAttribute('aria-description','デスクトップ版のインストール案内を開きます')
+      item.setAttribute('aria-haspopup','dialog')
+      item.onclick=()=>{
+        dialog.querySelector('strong')!.textContent=label
+        dialog.querySelector('p')!.textContent=label==='ExifTool 連携'
+          ?'パソコンに「ひもとく」と ExifTool をインストールすると使えます。'
+          :'パソコンに「ひもとく」をインストールすると使えます。'
+        dialog.showModal()
+      }
+    }
+  }
+
   bind('cut', () => { if(selected) crop(selected) })
   bind('scene',async()=>{
     if(!selected) return

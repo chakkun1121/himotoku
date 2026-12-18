@@ -1,4 +1,4 @@
-// Android bridge. Only opaque tokens for PNGs in our private import directory
+// Android bridge. Only opaque tokens for PNGs and TIFFs in our private import directory
 // cross the WebView boundary, never a caller-supplied filesystem path.
 use crate::raster::Source;
 use std::{
