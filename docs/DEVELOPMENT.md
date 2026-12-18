@@ -1,0 +1,105 @@
+# ひもとくの開発
+
+[README](../README.md) ・ [仕様と作業手順](../AGENT.md) ・ [配布版のインストール](INSTALL.md)
+
+リポジトリ直下で作業します。変更は `dev` にまとめ、push 前にローカルで検証します。
+
+## 環境構築
+
+Bun と Rust stable を使用します。Ubuntu の主な依存パッケージは以下です。
+
+```sh
+sudo apt install build-essential pkg-config libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev
+bun install
+bun test
+bun run build
+bun run tauri dev
+```
+
+プロジェクト専用の VM では開発パッケージをユーザー領域に展開しています。新しいシェルではビルド前に次を実行してください。
+
+```sh
+. "$HOME/.local/share/himotoku-dev/env"
+bun run tauri build --debug --no-bundle
+./src-tauri/target/debug/himotoku
+```
+
+Web 版だけを確認する場合は `bun run dev` で起動します。
+
+- `packages/core` は座標と慣性の計算、バックエンドの型定義を持ちます。
+- `packages/ui` の `mount(root, backend)` は表示を組み立て、後片付け用の関数を返します。
+- `src/adapters` でブラウザーと Tauri の処理を切り替えます。
+- 衡山毛筆フォントは隣接プロジェクト `emakimono/src/assets/fonts` のものを使用しています。
+
+## テスト
+
+`bun install --frozen-lockfile` で依存関係を用意してから実行します。
+
+- `bun test` で画像の操作や配布処理などの共通ロジックを確認します。
+- `bun run test:browser` で PWA をビルドし、一時的なローカルサーバーと画面付きの Google Chrome で操作を確認します。Node.js 22 以降と Chrome が必要です。起動済みのテスト用 Chrome に接続する場合は、環境変数 `HIMOTOKU_CDP_URL` に接続先を指定します。
+- `cargo test --release --locked --lib --manifest-path src-tauri/Cargo.toml` で Rust の画像処理やメモリ管理を確認します。
+- `python3 tests/android_manifest.py` で Android の設定生成を確認します。
+- Android 17 の操作試験は Linux/KVM 上で実行します。Android SDK にエミュレーターと `system-images;android-37.0;google_apis;x86_64` を用意し、`bash tests/android-vm.sh path/to/test.apk` に x86_64 用 APK を渡します。専用 VM でのビルドと試験は [AGENT.md 第5節](../AGENT.md) を参照してください。
+
+## 配布用のビルド
+
+### Linux
+
+`bun run build:linux` で実行環境の CPU 向けに deb と AppImage の両方を作成します。`bun run build:deb` で `src-tauri/target/release/bundle/deb/` にパッケージを作成します。`.deb` は実行ファイルを `/usr/bin` に配置し、画像の「別のアプリで開く」に登録します。ユーザー単位で同じビルドを使う場合は `./scripts/install-linux.sh --from-release` を実行します。両方インストールすると通常はユーザー版が優先されます。
+
+`dpkg-dev` のある環境で `./scripts/apt-index.sh` を実行すると、`artifacts/apt/` にパッケージと APT 用索引を作ります。GitHub Actions は専用の ASCII 形式の秘密鍵を Secret `APT_SIGNING_KEY` から受け取り、`scripts/sign-apt.sh` で署名した InRelease とパッケージを同じリリースに公開します。
+
+#### Linux へのユーザー単位のインストール
+
+上記のビルド環境と `desktop-file-utils` を用意し、`./scripts/install-linux.sh` を実行します。リリース版を `~/.local/bin/himotoku` に置き、必要な場合だけシェルに PATH を設定します。新しく端末を開くと次のように使えます。
+
+```sh
+himotoku
+himotoku "目無経 第一巻.png"
+himotoku /home/ubuntu/Pictures/scroll.jpg
+```
+
+ファイルアプリでは画像を右クリックし、「別のアプリで開く」から「ひもとく (himotoku)」を選びます。既定のアプリは変更しません。
+
+### Windows
+
+Windows 上でのビルドには Visual Studio の C++ デスクトップ開発環境、WebView2、Rust MSVC と Bun を使います。`bun install --frozen-lockfile`、`bun run build:windows` の順に実行すると `src-tauri/target/release/bundle/nsis/` にインストーラーができます。
+
+### macOS
+
+macOS で Xcode のコマンドラインツール、Rustup、Bun を用意し、リポジトリ直下で以下を実行します。
+
+```sh
+bun install --frozen-lockfile
+bun run build:macos
+```
+
+`artifacts/himotoku-macos-universal.zip` にアプリを格納します。開発用のアドホック署名で、Apple の Developer ID 署名と公証はありません。ダウンロードしたアプリは macOS のセキュリティ設定により起動できない場合があります。
+
+### PWA
+
+ベータ版は `bun run build:pwa-beta` で `dist/app-beta/` に生成できます。通常版と一緒に確認するときは `bun run build:pwa` の後に実行します。インストール先、サービスワーカー、キャッシュは通常版と分かれます。`dev` ではビルド結果を Actions の `web-preview` に30日間保存します。Pages は `main` の公開時に、最新の成功したベータ版の成果物があれば `/app-beta/` に含めます。
+
+`bun run build:pwa` の直後に `dist/` 全体を HTTPS または localhost で配信します。他のビルドを行うと dist は再生成されます。初回のキャッシュ完了後はローカル画像をオフラインでも閲覧できます。IIIF 配信元への接続には通信が必要です。
+
+### Android
+
+JDK、Android SDK・NDK、Python 3.9 以降、Rustup を用意し、`JAVA_HOME`、`ANDROID_HOME`、`NDK_HOME` を設定します。SDK と NDK は利用規約を確認し同意した環境で使用してください。`bun run build:android` は Tauri の Android プロジェクトを初期化し、ARM64 のデバッグ用 APK を `artifacts/` に出力します。PNG の読み込みには Linux と共通の Rust 処理を使います。
+
+## GitHub での配布
+
+開発ブランチは `dev` です。`main` に変更を反映すると [GitHub Actions](https://github.com/chakkun1121/himotoku/actions/workflows/release.yml) がビルドとテストを実行します。すべて成功すると [Releases](https://github.com/chakkun1121/himotoku/releases) に `v0.1.1` のようなバージョンタグで Linux amd64・arm64 の deb と AppImage、install.sh、Windows x64・ARM64 のインストーラーと共通の WinGet 用 ZIP、macOS Universal 版、Android ARM64 のデバッグ APK、署名付きの SHA256SUMS を公開します。デバッグ APK は動作確認用で、ビルド間で署名鍵の継続性は保証されません。
+
+[説明](https://himotoku.chakkun1121.com/) ・ [ブラウザーで開く](https://himotoku.chakkun1121.com/app/) ・ [ダウンロード](https://himotoku.chakkun1121.com/download/)
+
+配布ファイルが揃ってから、正式版の版番号でリンクを生成した `dist/` を GitHub Pages に反映します。サービスワーカーは画面とアプリの資材をキャッシュから読み込みます。新しい一式の取得と検証に成功すると次回の起動で切り替わります。作業中の画像を自動で再読み込みしません。PWA は GitHub Pages のみで配信します。公開元は `main` で、GitHub Actions の `github-pages` 環境からデプロイします。ソースの変更は `dev` で行ってください。
+
+### 版番号の決め方
+
+前回の正式版以降のコミットがすべて `fix: 修正内容` または `fix(対象): 修正内容` なら、パッチを上げます（例 `v0.2.0` → `v0.2.1`）。新機能や仕様変更などを含むときはマイナーを上げます（例 `v0.2.1` → `v0.3.0`）。メジャーは明示的に指定した場合だけ変更します。予定の正式版は `node scripts/release-version.mjs` で確認できます。
+
+### ベータ版を公開する
+
+`dev` への push で[ベータ版のワークフロー](../.github/workflows/beta.yml) が動きます。テストと全環境のビルドが成功すると、GitHub Releases のプレリリースと APT の `himotoku-beta` を更新します。連続した push は順番に処理し、各 push の最終コミットごとに1版を公開します。
+
+次の通常版が `0.4.0` の場合、ベータ版の表示と APT の番号は `0.4.0~beta.1`、`0.4.0~beta.2` の順です。Git タグとファイル名は `v0.4.0-beta.1` の形式です。GitHub では Linux amd64・arm64 の AppImage、Windows x64・ARM64 のポータブル版、macOS Universal 版、Android ARM64 のデバッグ APK を配布します。通常版の公開と GitHub Pages の更新は `main` で行います。

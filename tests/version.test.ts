@@ -92,7 +92,7 @@ test('Android の Gradle キャッシュを Rust のロックファイルから�
   expect(gradle?.with?.path).toContain('~/.gradle/caches/modules-2')
   expect(gradle?.with?.key).not.toContain('Cargo.lock')
   expect(gradle?.with?.['restore-keys']).toBe('gradle-android-v1-')
-  for (const name of ['beta','release','android-emulator','check-android']) {
+  for (const name of ['beta','release','check-android']) {
     const workflow = yaml('workflows/'+name) as {jobs:Record<string,{steps:Step[]}>}
     expect(Object.values(workflow.jobs).flatMap(job=>job.steps).map(step=>step.uses))
       .toContain('./.github/actions/android-cache')

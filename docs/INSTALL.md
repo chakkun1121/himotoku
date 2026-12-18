@@ -1,0 +1,164 @@
+# インストールと更新
+
+[ひもとくの使い方](../README.md) ・ [ダウンロードページ](https://himotoku.chakkun1121.com/download/)
+
+通常版は安定した版を使いたい方、ベータ版は新機能や修正を先に試したい方向けです。
+
+- Linux は [APT](#apt-でのインストールと更新) または [インストーラーと AppImage](#linux-用インストーラーと-appimage)
+- [Windows と WinGet](#windows-と-winget) ・ [macOS](#macos)
+- [Android](#android) ・ [iPhone・iPad](#iphoneipad) ・ [Web 版](#web-版)
+
+## APT でのインストールと更新
+
+| 配布元 | パッケージ・起動コマンド | 登録するファイル |
+| --- | --- | --- |
+| `main` の正式リリース | `himotoku` | `himotoku.sources` |
+| `dev` のベータ版 | `himotoku-beta` | `himotoku.sources` |
+
+配布元の登録は一度だけです。両方を同じ PC にインストールでき、安定版だけを使っている環境にベータ版が自動で入ることはありません。
+
+### 安定版の初回インストール
+
+Ubuntu・Debian 系の amd64・arm64、APT 2.4 以降が対象です。`dpkg --print-architecture` で `amd64` または `arm64` と表示されることを確認してください。`curl` がない場合は先に `sudo apt install curl` を実行します。
+
+署名の検証に使う公開鍵を含む設定ファイルを一度だけ登録します。
+
+```sh
+curl -fsSL https://himotoku.chakkun1121.com/himotoku.sources -o himotoku.sources
+sudo install -m 0644 himotoku.sources /etc/apt/sources.list.d/himotoku.sources
+sudo apt update
+sudo apt install himotoku
+```
+
+公開鍵のフィンガープリントは `EFCE F87F CA60 055A DD66 EF27 72CD F154 C2AE A947` です。
+
+アプリ一覧の「ひもとく」から起動できます。端末から画像を開く場合は `himotoku "/画像のパス/第一巻.png"` のように指定します。
+
+### ベータ版のインストールと更新
+
+すでに `himotoku.sources` を登録している場合は次のコマンドだけでベータ版を追加できます。ベータ版だけを使う場合は、初回インストール手順の最後のコマンドを `sudo apt install himotoku-beta` に置き換えます。
+
+```sh
+sudo apt update
+sudo apt install himotoku-beta
+```
+
+アプリ一覧の「himotoku-beta」または `himotoku-beta` で起動します。通常版と設定やキャッシュを分けて使えます。`sudo apt update` の後に `sudo apt install --only-upgrade himotoku-beta` で更新できます。
+
+ベータ版だけを削除するには以下を実行します。
+
+```sh
+sudo apt remove himotoku-beta
+```
+
+### 更新
+
+通常の `sudo apt update` と `sudo apt upgrade` で更新されます。ひもとくだけ更新する場合は以下を実行します。
+
+```sh
+sudo apt update
+sudo apt install --only-upgrade himotoku
+apt-cache policy himotoku
+```
+
+### 手動インストール版から移行する場合
+
+以前に `./scripts/install-linux.sh` で入れた場合は、APT 版をインストールして `/usr/bin/himotoku` が起動することを確認してから、古い実行ファイルとアプリ一覧の登録を退避します。画像や設定はそのまま残ります。
+
+```sh
+desktop="${XDG_DATA_HOME:-$HOME/.local/share}/applications/com.chakkun1121.himotoku.desktop"
+if [ -x /usr/bin/himotoku ]; then
+  backup=$(mktemp -d "$HOME/himotoku-backup.XXXXXX") && {
+    [ ! -f "$HOME/.local/bin/himotoku" ] || mv "$HOME/.local/bin/himotoku" "$backup/"
+    [ ! -f "$desktop" ] || mv "$desktop" "$backup/"
+    echo "退避先 $backup"
+    hash -r
+  }
+fi
+command -v himotoku
+```
+
+最後に `/usr/bin/himotoku` と表示されれば切り替え完了です。必要に応じてファイルアプリの「別のアプリで開く」で「ひもとく」を選び直してください。
+
+## Linux 用インストーラーと AppImage
+
+APT で更新する場合は [APT の手順](#apt-でのインストールと更新) だけを使います。[install.sh](https://github.com/chakkun1121/himotoku/releases/latest/download/install.sh) は Linux の x86_64 と ARM64 を自動判別します。`curl`、`gpg`、`gpgv`、`sha256sum` が必要です。
+
+```sh
+curl -fL https://github.com/chakkun1121/himotoku/releases/latest/download/install.sh -o install.sh &&
+sh install.sh
+```
+
+署名とハッシュの検証後、sudo で管理者権限を求めます。許可されれば `/usr/local`、権限が得られなければ `~/.local` にインストールし、アプリ一覧と画像の「別のアプリで開く」に登録します。最初から自分だけに入れるには `sh install.sh --user` を使います。端末を開き直すと `himotoku` で起動できます。更新時は同じ方法で再実行してください。
+
+直接起動する場合は [ダウンロードページ](https://himotoku.chakkun1121.com/download/#linux) から x86_64 用の `himotoku-amd64.AppImage` または ARM64 用の `himotoku-arm64.AppImage` を取得し、保存先で以下を実行します。ARM64 ではファイル名の `amd64` を `arm64` に置き換えてください。
+
+```sh
+chmod +x himotoku-amd64.AppImage
+./himotoku-amd64.AppImage
+```
+
+FUSE が使えないときは `APPIMAGE_EXTRACT_AND_RUN=1 ./himotoku-amd64.AppImage` で一時展開して起動できます。
+
+## Windows と WinGet
+
+v0.3.0 から ARM64 にも対応し、 CPU ごとに `himotoku-windows-x64-setup.exe` と `himotoku-windows-arm64-setup.exe` を配布します。
+
+[最新版の x64 インストーラー](https://github.com/chakkun1121/himotoku/releases/latest/download/himotoku-windows-x64-setup.exe) を実行すると現在のユーザー用にインストールされます。Windows のコード署名証明書は付いていません。起動はスタートメニューから行えます。
+
+WinGet 版はポータブル形式です。WinGet が `himotoku` コマンドを登録し、必要に応じてユーザーの PATH を更新します。Windows Terminal を開き直して次のように確認できます。
+
+```powershell
+Get-Command himotoku
+himotoku "C:\画像\第一巻.png"
+```
+
+v0.3.0 から共通の WinGet マニフェストで x64 と ARM64 を自動選択します。画像の関連付けやスタートメニューへの登録が必要なら上記インストーラーを選んでください。両方の導入は不要です。
+
+WinGet の公式カタログで `winget search --id chakkun1121.himotoku -e --source winget` に表示されるようになったら、以下でインストール・更新できます。
+
+```powershell
+winget install --id chakkun1121.himotoku -e --source winget
+winget upgrade --id chakkun1121.himotoku -e --source winget
+```
+
+### カタログ掲載前に WinGet を使う場合
+
+[ローカルマニフェスト](https://learn.microsoft.com/windows/package-manager/winget/install#local-install) が無効の場合のみ、管理者の PowerShell で `winget settings --enable LocalManifestFiles` を実行します。次に通常の PowerShell で次のコマンドを実行します。インストーラーは WinGet が取得して SHA-256 を照合します。
+
+```powershell
+$dir = Join-Path $env:TEMP (New-Guid).ToString()
+Invoke-WebRequest https://github.com/chakkun1121/himotoku/releases/latest/download/himotoku-winget.zip -OutFile "$dir.zip"
+Expand-Archive "$dir.zip" -DestinationPath $dir
+winget install --manifest $dir
+```
+
+このリポジトリを取得済みの場合は、保存済みの [v0.2.0 用マニフェスト](../manifests/c/chakkun1121/himotoku/0.2.0) を直接指定できます。リポジトリのルートで `winget install --manifest .\manifests\c\chakkun1121\himotoku\0.2.0` を実行します。フォークは不要です。新しい正式版のマニフェストは各 GitHub Release の `himotoku-winget.zip` に含まれます。
+
+今回だけ有効にした場合は、管理者の PowerShell で `winget settings --disable LocalManifestFiles` を実行すると元に戻せます。
+
+## macOS
+
+v0.3.0 から [Apple Silicon・Intel 共通版](https://himotoku.chakkun1121.com/download/#mac) を配布します。Finder の「このアプリケーションで開く」、ドラッグ＆ドロップ、同一フォルダー内の画像送り、連結はデスクトップ版の機能を使用します。
+
+ダウンロードした ZIP を展開し、アプリケーションフォルダーに移します。開発用のアドホック署名で、Apple の Developer ID 署名と公証はありません。macOS のセキュリティ設定により起動できない場合があります。
+
+## Android
+
+ダウンロードページで ARM64 用の APK を選び、端末で開いてインストールします。動作確認用のデバッグ APK で、ビルド間で署名鍵の継続性は保証されません。
+
+Android のスマホ単独表示は横向きで起動し、左右の回転に対応します。マルチウィンドウと大画面では横向き固定を解除し、ウィンドウの大きさに合わせて描画します。ファイルアプリで画像を選び、「アプリで開く」または「共有」からひもとくを選択します。複数枚の場合は「共有」を使います。対象は JPEG・PNG・WebP・GIF です。
+
+## iPhone・iPad
+
+iOS・iPadOS では Safari で [Web 版](https://himotoku.chakkun1121.com/app/) を開き、共有メニューの「ホーム画面に追加」で使います。署名付き IPA は配布しません。画像はアプリ内の「開く」→「ローカルファイル」で選択してください。PWA ではフォルダー連結や OS 全体のメモリ監視は利用できません。
+
+## Web 版
+
+[Web 版](https://himotoku.chakkun1121.com/app/) を開き、対応ブラウザーのメニューからインストールします。初回のキャッシュ完了後はローカル画像をオフラインでも閲覧できます。更新の取得と検証が終わると次回の起動で切り替わります。
+
+デスクトップの File Handling API 対応ブラウザーで PWA をインストールすると、OS の「このアプリで開く」から JPEG・PNG・WebP・GIF を渡せます。初回にファイルへのアクセス許可が求められる場合があります。既定の画像アプリは変更しません。フォルダー内のほかの画像を見るには一緒に選択してください。
+
+ファイル選択やドロップで複数枚を指定すると、選択した画像の間を自然順に移動できます。大きな非インターレースの 8 ビット RGB・RGBA PNG は対応ブラウザーで行ごとに展開し、タイルに分けます。それ以外はブラウザーの画像形式やサイズの制限を受けます。フォルダー自動取得、重なり補正、原寸の編集書き出しにはデスクトップ版を使います。
+
+インストールした PWA は対応ブラウザーで横向き表示を要求します。Android の対応ブラウザーでは共有先にひもとくが表示されます。OS、ブラウザー、画面サイズ、分割画面などにより向きの指定やファイルの受け取りが制限される場合があります。

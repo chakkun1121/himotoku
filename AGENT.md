@@ -2,6 +2,8 @@
 
 このファイルは、絵巻物専用クロスプラットフォーム・ビューワー **『himotoku』** を開発するAIエージェント向けのシステム仕様および開発ルールである。すべての実装・リファクタリングはこのドキュメントの原則に従うこと。
 
+README.md は一般利用者向けの案内と基本操作に絞る。詳細は [操作ガイド](docs/USAGE.md)、[インストールと更新](docs/INSTALL.md)、[開発手順](docs/DEVELOPMENT.md) に分け、仕様と作業ルールは本書に記載する。
+
 ---
 
 ## 1. プロジェクト概要と技術スタック
@@ -140,7 +142,7 @@
 - VM のテストは `tests/android-vm.sh` で専用端末をディスク上に保持し、終了時にエミュレーターを停止する。ビルドとエミュレーターの実行は順番に行う。画面とログは `~/.local/share/himotoku-dev/results/` に保存する。失敗時は OS のダイアログとアプリ自体の異常を区別し、実機未確認の点も報告する。
 - Googlebook 向けは同じコマンドに `--googlebook` を付け、Android Desktop Preview でウィンドウのリサイズ・マウス・キーボード操作を検証する。Chromebook 向けには通常の Chrome で PWA の全幅・半幅表示と操作を確認し、ChromeOS 固有の機能は実機の結果と分けて扱う。
 - UI・共通処理は `bun test` と `bun run test:browser`（PWA ビルドと通常の Chrome での操作確認）、Rust は `cargo test --locked --lib --manifest-path src-tauri/Cargo.toml`、Android の設定生成は `python3 tests/android_manifest.py` で確認する。
-- Android 17（Pixel 6、x86_64）のエミュレーターでは横向き起動・全画面・右バー開閉・戻る操作・デスクトップの最大化と強制復帰後の画面全体の描画およびタップを確認する。`android-emulator.yml` は専用のテスト変更か手動実行に限定し、実機検証は別途行う。
+- Android 17（Pixel 6、x86_64）のエミュレーターでは横向き起動・全画面・右バー開閉・戻る操作・デスクトップの最大化と強制復帰後の画面全体の描画およびタップを確認する。操作試験はローカル VM で行い、GitHub Actions ではエミュレーターを起動しない。実機検証は別途行う。
 - macOS では `bun run build:macos` を使用する。Developer ID 署名・公証と実機での Finder 起動確認は別途必要。
 - 連結を変更した場合は、自然順・画像の高さの違い・重なりと上下差・保存結果を確認する。UI では「並べる」と「重なり補正」を区別し、元画像を変更しない。
 
