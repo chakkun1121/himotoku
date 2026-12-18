@@ -131,7 +131,34 @@ async function run() {
     await (await chooser).setFiles(file)
     await shown('.reading')
   }
+  // Chromebook-sized laptop and split windows. This exercises the PWA in
+  // desktop Chrome, without claiming to emulate the ChromeOS file manager.
+  const laptop = width=>session.send('Emulation.setDeviceMetricsOverride',
+    {width,height:768,mobile:false,deviceScaleFactor:1})
+  await laptop(1366)
   await open()
+  await page.keyboard.press('ArrowLeft')
+  const moved = await find('output').textContent()
+  assert.notEqual(moved,'0.0%')
+  for(const width of [683,1366]) {
+    await laptop(width)
+    await page.waitForFunction(width=>{
+      const canvas=document.querySelector('.himotoku > canvas').getBoundingClientRect()
+      const bar=document.querySelector('nav').getBoundingClientRect()
+      return canvas.right===bar.left && bar.right===width && canvas.height===768
+    },width)
+    assert.equal(await find('output').textContent(),moved)
+    await checkRail()
+  }
+  await page.keyboard.press('Home')
+  await session.send('Input.synthesizePinchGesture',
+    {x:320,y:300,scaleFactor:1.6,gestureSourceType:'mouse'})
+  assert.equal(await page.evaluate(()=>visualViewport.scale),1)
+  assert.notEqual(await find('output').textContent(),'0.0%')
+  await page.keyboard.press('Home')
+  console.log('OK  デスクトップ Chrome で 1366×768、半幅、矢印キー、ピンチ操作')
+  await size(844,390)
+  await page.waitForFunction(()=>document.querySelector('.himotoku > canvas').clientWidth===802)
   const rail = await find('nav').boundingBox()
   const pinch = x=>session.send('Input.synthesizePinchGesture',
     {x, y:180, scaleFactor:1.8, gestureSourceType:'mouse'})

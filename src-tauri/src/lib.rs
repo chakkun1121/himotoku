@@ -14,8 +14,12 @@ mod gallery;
 mod memory;
 #[cfg(target_os = "linux")]
 mod pinch;
+#[cfg(target_os = "linux")]
+mod recovery;
 #[cfg(any(desktop, target_os = "android"))]
 mod raster;
+#[cfg(any(desktop, target_os = "android"))]
+mod tiff_view;
 
 #[cfg(any(desktop, target_os = "android"))]
 use tauri::Manager;
@@ -70,6 +74,7 @@ pub fn run() {
             #[cfg(target_os = "linux")]
             if let Some(window) = app.get_webview_window("main") {
                 pinch::install(&window)?;
+                recovery::install(&window)?;
             }
             let handle = app.handle().clone();
             std::thread::spawn(move || {

@@ -18,11 +18,16 @@ pub struct Source {
 use crate::{
     blocks::{Bands, Writer},
     memory::Memory,
+    tiff_view::{self, TiffView},
 };
 pub const STORAGE_ERROR: &str =
     "画像の展開に必要な一時ファイルを利用できません。空き容量を確認してください";
 pub enum Pixels {
     Memory(DynamicImage),
+    Tiff {
+        size: (u32, u32),
+        data: Mutex<TiffView>,
+    },
     Large {
         w: u32,
         h: u32,
@@ -35,30 +40,38 @@ pub enum Pixels {
 pub struct View<'a> {
     image: &'a Pixels,
     bands: Option<RefCell<std::sync::MutexGuard<'a, Bands>>>,
+    tiff: Option<RefCell<std::sync::MutexGuard<'a, TiffView>>>,
     error: RefCell<Option<String>>,
 }
 impl Pixels {
     pub fn dimensions(&self) -> (u32, u32) {
         match self {
             Self::Memory(img) => img.dimensions(),
+            Self::Tiff { size, .. } => *size,
             Self::Large { w, h, .. } => (*w, *h),
         }
     }
     fn len(&self) -> usize {
         match self {
             Self::Memory(img) => img.as_bytes().len(),
+            Self::Tiff { .. } => tiff_view::CACHE,
             Self::Large { .. } => usize::MAX / 16,
         }
     }
     pub fn read<T>(&self, f: impl FnOnce(&View) -> T) -> Result<T, String> {
         let bands = match self {
-            Self::Memory(_) => None,
+            Self::Memory(_) | Self::Tiff { .. } => None,
             Self::Large { bands, .. } => {
                 Some(RefCell::new(bands.lock().map_err(|_| STORAGE_ERROR)?))
             }
         };
         let view = View {
             image: self,
+            tiff: if let Self::Tiff { data, .. } = self {
+                Some(RefCell::new(data.lock().map_err(|_| STORAGE_ERROR)?))
+            } else {
+                None
+            },
             bands,
             error: RefCell::new(None),
         };
@@ -91,6 +104,12 @@ impl GenericImageView for View<'_> {
             return img.get_pixel(x, y);
         }
         if self.error.borrow().is_none() {
+            if let Some(tiff) = &self.tiff {
+                match tiff.borrow_mut().pixel(x, y) {
+                    Ok(p) => return p,
+                    Err(e) => *self.error.borrow_mut() = Some(e),
+                }
+            }
             if let Some(bands) = &self.bands {
                 match bands.borrow_mut().pixel(x as usize, y as usize) {
                     Ok(p) => return p,
@@ -123,6 +142,9 @@ impl Cache {
         let mut items = self.0.try_lock().ok()?;
         items.truncate(1);
         if let Some((_, pixels)) = items.front() {
+            if let Pixels::Tiff { data, .. } = pixels.as_ref() {
+                data.try_lock().ok()?.trim();
+            }
             if let Pixels::Large { bands, .. } = pixels.as_ref() {
                 let mut data = bands.try_lock().ok()?;
                 if spill {
@@ -320,14 +342,32 @@ fn scanlines(
 }
 
 pub fn decode(path: &Path, progress: Option<&Progress>) -> Result<Pixels, String> {
-    if reader(path)?.format() == Some(image::ImageFormat::Png) {
+    let format = reader(path)?.format();
+    if format == Some(image::ImageFormat::Tiff) {
+        if let Some(data) = TiffView::open(path)? {
+            return Ok(Pixels::Tiff {
+                size: data.dimensions(),
+                data: Mutex::new(data),
+            });
+        }
+    }
+    if format == Some(image::ImageFormat::Png) {
         if let Some(image) = scanlines(path, progress, Memory::current().budget(0))? {
             return Ok(image);
         }
     }
     let mut decoder = reader(path)?.into_decoder().map_err(|e| e.to_string())?;
     use image::ImageDecoder;
-    if decoder.total_bytes() > Memory::current().budget(0) as u64
+    // The TIFF fallback holds a decoder buffer and an output image at once.
+    // Leave space for color conversion, orientation and compressed input.
+    let copies = if format == Some(image::ImageFormat::Tiff) {
+        3
+    } else if format == Some(image::ImageFormat::Jpeg) {
+        2
+    } else {
+        1
+    };
+    if decoder.total_bytes().saturating_mul(copies) > Memory::current().budget(0) as u64
         && decoder.total_bytes() > 32 << 20
     {
         return Err("この形式の画像を展開するメモリが足りません".into());

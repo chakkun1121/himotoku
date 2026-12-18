@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [dev]
-    paths: [.github/workflows/android-emulator.yml, tests/android-emulator.sh, tests/android-emulator.mjs, tests/android-frame.mjs]
+    paths: [.github/workflows/android-emulator.yml, tests/android-emulator.sh, tests/android-vm.sh, tests/android-emulator.mjs, tests/android-frame.mjs]
 permissions:
   contents: read
 concurrency:
@@ -32,7 +32,7 @@ jobs:
           done
           test -s "$(find artifacts -name '*.apk' -print -quit)"
         shell: bash
-      - name: Boot Android 15 and test the installed application
+      - name: Boot Android 17 and test the installed application
         run: |
           sudo chown "$USER" /dev/kvm
           export JAVA_HOME="$JAVA_HOME_21_X64"

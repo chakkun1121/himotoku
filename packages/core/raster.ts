@@ -36,3 +36,19 @@ export function visibleTiles(image: Raster, scale: number, left: number, top: nu
   }
   return regions
 }
+
+// Native tiles support arbitrary power-of-two sampling. A 4K viewport just
+// below a zoom boundary can otherwise need over 128 MiB for the staging
+// canvas alone, plus another copy in the visible tile cache.
+export function displayTiles(image:Raster, scale:number, left:number, top:number, right:number, bottom:number) {
+  if (!image.source || image.factors?.length || image.adaptive)
+    return visibleTiles(image,scale,left,top,right,bottom)
+  // Include one partially visible edge per axis. Panning by a pixel must
+  // not switch resolution back and forth at a tile boundary.
+  const span=(size:number, extent:number, tile:number)=>
+    Math.min(Math.ceil(size/tile),Math.ceil(extent/tile)+1)
+  let step=2**Math.max(0,Math.floor(Math.log2(1/scale)))
+  while (step<2**31 && span(image.naturalWidth,right-left,(image.tileWidth??512)*step) *
+    span(image.naturalHeight,bottom-top,(image.tileHeight??512)*step)>64) step*=2
+  return visibleTiles(image,1/step,left,top,right,bottom)
+}

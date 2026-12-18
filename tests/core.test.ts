@@ -151,3 +151,24 @@ test('SNS 用の選択範囲は逆方向や余白からのドラッグでも原�
     expect(box.y+box.h).toBeLessThanOrEqual(273)
   }
 })
+
+import {displayTiles} from '../packages/core/raster'
+test('4K の連続ズームでもネイティブ表示用の中間画像を64タイル以内に収める',()=>{
+  const image={source:{id:1,index:0},naturalWidth:220000,naturalHeight:8000}
+  const left=513, top=513, right=left+7600, bottom=top+4200
+  expect(visibleTiles(image,.505,left,top,right,bottom).length).toBeGreaterThan(64)
+  const tiles=displayTiles(image,.505,left,top,right,bottom)
+  expect(tiles.length).toBeLessThanOrEqual(64)
+  expect(tiles[0].x).toBeLessThanOrEqual(left)
+  expect(tiles[0].y).toBeLessThanOrEqual(top)
+  const last=tiles.at(-1)!
+  expect(last.x+last.w*last.step).toBeGreaterThanOrEqual(right)
+  expect(last.y+last.h*last.step).toBeGreaterThanOrEqual(bottom)
+  expect(displayTiles(image,1,0,0,3840,2160)[0].step).toBe(1)
+})
+
+test('タイル境界をまたぐ移動で表示解像度が往復しない',()=>{
+  const image={source:{id:1,index:0},naturalWidth:24000,naturalHeight:12000}
+  const steps=[0,1,511,512].map(x=>displayTiles(image,.75,x,0,x+4096,4096)[0].step)
+  expect(new Set(steps).size).toBe(1)
+})

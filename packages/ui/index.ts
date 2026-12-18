@@ -123,7 +123,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     if(!document.hidden) draw()
   }
   window.addEventListener('himotoku-trim',trim,{signal})
-  window.addEventListener('himotoku-iiif-trim',()=>{if (current?.image.remote) trim()},{signal})
+  window.addEventListener('himotoku-iiif-trim',trim,{signal})
   document.addEventListener('visibilitychange',()=>{if(document.hidden) trim(); else resize()},{signal})
   function draw() {
     if (!view || !current || document.hidden) return
@@ -414,7 +414,11 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   // longer to composite than the interval between successive input events.
   let motionFrame=0, motionTimer=0, lastMotion=-Infinity
   function drawMotion() {
-    if (!current?.image.remote) return draw()
+    const image=current?.image
+    // Native tiles cross the IPC boundary. Accumulate every input delta, but
+    // only request tiles for the final position of each display frame.
+    const native=image?.source || image?.layers?.[0]?.image.source
+    if (!native && !image?.remote) return draw()
     if (motionFrame || motionTimer || document.hidden) return
     function render(now:number) {
       motionFrame=0
@@ -424,7 +428,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     }
     // A pending timeout sleeps between frames instead of waking WebKit on
     // every refresh. The last delta is rendered even when input has stopped.
-    const interval=canvas.width*canvas.height>3000000 ? 60 : 1000/30
+    const interval=image?.remote ? (canvas.width*canvas.height>3000000 ? 60 : 1000/30) : 0
     const wait=interval-(performance.now()-lastMotion)
     if (wait<=0) motionFrame=requestAnimationFrame(render)
     else motionTimer=window.setTimeout(()=>{
@@ -512,7 +516,8 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       default: return
     }
     e.preventDefault()
-    draw()
+    if (e.repeat) drawMotion()
+    else draw()
   }, { signal })
   const touches = new Map<number, { x: number, y: number }>()
   let pinching = false

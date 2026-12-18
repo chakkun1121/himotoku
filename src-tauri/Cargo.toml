@@ -18,6 +18,7 @@ libc = "0.2"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.19"
+webkit2gtk = { version = "3.1", features = ["v2_20"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_System_SystemInformation", "Win32_System_Console"] }
@@ -30,6 +31,7 @@ tauri = { version = "2", features = [] }
 
 [target.'cfg(not(target_os = "ios"))'.dependencies]
 png = "0.18"
+tiff = "0.11"
 tempfile = "3"
 fs2 = "0.4"
 zstd = { version = "0.13", default-features = false }
@@ -44,6 +46,7 @@ tauri-plugin-dialog = "2"
 glob = "0.3"
 ureq = "3"
 natord = "1"
+zune-jpeg = "0.5"
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

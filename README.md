@@ -184,6 +184,24 @@ sudo apt install himotoku-beta
 sudo apt remove himotoku-beta
 ```
 
+### Linux で異常終了したときのログ
+
+ベータ版を端末から次のように起動すると、標準出力とエラー出力をホームフォルダーに日時付きで保存できます。通常版の場合は `himotoku-beta` を `himotoku` に置き換えてください。
+
+```sh
+himotoku-beta 2>&1 | tee "$HOME/himotoku-beta-$(date +%Y%m%d-%H%M%S).log"
+```
+
+`WebKit ExceededMemoryLimit` は表示プロセスのメモリ上限超過を示します。`WebKit Crashed` だけでは原因を特定できません。OS がアプリ全体を終了した場合など、アプリ側に記録が残らないこともあります。
+
+systemd を使っている場合は、落ちた端末で次のコマンドを実行し、発生時刻付近の記録を確認してください。再起動前の記録は `-b` を `-b -1` に変更して調べます。
+
+```sh
+journalctl -b --no-pager | grep -Ei 'himotoku|WebKitWebProcess|oom-kill|out of memory|killed process|segfault' | tail -50
+```
+
+ログを共有する際は、ユーザー名、ファイルのパス、URL などを伏せてください。
+
 ### 手動インストール版から移行する場合
 
 以前に `./scripts/install-linux.sh` で入れた場合は、APT 版をインストールして `/usr/bin/himotoku` が起動することを確認してから、古い実行ファイルとアプリ一覧の登録を退避します。画像や設定はそのまま残ります。

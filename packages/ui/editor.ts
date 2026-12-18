@@ -220,13 +220,19 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     opened = value
     setImage(value.image)
   }
+  const plain=el('plain') as HTMLButtonElement
   bind('plain', async () => {
     const id = version
-    message.textContent = '連結中'
-    const joined = await backend.join!(opened)
-    if (id !== version || !joined) return
-    setImage(joined)
-    reset()
+    plain.disabled=true
+    message.textContent = '画像の大きさを確認中　'+opened.gallery!.names.length+'枚'
+    try {
+      const joined = await backend.join!(opened)
+      if (id !== version || !joined) return
+      setImage(joined)
+      reset()
+    } finally {
+      plain.disabled=false
+    }
   })
   bind('align', () => {
     close()
@@ -460,12 +466,22 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     else {
       painter.beginFrame()
       if (!image.layers) painter.paint(ctx,image)
-      else for (const l of image.layers) {
-        ctx.save()
-        ctx.translate(l.x,l.y)
-        ctx.scale(l.w/l.image.naturalWidth,l.h/l.image.naturalHeight)
-        painter.paint(ctx,l.image)
-        ctx.restore()
+      else {
+        // A folder can contain thousands of pages. Invert the viewport once
+        // and skip off-screen pages before allocating per-page transforms.
+        const inverse=ctx.getTransform().inverse()
+        const {width,height}=ctx.canvas
+        const corners=[[0,0],[width,0],[0,height],[width,height]].map(([x,y])=>inverse.transformPoint({x,y}))
+        const xs=corners.map(p=>p.x), ys=corners.map(p=>p.y)
+        const left=Math.min(...xs), right=Math.max(...xs), top=Math.min(...ys), bottom=Math.max(...ys)
+        for (const l of image.layers) {
+          if (l.x>=right || l.x+l.w<=left || l.y>=bottom || l.y+l.h<=top) continue
+          ctx.save()
+          ctx.translate(l.x,l.y)
+          ctx.scale(l.w/l.image.naturalWidth,l.h/l.image.naturalHeight)
+          painter.paint(ctx,l.image,true)
+          ctx.restore()
+        }
       }
       painter.endFrame()
     }

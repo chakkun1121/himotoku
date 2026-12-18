@@ -1,6 +1,6 @@
 import { sizeCanvas } from './canvas'
 import { RemoteTiles } from './remote-tiles'
-import { visibleTiles, type Raster, type Region } from '../core/raster'
+import { displayTiles, type Raster, type Region } from '../core/raster'
 
 // The caller sets the transform from image pixels to physical canvas pixels.
 function release(image:CanvasImageSource) {
@@ -39,7 +39,7 @@ export class TilePainter {
     for (const key of this.failed) if (!this.visible.has(key)) this.failed.delete(key)
   }
 
-  paint(ctx: CanvasRenderingContext2D, image: Raster) {
+  paint(ctx: CanvasRenderingContext2D, image: Raster, joined=false) {
     if (!image.tile) {
       ctx.drawImage(image as HTMLImageElement, 0, 0)
       return
@@ -52,16 +52,34 @@ export class TilePainter {
     const corners = [[0,0],[width,0],[0,height],[width,height]].map(([x,y]) => inverse.transformPoint({x,y}))
     const xs = corners.map(p => p.x), ys = corners.map(p => p.y)
     const scale = Math.hypot(matrix.a, matrix.b)
-    const regions = visibleTiles(image, scale, Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys))
+    const regions = displayTiles(image, scale, Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys))
     if (!regions.length) return
-    // Assemble at the sampling resolution first. Fractional transforms apply only
-    // to the complete viewport, never separately to neighboring tile edges.
+    // Joined pages can have different widths on every pass. Reallocating
+    // a shared canvas for each one is especially costly in WebKit. For
+    // unrotated pages snap both sides of every tile to common screen pixels.
+    const direct=joined && !matrix.b && !matrix.c && matrix.a>0 && matrix.d>0
     const { x, y, step } = regions[0]
     const end = regions[regions.length-1]
     const w = (end.x-x)/step + end.w, h = (end.y-y)/step + end.h
-    sizeCanvas(this.buffer,w,h)
-    const buffer = this.buffer.getContext('2d')!
-    buffer.clearRect(0,0,w,h)
+    const buffer = direct ? ctx : this.buffer.getContext('2d')!
+    if (direct) {
+      ctx.save()
+      ctx.resetTransform()
+    } else {
+      sizeCanvas(this.buffer,w,h)
+      buffer.clearRect(0,0,w,h)
+    }
+    const put=(pixels:CanvasImageSource, sx:number,sy:number,sw:number,sh:number,
+               left:number,top:number,right:number,bottom:number)=>{
+      if (!direct) {
+        buffer.drawImage(pixels,sx,sy,sw,sh,(left-x)/step,(top-y)/step,(right-left)/step,(bottom-top)/step)
+        return
+      }
+      const x0=Math.round(matrix.a*left+matrix.e), y0=Math.round(matrix.d*top+matrix.f)
+      const x1=Math.round(matrix.a*Math.min(image.naturalWidth,right)+matrix.e)
+      const y1=Math.round(matrix.d*Math.min(image.naturalHeight,bottom)+matrix.f)
+      if (x1>x0 && y1>y0) ctx.drawImage(pixels,sx,sy,sw,sh,x0,y0,x1-x0,y1-y0)
+    }
     let fallback: number | undefined
     for (const r of regions) {
       const key = [id, r.step, r.x, r.y].join('/')
@@ -70,7 +88,7 @@ export class TilePainter {
       if (tile) {
         this.cache.delete(key)
         this.cache.set(key, tile)
-        buffer.drawImage(tile.pixels, (r.x-x)/step, (r.y-y)/step)
+        put(tile.pixels,0,0,r.w,r.h,r.x,r.y,r.x+r.w*step,r.y+r.h*step)
         continue
       }
       // Keep any already displayed portion of this region during a zoom
@@ -92,8 +110,8 @@ export class TilePainter {
         const height=Math.min(r.y+r.h*step,p.y+p.h*p.step)-top
         if (width<=0 || height<=0) continue
         this.visible.add(oldKey)
-        buffer.drawImage(old.pixels,(left-p.x)/p.step,(top-p.y)/p.step,width/p.step,height/p.step,
-          (left-x)/step,(top-y)/step,width/step,height/step)
+        put(old.pixels,(left-p.x)/p.step,(top-p.y)/p.step,width/p.step,height/p.step,
+          left,top,left+width,top+height)
       }
       if (this.pending.size < (this.overview?1:this.mobile?2:5) && !this.pending.has(key) && !this.failed.has(key)) {
         const epoch=this.epoch
@@ -115,7 +133,8 @@ export class TilePainter {
         })
       }
     }
-    ctx.drawImage(this.buffer, x, y, w*step, h*step)
+    if (direct) ctx.restore()
+    else ctx.drawImage(this.buffer, x, y, w*step, h*step)
   }
   trim() {
     this.remote.trim()

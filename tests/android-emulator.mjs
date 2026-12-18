@@ -14,43 +14,73 @@ async function wait(check) {
   throw Error('Timeout: '+String(check))
 }
 
+const app = process.env.HIMOTOKU_TEST_APP || 'com.chakkun1121.himotoku'
+assert(['com.chakkun1121.himotoku','com.chakkun1121.himotokubeta'].includes(app))
+const port = Number(process.env.HIMOTOKU_TEST_PORT || 9222)
 const url = await wait(async()=>{
   try {
-    const pages = await (await fetch('http://127.0.0.1:9222/json/list')).json()
+    const pages = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()
     return pages.find(p=>p.type==='page')?.webSocketDebuggerUrl
   } catch { return false }
 })
 const ws = new WebSocket(url)
 await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject})
 let id = 0
-function evaluate(expression) {
+const evaluate=expression=>command('Runtime.evaluate',{expression,returnByValue:true})
+function command(method,params) {
   return new Promise((resolve,reject)=>{
-    const timeout = setTimeout(()=>reject(Error(expression)),10000)
+    const timeout = setTimeout(()=>reject(Error(method)),10000)
     ws.onmessage = event=>{
       const message = JSON.parse(event.data)
       if (message.id!==id) return
       clearTimeout(timeout)
       if (message.error || message.result.exceptionDetails) reject(Error(JSON.stringify(message)))
-      else resolve(message.result.result.value)
+      else resolve(message.result.result?.value)
     }
-    ws.send(JSON.stringify({id:++id,method:'Runtime.evaluate',params:{expression,returnByValue:true}}))
+    ws.send(JSON.stringify({id:++id,method,params}))
   })
 }
 const shot = name=>writeFileSync('emulator-results/'+name+'.png',adb('exec-out','screencap','-p'))
-try {
-  await wait(()=>evaluate("innerWidth>innerHeight && !!window.imagePicker && !!document.querySelector('.toggle')"))
-  await delay(1200)
-  shot('windowed')
-  await evaluate("document.querySelector('.fullscreen').click()")
-  await wait(()=>evaluate("!!document.querySelector('.touch-fullscreen .collapsed')"))
-  await delay(1600)
+const desktop = process.env.HIMOTOKU_FORM==='desktop'
+async function checkDesktop() {
+  const task = await wait(()=>adb('shell','dumpsys','activity','activities').toString()
+    .split('\n').find(s=>s.includes('Task{') && s.includes(app) && s.includes('mode=freeform')))
+  const taskId=task.match(/#(\d+)/)[1]
+  console.log('Googlebook Desktop Preview',task)
+  await evaluate('window.__desktopSession=true')
+  for (const width of [960,1440]) {
+    adb('shell','am','task','resize',taskId,'100','100',String(100+width),'940')
+    await wait(()=>evaluate(`Math.abs(innerWidth*devicePixelRatio-${width})<5`))
+    await delay(1300)
+    const point=await evaluate(`(()=>{
+      const el=document.querySelector('.toggle'), r=el.getBoundingClientRect()
+      const x=r.x+r.width/2, y=r.y+r.height/2
+      return {x,y,hit:el.contains(document.elementFromPoint(x,y))}
+    })()`)
+    assert(point.hit)
+    shot('desktop-'+width)
+    for (const hidden of [true,false]) {
+      for (const type of ['mousePressed','mouseReleased']) {
+        await command('Input.dispatchMouseEvent',{type,x:point.x,y:point.y,button:'left',clickCount:1})
+      }
+      await wait(()=>evaluate("document.querySelector('nav').hidden === "+hidden))
+    }
+  }
+  await evaluate("document.querySelector('.cover .open').click()")
+  await wait(()=>evaluate("!document.querySelector('.open-panel').hidden"))
+  adb('shell','input','keyevent','KEYCODE_ESCAPE')
+  await wait(()=>evaluate("document.querySelector('.open-panel').hidden"))
+  assert.equal(await evaluate('window.__desktopSession'),true)
+  console.log('PASS: Googlebook Desktop Preview resize, mouse, keyboard and WebView continuity')
+}
+async function clearSystemPrompts() {
   // Some system images show the tutorial despite the secure setting.
   for (let attempt=0; attempt<3; attempt++) {
     adb('shell','uiautomator','dump','/sdcard/himotoku-ui.xml')
     const ui = adb('exec-out','cat','/sdcard/himotoku-ui.xml').toString()
     // A first-boot launcher or System UI ANR may cover the app on slow runners.
     // Never dismiss a failure dialog for the application under test.
-    const systemPrompt=/text="(?:Pixel Launcher|System UI) isn[^"]*responding"/i.test(ui)
+    const systemPrompt=/text="(?:Pixel Launcher|Quickstep|System UI) isn[^"]*responding"/i.test(ui)
     const prompt = systemPrompt
       ? ui.match(/text="Wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/i)
       : ui.match(/text="Got it"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/i)
@@ -60,6 +90,34 @@ try {
     adb('shell','input','tap',String(Math.floor((left+right)/2)),String(Math.floor((top+bottom)/2)))
     await delay(800)
   }
+}
+async function test() {
+  await wait(()=>evaluate("!!window.imagePicker && !!document.querySelector('.toggle')"))
+  if (!desktop) await wait(()=>evaluate("innerWidth>innerHeight"))
+  await delay(1200)
+  const label=await evaluate("document.querySelector('main > .build-label').textContent")
+  console.log('Launch:',app,label)
+  if (app.endsWith('beta')) assert.match(label,/ベータ版 v[0-9.]+~beta[.][0-9]+ · [0-9a-f]{7}$/)
+  await clearSystemPrompts()
+  shot('windowed')
+  if (app.endsWith('beta') || label.startsWith('開発版')) {
+    await evaluate("document.querySelector('.cover .open').click()")
+    await wait(()=>evaluate("!document.querySelector('.open-panel').hidden"))
+    const layout=await evaluate(`(()=>{
+      const box=s=>document.querySelector(s).getBoundingClientRect()
+      const panel=box('.open-panel'), rail=box('nav'), root=box('main')
+      return {gap:root.right-rail.right, center:panel.left+panel.width/2-(root.left+rail.left)/2}
+    })()`)
+    assert(Math.abs(layout.gap)<1 && Math.abs(layout.center)<1,JSON.stringify(layout))
+    await delay(1200)
+    shot('open')
+    await evaluate("document.querySelector('.close-open').click()")
+  }
+  if (desktop) return checkDesktop()
+  await evaluate("document.querySelector('.fullscreen').click()")
+  await wait(()=>evaluate("!!document.querySelector('.touch-fullscreen .collapsed')"))
+  await delay(1600)
+  await clearSystemPrompts()
   const bounds = ()=>evaluate(`(()=>{
     const button = document.querySelector('.toggle').getBoundingClientRect()
     const rail = document.querySelector('nav').getBoundingClientRect()
@@ -68,6 +126,9 @@ try {
       hit:!!document.elementFromPoint(x,y)?.closest('.toggle')}
   })()`)
   for (const open of [false,true]) {
+    if (adb('shell','dumpsys','window','windows').toString().match(/mCurrentFocus=.*Application Not Responding/)) {
+      await clearSystemPrompts()
+    }
     const rect = await bounds()
     console.log({open,...rect})
     assert(rect.hit && rect.w-rect.x>=24 && rect.h-rect.y>=24)
@@ -127,15 +188,18 @@ try {
   adb('shell','input','keyevent','4')
   await wait(()=>evaluate("!document.querySelector('.touch-fullscreen') && document.querySelector('nav')?.hidden===false"))
   // Keep the same live WebView while entering a freeform desktop window.
-  adb('shell','wm','user-rotation','lock','1')
-  const component='com.chakkun1121.himotoku/.MainActivity'
+  adb('shell','wm','fixed-to-user-rotation','enabled')
+  const landscape=()=>adb('shell','wm','user-rotation','lock','1')
+  landscape()
+  const component=app+'/.MainActivity'
   const launch=mode=>console.log(adb('shell','am','start','-W','--windowingMode',mode,
     '--activity-single-top','-n',component).toString())
   await evaluate('window.__desktopSession = true')
   launch('5')
+  landscape()
   await delay(1800)
   const task=await wait(()=>adb('shell','dumpsys','activity','activities').toString().split('\n')
-    .find(line=>line.includes('Task{') && line.includes('com.chakkun1121.himotoku') && line.includes('mode=freeform')))
+    .find(line=>line.includes('Task{') && line.includes(app) && line.includes('mode=freeform')))
   console.log('desktop task',task)
   assert(task,'the test activity must be in a freeform task')
   const taskId=task.match(/#(\d+)/)[1]
@@ -148,15 +212,15 @@ try {
     await delay(1000)
     await checkSize('desktop-'+width,true)
   }
-  // Use the Android 15 window decoration. 'am start --windowingMode 1'
-  // changes the logical bounds without always updating the shell's crop.
-  const scale=(await viewport()).scale
-  adb('shell','input','tap',String(Math.round(120+1680-63*scale)),String(Math.round(100+21*scale)))
+  // The API 37 phone image can show a freeform task without caption buttons.
+  // Maximize through WindowManager and verify the actual rendered surface.
+  launch('1')
   await wait(async()=>Math.abs((await viewport()).width-original.width)<=1)
   await delay(1200)
   await checkSize('phone')
-  // Repeat through the platform path that leaves a stale freeform crop.
+  // Repeat without a manual task resize to catch a stale freeform crop.
   launch('5')
+  landscape()
   await wait(async()=> (await viewport()).width < original.width-20)
   await delay(1200)
   await checkSize('desktop-again',true)
@@ -169,6 +233,9 @@ try {
   adb('shell','input','tap',String(Math.round(button.x*button.scale)),String(Math.round(button.y*button.scale)))
   await wait(()=>evaluate("document.querySelector('nav').hidden"))
   console.log('PASS: Android desktop maximize, forced restore, WebView continuity and touch')
+}
+try {
+  await test()
 } finally {
   ws.close()
 }

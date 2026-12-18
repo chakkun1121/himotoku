@@ -69,6 +69,44 @@ export async function testAlignment(page) {
     await click('.combine')
     await click('.plain')
     assert.equal(await page.evaluate(()=>calls.started),2)
+    const stitched=await page.evaluate(async()=>{
+      const {TilePainter}=await import('/packages/ui/tiles.ts')
+      const surface=document.createElement('canvas')
+      surface.width=800
+      surface.height=100
+      const ctx=surface.getContext('2d')
+      const painter=new TilePainter(()=>{},()=>{})
+      const reads=[]
+      const pages=Array.from({length:37},(_,index)=>({
+        source:{id:3,index},naturalWidth:513+index,naturalHeight:200,
+        async tile(r) {
+          reads.push(index)
+          const c=document.createElement('canvas')
+          c.width=r.w
+          c.height=r.h
+          c.getContext('2d').fillRect(0,0,r.w,r.h)
+          return c
+        }
+      }))
+      function draw(){
+        painter.beginFrame()
+        let x=0
+        for (const image of pages) {
+          ctx.setTransform(.61,0,0,.61,x,0)
+          painter.paint(ctx,image,true)
+          x+=image.naturalWidth*.61
+        }
+        painter.endFrame()
+      }
+      for(let i=0;i<4;i++) {draw(); await new Promise(requestAnimationFrame)}
+      const count=reads.length
+      draw()
+      const row=ctx.getImageData(0,50,800,1).data
+      const solid=row.every((v,i)=>i%4!==3 || v===255)
+      painter.dispose()
+      return {solid,indices:[...new Set(reads)],stable:count===reads.length}
+    })
+    assert.deepEqual(stitched,{solid:true,indices:[0,1,2],stable:true})
     const alphas=await page.evaluate(async()=>{
       const {TilePainter}=await import('/packages/ui/tiles.ts')
       const surface=document.createElement('canvas')

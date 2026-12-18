@@ -1272,10 +1272,13 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-dialog",
  "tempfile",
+ "tiff",
  "ureq",
+ "webkit2gtk",
  "webp",
  "windows-sys 0.61.2",
  "zstd",
+ "zune-jpeg",
 ]
 
 [[package]]
