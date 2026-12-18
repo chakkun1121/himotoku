@@ -30,6 +30,8 @@ export class RemoteTiles {
 
   constructor(private redraw:()=>void, private error:()=>void, private overview:boolean) {}
 
+  get ready() { return !this.jobs.size }
+
   invalidate() {
     this.previous=undefined
     this.transform=''

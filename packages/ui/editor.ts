@@ -20,7 +20,9 @@ export const editDrawers = `
 <aside class="drawer history-panel" aria-label="履歴から開く" hidden>
   ${button('back-open','戻る')}
   <span class="empty-history">履歴はありません</span>
+  <button class="newer-history" hidden><span>新しい履歴</span></button>
   <div class="recent-list"></div>
+  <button class="older-history" hidden><span>古い履歴</span></button>
   ${button('clear-history','履歴を全て削除')}
 </aside>
 <aside class="drawer remote-panel" hidden>

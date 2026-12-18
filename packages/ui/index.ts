@@ -124,7 +124,10 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     document.addEventListener('visibilitychange',refresh,{signal})
     root.addEventListener('picture-loaded',refresh,{signal})
   }
-  const recents=recent(root,backend,open,closeOptions,signal)
+  const recents=recent(root,backend,open,closeOptions,signal,()=>{
+    const ready=current?.image.remote ? painter.remote.ready : painter.ready
+    return ready ? view : undefined
+  })
   const editor = createEditor(root,backend,()=>{navigatorUI.invalidate();draw()},reset,()=>view,()=>{
     stop()
     closeOptions()

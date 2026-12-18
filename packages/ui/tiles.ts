@@ -36,6 +36,10 @@ export class TilePainter {
     if (!next) this.trim()
     return true
   }
+  get ready() {
+    for(const key of this.visible) if(!this.cache.has(key) && !this.failed.has(key))return false
+    return true
+  }
   get prefetch() { return this.budget>0 && !this.overview }
   beginFrame() { this.visible.clear(); this.ahead.clear() }
 

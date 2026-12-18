@@ -110,32 +110,47 @@ fn path_key(path: &Path) -> String {
     format!("{:016x}", hash.finish())
 }
 
-fn recent_paths(
-    window: &tauri::Window,
-    state: &Gallery,
-    update: impl FnOnce(&mut Vec<PathBuf>),
-) -> Result<Vec<PathBuf>, String> {
-    let _guard = state.recents.lock().map_err(|_| "履歴が使用中です")?;
-    let dir = window
+// One opaque key per selection. Opening one image never rewrites all paths.
+fn recent_entry(dir: &Path, key: &str) -> Result<PathBuf, String> {
+    if key.len() != 16 || !key.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err("履歴がありません".into());
+    }
+    Ok(dir.join(format!("{key}.json")))
+}
+
+fn store_path(dir: &Path, file: &Path) -> Result<String, String> {
+    let key = path_key(file);
+    let dest = recent_entry(dir, &key)?;
+    if !dest.is_file() {
+        let temp = tempfile::NamedTempFile::new_in(dir).map_err(|e| e.to_string())?;
+        serde_json::to_writer(temp.as_file(), file).map_err(|e| e.to_string())?;
+        temp.persist(dest).map_err(|e| e.to_string())?;
+    }
+    Ok(key)
+}
+
+fn migrate_recent(config: &Path) -> Result<PathBuf, String> {
+    let dir = config.join("recent");
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let old = config.join("recent.json");
+    if old.is_file() {
+        let data = fs::read(&old).map_err(|e| e.to_string())?;
+        let paths: Vec<PathBuf> = serde_json::from_slice(&data).map_err(|e| e.to_string())?;
+        for path in paths {
+            store_path(&dir, &path)?;
+        }
+        fs::remove_file(old).map_err(|e| e.to_string())?;
+    }
+    Ok(dir)
+}
+
+fn recent_dir(window: &tauri::Window) -> Result<PathBuf, String> {
+    let config = window
         .app_handle()
         .path()
         .app_config_dir()
         .map_err(|e| e.to_string())?;
-    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let file = dir.join("recent.json");
-    let mut paths: Vec<PathBuf> = match fs::read(&file) {
-        Ok(data) => serde_json::from_slice(&data).unwrap_or_default(),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => vec![],
-        Err(e) => return Err(e.to_string()),
-    };
-    let before = paths.clone();
-    update(&mut paths);
-    if paths != before {
-        let temp = tempfile::NamedTempFile::new_in(dir).map_err(|e| e.to_string())?;
-        serde_json::to_writer(temp.as_file(), &paths).map_err(|e| e.to_string())?;
-        temp.persist(file).map_err(|e| e.to_string())?;
-    }
-    Ok(paths)
+    migrate_recent(&config)
 }
 
 #[derive(serde::Serialize)]
@@ -183,13 +198,8 @@ pub fn remember_source(
     source: crate::raster::Source,
 ) -> Result<String, String> {
     let file = path(&state, source.id, source.index)?;
-    let key = path_key(&file);
-    recent_paths(&window, &state, |paths| {
-        paths.retain(|p| p != &file);
-        paths.insert(0, file);
-        paths.truncate(12);
-    })?;
-    Ok(key)
+    let _guard = state.recents.lock().map_err(|_| "履歴が使用中です")?;
+    store_path(&recent_dir(&window)?, &file)
 }
 
 #[tauri::command]
@@ -198,9 +208,11 @@ pub fn forget_source(
     state: State<'_, Gallery>,
     key: String,
 ) -> Result<(), String> {
-    recent_paths(&window, &state, |paths| {
-        paths.retain(|p| path_key(p) != key)
-    })?;
+    let _guard = state.recents.lock().map_err(|_| "履歴が使用中です")?;
+    let entry = recent_entry(&recent_dir(&window)?, &key)?;
+    if entry.is_file() {
+        fs::remove_file(entry).map_err(|e| e.to_string())?;
+    }
     Ok(())
 }
 
@@ -215,13 +227,10 @@ pub async fn open_gallery(
     let mut paths = match source {
         "recent" => {
             let key = recent.ok_or("履歴がありません")?;
-            let paths = recent_paths(&window, &state, |_| {})?;
-            vec![
-                paths
-                    .into_iter()
-                    .find(|p| path_key(p) == key)
-                    .ok_or("履歴がありません")?,
-            ]
+            let _guard = state.recents.lock().map_err(|_| "履歴が使用中です")?;
+            let entry = recent_entry(&recent_dir(&window)?, &key)?;
+            let data = fs::read(entry).map_err(|_| "履歴がありません")?;
+            vec![serde_json::from_slice::<PathBuf>(&data).map_err(|e| e.to_string())?]
         }
         "launch" => launch_paths(&state)?,
         "drop" => state
@@ -293,6 +302,30 @@ pub fn path(state: &Gallery, id: u64, index: usize) -> Result<PathBuf, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn legacy_history_survives_more_than_twelve_opens() {
+        let config = tempfile::tempdir().unwrap();
+        let first = config.path().join("最初.jpg");
+        fs::write(
+            config.path().join("recent.json"),
+            serde_json::to_vec(&[&first]).unwrap(),
+        )
+        .unwrap();
+        let dir = migrate_recent(config.path()).unwrap();
+        for i in 0..30 {
+            store_path(&dir, &config.path().join(format!("{i}.jpg"))).unwrap();
+        }
+        let key = store_path(&dir, &first).unwrap();
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 31);
+        let file = recent_entry(&dir, &key).unwrap();
+        assert_eq!(
+            serde_json::from_slice::<PathBuf>(&fs::read(file).unwrap()).unwrap(),
+            first
+        );
+        assert!(recent_entry(&dir, "../recent").is_err());
+        assert!(!config.path().join("recent.json").exists());
+    }
 
     #[cfg(target_os = "macos")]
     #[test]
