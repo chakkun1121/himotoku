@@ -101,6 +101,8 @@ pub fn run() {
         .manage(align::Alignment::default())
         .on_window_event(gallery::on_window_event)
         .invoke_handler(tauri::generate_handler![
+            gallery::image_info,
+            memory::tile_budget,
             gallery::remember_source,
             gallery::forget_source,
             launch_url,

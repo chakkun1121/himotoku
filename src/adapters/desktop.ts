@@ -17,6 +17,9 @@ export class TauriDesktopAdapter extends BrowserFallbackAdapter {
   private active?: number
   private listening?: Promise<() => void>
 
+  tileBudget() { return invoke<number>('tile_budget') }
+  imageInfo: NonNullable<BackendAdapter['imageInfo']> = source => invoke('image_info', {source})
+
   private resizeRequest = 0
   async fitWindow(width: number, height: number) {
     const request = ++this.resizeRequest

@@ -1,3 +1,4 @@
+import { imageDetails } from './image-details'
 import { recent } from './recent'
 import { sizeCanvas } from './canvas'
 import { navigation } from './navigation'
@@ -39,6 +40,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       <button class="next" hidden><span>次へ</span></button>
       <button class="prev" hidden><span>前へ</span></button>
       <button class="reset"><span>巻頭へ</span></button>
+      <button class="imageInfo"><span>画像情報</span></button>
       ${editTools}
       <button class="settings" aria-expanded="false"><span>設定</span></button>
       <button class="theme"><span>夜咄</span></button>
@@ -96,6 +98,13 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   const toolbar = setupToolbar(nav, backend.windowControls, signal)
   let view: Viewport | undefined
   let current: OpenedImage | undefined
+  const details = imageDetails(root, backend)
+  const infoButton = get<HTMLButtonElement>('.imageInfo')
+  infoButton.onclick = () => {
+    if (!current) return
+    stop()
+    details.show(current, editor.image)
+  }
   let requested = 0
   const next = get<HTMLButtonElement>('.next')
   const prev = get<HTMLButtonElement>('.prev')
@@ -104,6 +113,17 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   let drag: { id: number, x: number, y: number, time: number } | undefined
   let vx = 0, vy = 0
 
+  if (backend.tileBudget) {
+    const refresh = async () => {
+      if (!current || document.hidden || signal.aborted) return
+      const budget = await backend.tileBudget!().catch(()=>0)
+      if (!signal.aborted && !document.hidden && painter.setBudget(budget)) draw()
+    }
+    const timer = window.setInterval(refresh,3000)
+    signal.addEventListener('abort',()=>clearInterval(timer))
+    document.addEventListener('visibilitychange',refresh,{signal})
+    root.addEventListener('picture-loaded',refresh,{signal})
+  }
   const recents=recent(root,backend,open,closeOptions,signal)
   const editor = createEditor(root,backend,()=>{navigatorUI.invalidate();draw()},reset,()=>view,()=>{
     stop()
@@ -328,10 +348,13 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       const result = await load(opening.signal)
       if (request === serial) message.textContent = ''
       if (!result || signal.aborted || serial !== request) { result?.image.dispose?.(); return }
+      details.close()
+      const navigating = result.gallery !== undefined && result.gallery === current?.gallery
       current?.image.dispose?.()
       painter.clear()
       navigatorUI.clear()
       current = result
+      root.dispatchEvent(new Event('picture-loaded'))
       editor.load(result)
       requested = result.position ?? 0
       get('.cover').hidden = true
@@ -342,7 +365,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       reset()
       recents.remember(result)
       onOpen?.(result.name)
-      void backend.fitWindow?.(result.image.naturalWidth, result.image.naturalHeight).catch(console.error)
+      if (!navigating) void backend.fitWindow?.(result.image.naturalWidth, result.image.naturalHeight).catch(console.error)
     } catch (e) {
       if (request !== serial || signal.aborted) return
       console.error(e)
@@ -512,6 +535,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       case '+': case '=': zoom(1.25); break
       case '-': zoom(.8); break
       case '0': fit(); break
+      case 'i': case 'I': if (!root.classList.contains('edit-mode')) infoButton.click(); break
       case 'Home': reset(); break
       default: return
     }

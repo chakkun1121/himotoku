@@ -14,7 +14,7 @@ export async function testAlignment(page) {
       const {join}=await import('/packages/core/edit.ts')
       const {Gallery}=await import('/packages/core/index.ts')
       localStorage.setItem('himotoku:minimap','1')
-      const calls=window.calls={started:0,cancelled:0,tiles:0}
+      const calls=window.calls={started:0,cancelled:0,tiles:0,fit:0}
       const pages=Array.from({length:18},(_,index)=>({
         naturalWidth:256,naturalHeight:256,source:{id:1,index},
         async tile(r) {
@@ -29,6 +29,8 @@ export async function testAlignment(page) {
       const gallery=new Gallery(pages.map((_,i)=>String(i)),async i=>pages[i])
       mount(document.querySelector('main'),{
         launchImage:()=>gallery.at(0),
+        async fitWindow(){calls.fit++},
+        async imageInfo({index}){ return {path:'/画像/'+index+'.jpg',size:1024,header:[],modified:null} },
         async join(_,options) {
           if (options) {
             calls.started++
@@ -44,6 +46,18 @@ export async function testAlignment(page) {
       })
     })
     const click=selector=>page.locator(selector).click()
+    await click('.next')
+    await page.waitForFunction(()=>!document.querySelector('.prev').disabled)
+    await click('.imageInfo')
+    await page.waitForFunction(()=>document.querySelector('.image-details').textContent.includes('/画像/1.jpg'))
+    await click('.image-details button')
+    await click('.prev')
+    await page.waitForFunction(()=>document.querySelector('.prev').disabled)
+    await page.keyboard.press('ArrowLeft')
+    await page.waitForFunction(()=>!document.querySelector('.prev').disabled)
+    await page.keyboard.press('ArrowRight')
+    await page.waitForFunction(()=>document.querySelector('.prev').disabled)
+    assert.equal(await page.evaluate(()=>calls.fit),1)
     const show=async()=>{await click('.combine');await click('.align')}
     await show()
     assert.match(await page.locator('.alignStatus').textContent(),/18枚/)
@@ -107,6 +121,38 @@ export async function testAlignment(page) {
       return {solid,indices:[...new Set(reads)],stable:count===reads.length}
     })
     assert.deepEqual(stitched,{solid:true,indices:[0,1,2],stable:true})
+    const warm=await page.evaluate(async()=>{
+      const {TilePainter}=await import('/packages/ui/tiles.ts')
+      const ctx=document.createElement('canvas').getContext('2d')
+      ctx.canvas.width=ctx.canvas.height=512
+      const reads=[]
+      const image={naturalWidth:5120,naturalHeight:512,source:{id:4,index:0},async tile(r){
+        reads.push(r.x)
+        const c=document.createElement('canvas')
+        c.width=c.height=512
+        c.getContext('2d').fillRect(0,0,512,512)
+        return c
+      }}
+      const painter=new TilePainter(()=>paint(0),()=>{})
+      function paint(x) {
+        ctx.setTransform(1,0,0,1,-x,0)
+        ctx.clearRect(x,0,512,512)
+        painter.beginFrame()
+        painter.paint(ctx,image)
+        painter.endFrame()
+      }
+      painter.setBudget(64)
+      paint(0)
+      await new Promise(requestAnimationFrame)
+      await new Promise(requestAnimationFrame)
+      const loaded=reads.slice()
+      painter.trim()
+      paint(512)
+      const evicted=reads.length>loaded.length
+      painter.dispose()
+      return {loaded,evicted}
+    })
+    assert.deepEqual(warm,{loaded:[0,512,1024],evicted:true})
     const alphas=await page.evaluate(async()=>{
       const {TilePainter}=await import('/packages/ui/tiles.ts')
       const surface=document.createElement('canvas')

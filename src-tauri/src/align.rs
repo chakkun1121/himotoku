@@ -31,6 +31,25 @@ impl Band {
             let row = &img.as_raw()[y as usize * w as usize..][..w as usize];
             let light = row.iter().filter(|&&p| p > 180).count();
             let dark = row.iter().filter(|&&p| p < 75).count();
+            // Faded or short rulers can miss the global contrast threshold.
+            // Look for a run of regularly spaced strokes in a partial strip.
+            let (mut last, mut period, mut run) = (0usize, 0usize, 0);
+            for (x, p) in row.windows(2).enumerate() {
+                if p[0].saturating_sub(p[1]) < 24 {
+                    continue;
+                }
+                let gap = x - last;
+                run = if (3..=24).contains(&gap) && period.abs_diff(gap) <= 1 {
+                    run + 1
+                } else {
+                    0
+                };
+                if run >= 14 {
+                    return true;
+                }
+                period = gap;
+                last = x;
+            }
             if light.max(dark) * 2 < row.len() {
                 return false;
             }
@@ -99,7 +118,9 @@ fn score(left: &GrayImage, right: &GrayImage, overlap: u32, dy: i32, n: u32, ban
             continue;
         }
         for i in 0..n {
-            let x = i * overlap / n;
+            // Stagger rows so a periodic pattern cannot land on the same sample every time.
+            let x = ((i as u64 * n as u64 + ((j * 13) % n) as u64) * overlap as u64
+                / (n * n) as u64) as u32;
             let p = left.get_pixel(left.width() - overlap + x, y)[0] as f64;
             let q = right.get_pixel(x, ry as u32)[0] as f64;
             a += p;
@@ -114,32 +135,40 @@ fn score(left: &GrayImage, right: &GrayImage, overlap: u32, dy: i32, n: u32, ban
     if norm <= 0. {
         return -1.;
     }
-    (count * ab - a * b) / norm.sqrt() - 2. / overlap as f64
+    let weak = (count * aa - a * a).min(count * bb - b * b) < 25. * count * count;
+    (count * ab - a * b) / norm.sqrt() - 5. / (overlap as f64 + 1.) - if weak { 0.2 } else { 0. }
 }
 
 fn estimate(left: &GrayImage, right: &GrayImage, band: Band) -> (u32, i32) {
     let max = left.width().min(right.width()).saturating_sub(1);
-    let mut best = (0.25, 0, 0);
+    // Thin borders shared by the whole scan can dominate a narrow seam.
+    // Use the centre for candidate selection, then verify several candidates
+    // over the usable band on the same thumbnail (never reopen the original).
+    let centre = Band {
+        start: band.start.max(left.height() / 6),
+        end: band.end.min(left.height() * 5 / 6),
+    };
+    let mut candidates = [(0.1, 0, 0); 16];
     let shift = (left.height() / 100).max(1) as i32;
-    for w in (6..=max).step_by(2) {
-        for dy in (-shift..=shift).step_by(2) {
-            let s = score(left, right, w, dy, 16, band);
-            if s > best.0 {
-                best = (s, w, dy)
+    for w in 6..=max {
+        for dy in -shift..=shift {
+            let s = score(left, right, w, dy, 20, centre);
+            if s > candidates[15].0 {
+                let pos = candidates.partition_point(|v| v.0 >= s);
+                candidates[pos..].rotate_right(1);
+                candidates[pos] = (s, w, dy);
             }
         }
     }
-    let (_, width, y) = best;
-    if width == 0 {
-        return (0, 0);
-    }
-    best = (0.25, 0, 0);
-    for w in width.saturating_sub(3).max(1)..=(width + 3).min(max) {
-        for dy in y - 2..=y + 2 {
-            let s = score(left, right, w, dy, 48, band);
-            if s > best.0 {
-                best = (s, w, dy)
-            }
+    let mut best = (0.25, 0, 0);
+    for (_, w, dy) in candidates {
+        if w == 0 {
+            break;
+        }
+        let s = 0.65 * score(left, right, w, dy, 100, centre)
+            + 0.35 * score(left, right, w, dy, 100, band);
+        if s > best.0 {
+            best = (s, w, dy)
         }
     }
     (best.1, best.2)
@@ -241,7 +270,8 @@ mod tests {
         };
         let left = make(0, 2);
         let right = make(160, 0);
-        assert_ne!(
+        // The centre pass must still work if the strips go undetected.
+        assert_eq!(
             estimate(&left, &right, Band { start: 0, end: 400 }),
             (40, 2)
         );
@@ -264,6 +294,24 @@ mod tests {
         assert!(band.end <= 360);
         assert_eq!(single.dimensions(), (200, 400));
     }
+    #[test]
+    fn short_faded_ruler_and_odd_seam() {
+        let make = |dx: u32, dy: u32| {
+            GrayImage::from_fn(420, 400, |x, y| {
+                if (348..360).contains(&y) && (110..260).contains(&x) {
+                    return Luma([if x % 8 == 0 { 125 } else { 155 }]);
+                }
+                let (x, y) = (x + dx, y + dy);
+                Luma([((x * 43 + y * 17 + x * y * 29) % 65521 >> 8) as u8])
+            })
+        };
+        let l = make(0, 3);
+        let r = make(347, 0);
+        let band = Band::detect(&l).common(Band::detect(&r));
+        assert!(band.end <= 348);
+        assert_eq!(estimate(&l, &r, band), (73, 3));
+    }
+
     #[test]
     fn artwork_without_ticks_keeps_the_full_height() {
         let scene = GrayImage::from_fn(420, 400, |x, y| {

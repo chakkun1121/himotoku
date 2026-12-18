@@ -7,7 +7,7 @@ type Entry = { id:string, name:string, thumb:string, url?:string, key?:string, f
 type Open = (load:(signal:AbortSignal)=>Promise<OpenedImage|undefined>)=>Promise<void>
 const limit=12
 
-// The database is local to this installation. Native paths stay outside the WebView.
+// The database is local to this installation. History stores opaque native keys, never filesystem paths.
 function database() {
   return new Promise<IDBDatabase>((resolve,reject)=>{
     const request=indexedDB.open(location.pathname.startsWith('/app-beta/')?'himotoku-recent-beta':'himotoku-recent',1)

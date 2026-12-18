@@ -23,7 +23,7 @@
 
 デスクトップ版では「連結」→「並べる」で分割画像を一続きに表示できます。撮影範囲が重なるときは「重なり補正」を選びます。右の鉛筆から範囲を選んで書き出せます。
 
-[詳しい操作と履歴](docs/USAGE.md) ・ [連結と編集](docs/USAGE.md#連結と編集) ・ [IIIF と印刷](docs/USAGE.md#iiif-と印刷) ・ [コマンドライン](docs/USAGE.md#コマンドライン)
+[詳しい操作と履歴](docs/USAGE.md) ・ [画像情報](docs/USAGE.md#画像情報) ・ [長さ測定](docs/USAGE.md#長さを測る) ・ [連結と編集](docs/USAGE.md#連結と編集) ・ [IIIF と印刷](docs/USAGE.md#iiif-と印刷) ・ [コマンドライン](docs/USAGE.md#コマンドライン)
 
 ## 端末別のインストール
 

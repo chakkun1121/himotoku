@@ -36,6 +36,8 @@ export interface BackendAdapter {
   readonly browserHistory?: boolean
   settingsPage?(show:boolean): void
   setFullscreen?(enabled:boolean): Promise<void>
+  tileBudget?(): Promise<number>
+  imageInfo?(source: NonNullable<Raster['source']>): Promise<{path:string, size:number, modified:number|null, header:number[]}>
   fitWindow?(width: number, height: number): Promise<void>
   windowControls?: {
     isFullscreen(): Promise<boolean>

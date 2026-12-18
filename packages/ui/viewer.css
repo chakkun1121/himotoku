@@ -259,7 +259,7 @@ html.android .himotoku:not(.touch-fullscreen) .tools {
 .himotoku:not(.reading) nav :is(.combine,.editing,.saving) { display:none }
 .himotoku:not(.edit-mode) nav :is(.adjustments,.confirmEdit,.saveEdit,.cancelEdit),
 .himotoku.edit-mode .actions > button:not(.fullscreen,.reset,.adjustments,.confirmEdit,.saveEdit,.cancelEdit) { display:none }
-.himotoku .drawer:not([hidden]), .himotoku .seams:not([hidden]) {
+.himotoku .drawer:not([hidden]), .himotoku :is(.measureTools,.seams):not([hidden]) {
   display: flex;
   flex-wrap: wrap;
   gap: .6em;
@@ -639,4 +639,48 @@ html.android .himotoku:not(.touch-fullscreen) .tools {
 .himotoku:not(.reading) > .open-panel .local-file {
   background: var(--red);
   color: var(--paper);
+}
+
+.himotoku:not(.reading) nav .imageInfo { display: none }
+.himotoku .image-details, .himotoku .image-details * {
+  writing-mode: horizontal-tb;
+  font-family: "Noto Sans CJK JP", system-ui, sans-serif;
+  letter-spacing: normal;
+}
+.himotoku .image-details {
+  width: min(580px, calc(100vw - 32px - 2 * max(var(--safe-left,0px),var(--safe-right,0px))));
+  max-height: calc(100dvh - 32px - 2 * max(var(--safe-top,0px),var(--safe-bottom,0px)));
+  border: 1px solid var(--edge);
+  background: var(--paper);
+  color: var(--ink);
+  padding: 0 18px;
+  font-size: 15px;
+  line-height: 1.6;
+  overscroll-behavior: contain;
+}
+.himotoku .image-details::backdrop { background: #19130e80 }
+.himotoku .image-details header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+  border-bottom: 1px solid var(--edge);
+  padding: 8px 0;
+}
+.himotoku .image-details h2 { margin: 0; font-size: 18px }
+.himotoku .image-details button { width: 5em; height: 44px; border: 1px solid var(--edge) }
+.himotoku .image-details dl {
+  display: grid;
+  grid-template-columns: minmax(5em, 8em) minmax(0, 1fr);
+  gap: 12px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.himotoku .image-details dt { font-weight: 600 }
+.himotoku .image-details dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap }
+@media (max-width: 480px) {
+  .himotoku .image-details dl { display: block }
+  .himotoku .image-details dd { margin-bottom: 12px }
 }

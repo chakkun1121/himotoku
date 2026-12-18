@@ -134,6 +134,14 @@ impl Memory {
     }
 }
 
+// One 512² RGBA tile is at most one MiB. Leave headroom for native
+// decoding and duplicate WebKit/GPU surfaces, even on a large desktop.
+#[cfg(desktop)]
+#[tauri::command]
+pub fn tile_budget() -> usize {
+    (Memory::current().budget(0) / (32 * MIB)).min(160)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

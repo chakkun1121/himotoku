@@ -1,6 +1,6 @@
 import { sizeCanvas } from './canvas'
 import { RemoteTiles } from './remote-tiles'
-import { displayTiles, type Raster, type Region } from '../core/raster'
+import { displayTiles, visibleTiles, type Raster, type Region } from '../core/raster'
 
 // The caller sets the transform from image pixels to physical canvas pixels.
 function release(image:CanvasImageSource) {
@@ -16,6 +16,9 @@ export class TilePainter {
   private ids = new WeakMap<Raster, number>()
   private serial = 0
   private frame = 0
+  private budget = 0
+  private ahead = new Map<string,{image:Raster,id:number,region:Region,distance:number}>()
+  private warming = false
   private disposed = false
   private epoch=0
   private mobile=/Android|iPhone|iPad/.test(navigator.userAgent)
@@ -26,16 +29,53 @@ export class TilePainter {
 
   // Protect the whole visible scene, including all pages of a joined scroll.
   // A per-layer limit makes pages continually evict and reload one another.
-  beginFrame() { this.visible.clear() }
+  setBudget(tiles:number) {
+    const next = tiles < 16 ? 0 : Math.min(160,Math.floor(tiles/16)*16)
+    if (this.budget===next) return false
+    this.budget=next
+    if (!next) this.trim()
+    return true
+  }
+  get prefetch() { return this.budget>0 && !this.overview }
+  beginFrame() { this.visible.clear(); this.ahead.clear() }
+
+  // Run one speculative request at a time, only after the visible queue
+  // drains. Completion off screen must not cause a canvas repaint.
+  private warm() {
+    if (this.warming || this.pending.size || !this.prefetch) return
+    for (const [key,{image,id,region}] of this.ahead) {
+      if (this.cache.has(key)) continue
+      this.warming=true
+      const epoch=this.epoch
+      this.pending.add(key)
+      void image.tile!(region).then(pixels=>{
+        if (epoch!==this.epoch || !(this.visible.has(key)||this.ahead.has(key))) release(pixels)
+        else this.cache.set(key,{id,region,pixels})
+      }).catch(()=>{ this.ahead.delete(key) }).finally(()=>{
+        if(epoch!==this.epoch)return
+        this.warming=false
+        this.pending.delete(key)
+        if (this.visible.has(key)) this.redraw()
+        else this.warm()
+      })
+      break
+    }
+  }
 
   endFrame(trim=false) {
-    const limit = trim ? 0 : Math.max(this.overview?6:this.mobile?16:48,this.visible.size+4)
+    const limit = trim ? 0 : Math.max(this.overview?6:this.mobile?16:48,this.visible.size+4,this.budget)
+    if (this.ahead.size) {
+      const candidates=[...this.ahead].filter(([key])=>!this.visible.has(key))
+      candidates.sort((a,b)=>a[1].distance-b[1].distance)
+      this.ahead=new Map(candidates.slice(0,Math.max(0,this.budget-this.visible.size)))
+    }
     for (const [key,tile] of this.cache) {
       if (this.cache.size<=limit) break
-      if (this.visible.has(key)) continue
+      if (this.visible.has(key)||this.ahead.has(key)) continue
       release(tile.pixels)
       this.cache.delete(key)
     }
+    this.warm()
     for (const key of this.failed) if (!this.visible.has(key)) this.failed.delete(key)
   }
 
@@ -53,6 +93,17 @@ export class TilePainter {
     const xs = corners.map(p => p.x), ys = corners.map(p => p.y)
     const scale = Math.hypot(matrix.a, matrix.b)
     const regions = displayTiles(image, scale, Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys))
+    if (this.prefetch && image.source) {
+      const step=regions[0]?.step ?? 2**Math.max(0,Math.floor(Math.log2(1/scale)))
+      const left=Math.min(...xs), right=Math.max(...xs), top=Math.min(...ys), bottom=Math.max(...ys)
+      const margin=step*512
+      const nearby=visibleTiles(image,1/step,left-margin*2,top-margin,right+margin*2,bottom+margin,256)
+      for(const r of nearby??[]) {
+        const dx=Math.max(0,left-r.x-r.w*step,r.x-right)
+        const dy=Math.max(0,top-r.y-r.h*step,r.y-bottom)
+        this.ahead.set([id,step,r.x,r.y].join('/'),{image,id,region:r,distance:(dx+dy)*scale})
+      }
+    }
     if (!regions.length) return
     // Joined pages can have different widths on every pass. Reallocating
     // a shared canvas for each one is especially costly in WebKit. For
@@ -137,6 +188,8 @@ export class TilePainter {
     else ctx.drawImage(this.buffer, x, y, w*step, h*step)
   }
   trim() {
+    this.budget=0
+    this.ahead.clear()
     this.remote.trim()
     this.endFrame(true)
     this.buffer.width=0
@@ -145,6 +198,8 @@ export class TilePainter {
     this.remote.clear()
     cancelAnimationFrame(this.frame)
     this.frame=0
+    this.ahead.clear()
+    this.warming=false
     ++this.epoch
     for (const tile of this.cache.values()) release(tile.pixels)
     this.visible.clear()

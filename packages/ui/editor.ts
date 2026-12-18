@@ -1,3 +1,4 @@
+import { detectRuler } from './ruler'
 import { openIIIF } from './iiif'
 import { fullPNG, printPDF, region } from './render'
 import { join, level, original, selection, selectedArea, type Edit, type Point, type Format } from '../core/edit'
@@ -48,6 +49,13 @@ export const editDrawers = `
     ${['1:1','4:5','9:16','16:9','4:3','3:4','3:2','2:3'].map(r=>`<option>${r}</option>`).join('')}
   </select></label>
   ${button('crop','範囲指定')}${button('cut','切り抜く')}${button('scene','選択範囲を書き出す')}
+  ${button('measure','長さ測定')}
+  <section class="measureTools" hidden>
+    <small class="scaleStatus"></small>
+    ${number('calibration','１㎝の画素数')}
+    ${button('useScale','この二点を１㎝に設定')}
+    <strong class="lengthResult" role="status"></strong>
+  </section>
   ${button('undo','元に戻す')}
   <section class="seams" hidden>
     ${number('pair','継ぎ目')}${number('overlap','重なり幅')}${number('offset','上下差')}
@@ -90,7 +98,39 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     el('open-panel').hidden=true
     panels.forEach(name => { el(name+'-panel').hidden = true })
   }
+  const calibration=input('calibration')
+  let measured:[Point,Point]|undefined
+  let scan=0
+  function length() {
+    if (!measured) return 0
+    const [a,b]=measured
+    return Math.hypot(a.x-b.x,a.y-b.y)
+  }
+  function report() {
+    const px=length(), unit=Number(calibration.value)
+    el('lengthResult').textContent=!px?'二点を選択':(unit>0 && Number.isFinite(unit) ?
+      '約'+(px/unit).toFixed(2)+'㎝　':'')+px.toFixed(1)+'px'
+    ;(el('useScale') as HTMLButtonElement).disabled=!px
+  }
+  function manual() {
+    scan++
+    el('scaleStatus').textContent='手動設定'
+    report()
+  }
+  calibration.oninput=manual
+  bind('useScale',()=>{
+    calibration.value=length().toFixed(3)
+    manual()
+    measured=undefined
+    first=last=undefined
+    report()
+    draw()
+  })
   function cancel() {
+    scan++
+    measured=undefined
+    el('measureTools').hidden=true
+    el('measure').setAttribute('aria-pressed','false')
     mode = ''
     corners=undefined
     updateArea()
@@ -190,6 +230,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
   function setImage(value: Raster) {
     version++
     before = undefined
+    calibration.value=''
     image = value
     edit = original(image)
     cancel()
@@ -416,11 +457,40 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     draw()
   }
   for(const name of ['crop','level']) bind(name,()=>startSelection(name))
+  bind('measure',async()=>{
+    startSelection('measure')
+    if(mode!=='measure')return
+    message.textContent=''
+    el('measure').setAttribute('aria-pressed','true')
+    el('measureTools').hidden=false
+    report()
+    if(calibration.value)return
+    const request=++scan
+    el('scaleStatus').textContent='目盛りを検索中'
+    const pitch=await detectRuler(image).catch(()=>undefined)
+    if(request!==scan)return
+    if(pitch)calibration.value=(pitch*10).toFixed(2)
+    el('scaleStatus').textContent=pitch?'推定・一目盛り１㎜と仮定':'目盛り未検出・手動設定'
+    report()
+  })
   function pointer(e: PointerEvent) {
     if (!mode) return false
     const p={x:e.offsetX,y:e.offsetY}
     if (e.type==='pointercancel') { cancel(); draw(); return true }
-    if(mode==='crop'){
+    if(mode==='measure'){
+      if(e.type==='pointerup') {
+        const q=point(p)
+        if(q.x<0 || q.y<0 || q.x>edit.w || q.y>edit.h)return true
+        if(!first || measured) {
+          first=q
+          last=measured=undefined
+        } else {
+          last=q
+          measured=[first,q]
+        }
+        report()
+      } else if(first && !measured && e.type==='pointermove')last=point(p)
+    }else if(mode==='crop'){
       if(e.type==='pointerdown'){
         first=point(p)
         corners=undefined
@@ -474,8 +544,9 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
         const corners=[[0,0],[width,0],[0,height],[width,height]].map(([x,y])=>inverse.transformPoint({x,y}))
         const xs=corners.map(p=>p.x), ys=corners.map(p=>p.y)
         const left=Math.min(...xs), right=Math.max(...xs), top=Math.min(...ys), bottom=Math.max(...ys)
+        const margin=painter.prefetch ? Math.min(right-left,1024/scale) : 0
         for (const l of image.layers) {
-          if (l.x>=right || l.x+l.w<=left || l.y>=bottom || l.y+l.h<=top) continue
+          if (l.x>=right+margin || l.x+l.w<=left-margin || l.y>=bottom || l.y+l.h<=top) continue
           ctx.save()
           ctx.translate(l.x,l.y)
           ctx.scale(l.w/l.image.naturalWidth,l.h/l.image.naturalHeight)
@@ -510,6 +581,20 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
       ctx.lineWidth=1.5
       ctx.strokeRect(x,y,w,h)
     }
+    if (first && mode==='measure') {
+      const pos=(p:Point)=>({x:v.x+p.x*v.w/edit.w,y:v.y+p.y*v.h/edit.h})
+      const a=pos(first),b=pos(last??first)
+      ctx.beginPath()
+      ctx.moveTo(a.x,a.y)
+      ctx.lineTo(b.x,b.y)
+      for(const p of [a,b])ctx.rect(p.x-3,p.y-3,6,6)
+      ctx.strokeStyle='white'
+      ctx.lineWidth=4
+      ctx.stroke()
+      ctx.strokeStyle='#ac352a'
+      ctx.lineWidth=2
+      ctx.stroke()
+    }
     if (first && mode==='level') {
       ctx.strokeStyle='#cc3f1b'
       ctx.lineWidth=2
@@ -521,6 +606,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     ctx.restore()
   }
   function interruptSelection() {
+    if(mode==='measure')return
     first = last = undefined
     draw()
   }

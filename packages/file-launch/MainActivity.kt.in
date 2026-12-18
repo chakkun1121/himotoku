@@ -363,7 +363,7 @@ class MainActivity : TauriActivity() {
                                 val target = File(dir, UUID.randomUUID().toString().replace("-", ""))
                                 try {
                                     target.outputStream().use { output -> input.copyTo(output, buffer.size) }
-                                    send(meta.put("native", target.name).toString())
+                                    send(meta.put("native", target.name).put("size", target.length()).toString())
                                     send("file-end")
                                 } catch (e: Exception) {
                                     target.delete()

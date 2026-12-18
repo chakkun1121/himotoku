@@ -356,6 +356,18 @@ async function run() {
   })
   await (await selectLocal).setFiles({name:'test.png',mimeType:'image/png',buffer:Buffer.from(art,'base64')})
   await page.waitForFunction(()=>document.title.includes('test.png'))
+  await click('.imageInfo')
+  await shown('.image-details[open]')
+  assert.equal(await find('.image-details dd').first().evaluate(e=>getComputedStyle(e).writingMode),'horizontal-tb')
+  const details = await find('.image-details').textContent()
+  assert.match(details,/800 × 600 px/)
+  assert.match(details,/test.png/)
+  assert.match(details,/バイト/)
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('i')
+  await click('.image-details button')
+  assert.equal(await find('.image-details[open]').count(),0)
+  console.log('OK  横書きの画像情報とキーボード操作')
   await click('.editing')
   for(const [width,height] of [[375,812],[844,390],[900,520]]){
     await size(width,height)
@@ -365,6 +377,16 @@ async function run() {
       return innerWidth===w&&innerHeight===h&&canvas.width>0&&Math.abs(canvas.right-panel.left)<1
     },[width,height])
   }
+  await click('.measure')
+  const drawing=await find('main > canvas').first().boundingBox()
+  const mark=async()=>{
+    for(const x of [.4,.6]) await page.mouse.click(drawing.x+drawing.width*x,drawing.y+drawing.height*.5)
+  }
+  await mark()
+  await click('.useScale')
+  await mark()
+  assert.match(await find('.lengthResult').textContent(),/1\.00㎝/)
+  await click('.measure')
   await find('.ratio').selectOption('4:5')
   const box=await find('main > canvas').first().boundingBox()
   await page.mouse.move(box.x+box.width*.25,box.y+box.height*.2)

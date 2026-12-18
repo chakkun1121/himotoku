@@ -1,10 +1,11 @@
 export const nativeDocuments = new WeakMap<File,string>()
+export const nativeSizes = new WeakMap<File,number>()
 export const nativeFiles = new WeakMap<File,string>()
 
 export function receiveFiles(port: MessagePort) {
   return new Promise<File[]>((resolve, reject) => {
     const files: File[] = []
-    let info: { name: string, type: string, native?: string, document?:string } | undefined
+    let info: { name: string, type: string, native?: string, size?: number, document?:string } | undefined
     let chunks: BlobPart[] = []
     function fail() {
       port.close()
@@ -20,9 +21,13 @@ export function receiveFiles(port: MessagePort) {
           return resolve(files)
         }
         if (data === 'file-end' && info) {
-          const file=new File(chunks, info.name, {type: info.type})
+          const file=new File(chunks, info.name, {type: info.type, lastModified: 0})
           if(info.document) nativeDocuments.set(file,info.document)
-          if(info.native) nativeFiles.set(file,info.native)
+          if(info.native) {
+            nativeFiles.set(file,info.native)
+            // Native PNGs are represented by an empty File in the WebView.
+            if(info.size !== undefined) nativeSizes.set(file,info.size)
+          }
           files.push(file)
           chunks = []
           info = undefined

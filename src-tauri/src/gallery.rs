@@ -138,6 +138,44 @@ fn recent_paths(
     Ok(paths)
 }
 
+#[derive(serde::Serialize)]
+pub struct ImageInfo {
+    path: PathBuf,
+    size: u64,
+    modified: Option<u128>,
+    header: Vec<u8>,
+}
+
+#[tauri::command]
+pub async fn image_info(
+    state: State<'_, Gallery>,
+    source: crate::raster::Source,
+) -> Result<ImageInfo, String> {
+    use std::io::Read;
+    let path = path(&state, source.id, source.index)?;
+    tauri::async_runtime::spawn_blocking(move || -> std::io::Result<ImageInfo> {
+        let file = fs::File::open(&path)?;
+        let meta = file.metadata()?;
+        let modified = meta
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_millis());
+        // Keep the request bounded even for multi-gigabyte TIFFs.
+        let mut header = Vec::new();
+        file.take(128 * 1024).read_to_end(&mut header)?;
+        Ok(ImageInfo {
+            path,
+            size: meta.len(),
+            modified,
+            header,
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub fn remember_source(
     window: tauri::Window,
