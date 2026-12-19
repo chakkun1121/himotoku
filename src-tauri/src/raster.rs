@@ -202,6 +202,16 @@ pub fn reader(path: &Path) -> Result<ImageReader<std::io::BufReader<std::fs::Fil
     Ok(reader)
 }
 
+// Don't fill RAM with the beginning of a scan that cannot fit. Leave room
+// for WebKit, the decoder and transient pressure while the writer catches up.
+fn scan_budget(bytes: usize, available: usize) -> usize {
+    if bytes >= 512 << 20 && bytes.saturating_add(512 << 20) > available {
+        (available / 8).min(256 << 20)
+    } else {
+        available
+    }
+}
+
 // For conventional 8-bit RGB(A) scans, expose actual decoded scanline progress.
 // The image crate handles other color models, EXIF transforms and interlacing.
 fn scanlines(
@@ -257,7 +267,7 @@ fn scanlines(
     let preview_w = (w as u64 * preview_h as u64 / h as u64).clamp(1, 1600) as u32;
     let mut preview_y = 0u32;
     let mut strip = Vec::new();
-    let mut current_budget = budget;
+    let mut current_budget = scan_budget(bytes, budget);
     let mut next_check = 64usize << 20;
     let mut last = 0;
     for y in 1..=h {
@@ -308,7 +318,8 @@ fn scanlines(
             }
             let read = y as usize * pixels.len();
             if read >= next_check {
-                current_budget = Memory::current().budget(out.resident()).min(budget);
+                current_budget = scan_budget(bytes, Memory::current().budget(out.resident()))
+                    .min(current_budget);
                 next_check = read + (64 << 20);
             }
             out.push(pixels, current_budget)?;
@@ -516,6 +527,14 @@ pub async fn tile(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn oversized_png_starts_spilling_before_memory_pressure() {
+        let mib = 1usize << 20;
+        assert!(scan_budget(2048 * mib, 1024 * mib) <= 128 * mib);
+        assert_eq!(scan_budget(2048 * mib, 3072 * mib), 3072 * mib);
+        assert_eq!(scan_budget(2048 * mib, 0), 0);
+        assert_eq!(scan_budget(128 * mib, 200 * mib), 200 * mib);
+    }
     #[test]
     fn compressed_png_matches_memory_at_every_pixel() -> Result<(), String> {
         let dir = tempfile::tempdir().unwrap();

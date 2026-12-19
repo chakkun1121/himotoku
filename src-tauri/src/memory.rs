@@ -95,8 +95,11 @@ impl Memory {
                             .parse::<usize>()
                             .ok()
                     };
-                    if let (Some(limit), Some(used)) = (read("memory.max"), read("memory.current"))
-                    {
+                    let limit = read("memory.max")
+                        .into_iter()
+                        .chain(read("memory.high"))
+                        .min();
+                    if let (Some(limit), Some(used)) = (limit, read("memory.current")) {
                         total = total.min(limit);
                         available = available.min(limit.saturating_sub(used));
                     }
