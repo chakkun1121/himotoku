@@ -19,6 +19,7 @@ export class TilePainter {
   private budget = 0
   private ahead = new Map<string,{image:Raster,id:number,region:Region,distance:number}>()
   private warming = false
+  private largeScan = false
   private disposed = false
   private epoch=0
   private mobile=/Android|iPhone|iPad/.test(navigator.userAgent)
@@ -41,7 +42,7 @@ export class TilePainter {
     return true
   }
   get prefetch() { return this.budget>0 && !this.overview }
-  beginFrame() { this.visible.clear(); this.ahead.clear() }
+  beginFrame() { this.largeScan=false; this.visible.clear(); this.ahead.clear() }
 
   // Run one speculative request at a time, only after the visible queue
   // drains. Completion off screen must not cause a canvas repaint.
@@ -67,11 +68,14 @@ export class TilePainter {
   }
 
   endFrame(trim=false) {
-    const limit = trim ? 0 : Math.max(this.overview?6:this.mobile?16:48,this.visible.size+4,this.budget)
+    // Native tiles also have an IPC buffer and possibly a GPU backing store.
+    // Keep the visible set even when it exceeds the speculative cache budget.
+    const budget=this.largeScan?Math.min(this.budget,32):this.budget
+    const limit = trim ? 0 : Math.max(this.overview?6:this.mobile?16:this.largeScan?24:48,this.visible.size+4,budget)
     if (this.ahead.size) {
       const candidates=[...this.ahead].filter(([key])=>!this.visible.has(key))
       candidates.sort((a,b)=>a[1].distance-b[1].distance)
-      this.ahead=new Map(candidates.slice(0,Math.max(0,this.budget-this.visible.size)))
+      this.ahead=new Map(candidates.slice(0,Math.max(0,budget-this.visible.size)))
     }
     for (const [key,tile] of this.cache) {
       if (this.cache.size<=limit) break
@@ -112,12 +116,17 @@ export class TilePainter {
     // Joined pages can have different widths on every pass. Reallocating
     // a shared canvas for each one is especially costly in WebKit. For
     // unrotated pages snap both sides of every tile to common screen pixels.
-    const direct=joined && !matrix.b && !matrix.c && matrix.a>0 && matrix.d>0
+    // A single native scan can otherwise allocate a second canvas up to
+    // 64 MiB, repeatedly copied as tiles arrive during the initial resize.
+    const large=!!image.source && image.naturalWidth*image.naturalHeight>=128*1024*1024
+    this.largeScan ||= large
+    const direct=(joined || large) && !matrix.b && !matrix.c && matrix.a>0 && matrix.d>0
     const { x, y, step } = regions[0]
     const end = regions[regions.length-1]
     const w = (end.x-x)/step + end.w, h = (end.y-y)/step + end.h
     const buffer = direct ? ctx : this.buffer.getContext('2d')!
     if (direct) {
+      if (this.buffer.width) this.buffer.width=0
       ctx.save()
       ctx.resetTransform()
     } else {
@@ -168,7 +177,7 @@ export class TilePainter {
         put(old.pixels,(left-p.x)/p.step,(top-p.y)/p.step,width/p.step,height/p.step,
           left,top,left+width,top+height)
       }
-      if (this.pending.size < (this.overview?1:this.mobile?2:5) && !this.pending.has(key) && !this.failed.has(key)) {
+      if (this.pending.size < (this.overview?1:this.mobile||large?2:5) && !this.pending.has(key) && !this.failed.has(key)) {
         const epoch=this.epoch
         this.pending.add(key)
         image.tile(r).then(result => {

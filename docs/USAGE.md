@@ -126,7 +126,19 @@ WEBKIT_DISABLE_DMABUF_RENDERER=1 himotoku 'https://emuseum.nich.go.jp/iiifapi/10
 systemd-run --user --scope -p CPUQuota=150% env WEBKIT_DISABLE_DMABUF_RENDERER=1 himotoku
 ```
 
+## Linux で表示直後に WebKit が終了するとき
+
+同じファイルを同じウィンドウサイズで開き、通常起動と比べます。次の例では WebKit のハードウェア合成と DMA-BUF 描画を止め、Mesa を使用する場合はソフトウェア描画を指定します。起動するプロセスだけに適用されます。通常版では `himotoku-beta` を `himotoku` に置き換えてください。
+
+```sh
+WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 LIBGL_ALWAYS_SOFTWARE=1 himotoku-beta "$HOME/1.png"
+```
+
+この方法で安定する場合は GPU・ドライバー・WebKit の描画経路が原因の候補です。描画時のメモリ使用量も変わるため、この結果だけでハードウェアの故障とは判断できません。起動後に描画が重くなることがあります。
+
 ## Linux で異常終了したときのログ
+
+「軽量描画で再読み込み」は、そのウィンドウの WebKit のハードウェアアクセラレーションを無効にして再試行します。未保存の編集内容は復元できません。再起動すると元の描画設定に戻ります。
 
 ベータ版を端末から次のように起動すると、標準出力とエラー出力をホームフォルダーに日時付きで保存できます。通常版の場合は `himotoku-beta` を `himotoku` に置き換えてください。
 
@@ -134,12 +146,12 @@ systemd-run --user --scope -p CPUQuota=150% env WEBKIT_DISABLE_DMABUF_RENDERER=1
 himotoku-beta 2>&1 | tee "$HOME/himotoku-beta-$(date +%Y%m%d-%H%M%S).log"
 ```
 
-`WebKit ExceededMemoryLimit` は表示プロセスのメモリ上限超過を示します。`WebKit Crashed` だけでは原因を特定できません。OS がアプリ全体を終了した場合など、アプリ側に記録が残らないこともあります。
+`WebKit ExceededMemoryLimit` は表示プロセスのメモリ上限超過を示します。`WebKit Crashed` だけでは原因を特定できません。Linux では取得できる場合、起動または前回の異常終了からの cgroup の `oom_kill` カウンターの変化を記録します。増加していても対象が WebKit とは限りません。変化がなくても systemd-oomd や GPU ドライバー、WebKit 自体の問題は残ります。OS がアプリ全体を終了した場合など、アプリ側に記録が残らないこともあります。
 
 systemd を使っている場合は、落ちた端末で次のコマンドを実行し、発生時刻付近の記録を確認してください。再起動前の記録は `-b` を `-b -1` に変更して調べます。
 
 ```sh
-journalctl -b --no-pager | grep -Ei 'himotoku|WebKitWebProcess|oom-kill|out of memory|killed process|segfault' | tail -50
+journalctl -b --no-pager | grep -Ei 'himotoku|WebKitWebProces|oom-kill|systemd-oomd|out of memory|killed process|segfault|gpu hang|gpu reset|amdgpu|NVRM: Xid' | tail -50
 ```
 
 ログを共有する際は、ユーザー名、ファイルのパス、URL などを伏せてください。

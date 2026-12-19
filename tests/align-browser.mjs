@@ -150,6 +150,42 @@ export async function testAlignment(page) {
       return {solid,indices:[...new Set(reads)],stable:count===reads.length}
     })
     assert.deepEqual(stitched,{solid:true,indices:[0,1,2],stable:true})
+    const huge=await page.evaluate(async()=>{
+      const {TilePainter}=await import('/packages/ui/tiles.ts')
+      const canvas=document.createElement('canvas')
+      canvas.width=1280
+      canvas.height=720
+      const ctx=canvas.getContext('2d')
+      const painter=new TilePainter(()=>{},()=>{})
+      let pending=0,peak=0
+      const image={source:{id:6,index:0},naturalWidth:245281,naturalHeight:7327,async tile(r){
+        peak=Math.max(peak,++pending)
+        await Promise.resolve()
+        const tile=document.createElement('canvas')
+        tile.width=r.w
+        tile.height=r.h
+        tile.getContext('2d').fillRect(0,0,r.w,r.h)
+        pending--
+        return tile
+      }}
+      painter.setBudget(160)
+      const scale=canvas.height/image.naturalHeight
+      for(let n=0;n<30;n++){
+        ctx.setTransform(scale,0,0,scale,canvas.width-scale*image.naturalWidth,0)
+        painter.beginFrame()
+        painter.paint(ctx,image)
+        painter.endFrame()
+        if(painter.ready)break
+        await new Promise(requestAnimationFrame)
+      }
+      const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data
+      const solid=pixels.every((v,i)=>i%4!==3||v===255)
+      const direct=painter.buffer.width===0
+      painter.dispose()
+      return {solid,direct,peak}
+    })
+    assert.deepEqual(huge,{solid:true,direct:true,peak:2})
+    console.log('OK  超大型の単体画像を中間キャンバスなしで描画・転送は同時二枚まで')
     const warm=await page.evaluate(async()=>{
       const {TilePainter}=await import('/packages/ui/tiles.ts')
       const ctx=document.createElement('canvas').getContext('2d')
