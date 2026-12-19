@@ -106,14 +106,16 @@ v0.3.0 から ARM64 にも対応し、 CPU ごとに `himotoku-windows-x64-setup
 
 [最新版の x64 インストーラー](https://github.com/chakkun1121/himotoku/releases/latest/download/himotoku-windows-x64-setup.exe) を実行すると現在のユーザー用にインストールされます。Windows のコード署名証明書は付いていません。起動はスタートメニューから行えます。
 
-WinGet 版はポータブル形式です。WinGet が `himotoku` コマンドを登録し、必要に応じてユーザーの PATH を更新します。Windows Terminal を開き直して次のように確認できます。
+v0.5.0 までの WinGet 版はポータブル形式で、ショートカットや画像の関連付けは登録されません。次の通常版からは WinGet も上記と同じセットアップ版を使用します。旧ポータブル版から移行するときは、先に `winget uninstall --id chakkun1121.himotoku -e` で旧版を削除してください。
+
+新しい WinGet 版ではデスクトップとスタートメニューにショートカットが作成されます。JPEG、PNG、WebP、GIF、TIFF の「プログラムから開く」に追加され、既定のアプリは変わりません。ユーザーの PATH にも登録されます。Windows Terminal を開き直して次のように確認できます。
 
 ```powershell
 Get-Command himotoku
 himotoku "C:\画像\第一巻.png"
 ```
 
-v0.3.0 から共通の WinGet マニフェストで x64 と ARM64 を自動選択します。画像の関連付けやスタートメニューへの登録が必要なら上記インストーラーを選んでください。両方の導入は不要です。
+v0.3.0 から共通の WinGet マニフェストで x64 と ARM64 を自動選択します。両方の導入は不要です。
 
 WinGet の公式カタログで `winget search --id chakkun1121.himotoku -e --source winget` に表示されるようになったら、以下でインストール・更新できます。
 

@@ -267,8 +267,8 @@ jobs:
           manifest=$(unzip -p packages/himotoku-winget.zip chakkun1121.himotoku.installer.yaml)
           for arch in x64 arm64; do
             test -s "packages/himotoku-windows-$arch-setup.exe"
-            installer="himotoku-windows-$arch.exe"
-            node scripts/windows-arch.mjs "packages/$installer" "$arch"
+            installer="himotoku-windows-$arch-setup.exe"
+            node scripts/windows-arch.mjs "packages/himotoku-windows-$arch.exe" "$arch"
             digest=$(sha256sum "packages/$installer" | cut -d' ' -f1)
             entry=$(grep -A2 -Fx "  - Architecture: $arch" <<< "$manifest")
             grep -Fqx "    InstallerUrl: https://github.com/$GITHUB_REPOSITORY/releases/download/v$version/$installer" <<< "$entry"

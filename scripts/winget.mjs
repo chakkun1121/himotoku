@@ -8,9 +8,11 @@ if (!/^\d+\.\d+\.\d+$/.test(version)) throw Error('Invalid version')
 const id = 'chakkun1121.himotoku'
 const home = 'https://github.com/chakkun1121/himotoku'
 const installers = ['x64', 'arm64'].flatMap(arch => {
-  const name = 'himotoku-windows-' + arch + '.exe'
+  const base = 'himotoku-windows-' + arch
+  verifyMachine(readFileSync(join('artifacts', base + '.exe')), arch)
+  const name = base + '-setup.exe'
   const bytes = readFileSync(join('artifacts', name))
-  verifyMachine(bytes, arch)
+  if (bytes.length < 64 || bytes.toString('ascii', 0, 2) !== 'MZ') throw Error('Invalid installer ' + name)
   return [
     '  - Architecture: ' + arch,
     '    InstallerUrl: ' + home + '/releases/download/v' + version + '/' + name,
@@ -35,6 +37,10 @@ manifest('defaultLocale', '.locale.ja-JP', [
   'Moniker: himotoku', 'ReleaseNotesUrl: ' + home + '/releases/tag/v' + version
 ])
 manifest('installer', '.installer', [
-  'InstallerType: portable', 'UpgradeBehavior: uninstallPrevious', 'Commands:', '  - himotoku',
+  'InstallerType: nullsoft', 'Scope: user', 'UpgradeBehavior: install',
+  'InstallerSwitches:', '  Silent: /S', '  SilentWithProgress: /S',
+  'FileExtensions:', ...JSON.parse(readFileSync(new URL('../src-tauri/tauri.conf.json', import.meta.url)))
+    .bundle.fileAssociations.flatMap(({ext}) => ext.map(value => '  - ' + value)),
+  'Commands:', '  - himotoku',
   'Installers:', ...installers
 ])

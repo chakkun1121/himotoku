@@ -34,6 +34,14 @@ if (!$PortableOnly) {
   $exe = $setup[0]
   Copy-Item $exe.FullName "artifacts/himotoku-windows-$Arch-setup.exe"
   # NSIS itself can be x86. Check the installed payload, not the bootstrapper.
+  function ReadUserPath {
+    [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment').GetValue('Path',$null,'DoNotExpandEnvironmentNames')
+  }
+  function ReadPngDefault {
+    [Microsoft.Win32.Registry]::GetValue('HKEY_CURRENT_USER\Software\Classes\.png','','')
+  }
+  $before = ReadUserPath
+  $png = ReadPngDefault
   $result = Start-Process -FilePath $exe.FullName -ArgumentList '/S' -Wait -PassThru
   if ($result.ExitCode -ne 0) { throw "NSIS failed: $($result.ExitCode)" }
   $app = Join-Path $env:LOCALAPPDATA 'himotoku/himotoku.exe'
@@ -41,4 +49,12 @@ if (!$PortableOnly) {
     throw "Unexpected installed version: $((Get-Item $app).VersionInfo.ProductVersion)"
   }
   node scripts/windows-arch.mjs $binary $Arch $app
+  ./scripts/windows-shell.ps1
+  if ([string](ReadPngDefault) -ne [string]$png) { throw 'PNG default changed' }
+  $uninstaller = Join-Path (Split-Path $app) 'uninstall.exe'
+  $result = Start-Process -FilePath $uninstaller -ArgumentList '/S' -Wait -PassThru
+  if ($result.ExitCode -ne 0) { throw "Uninstall failed: $($result.ExitCode)" }
+  ./scripts/windows-shell.ps1 -Removed
+  if ((ReadUserPath) -cne $before) { throw 'User PATH was not restored' }
+  if ([string](ReadPngDefault) -ne [string]$png) { throw 'PNG default changed on removal' }
 }

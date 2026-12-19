@@ -1,0 +1,12 @@
+{
+  "bundle": {
+    "fileAssociations": [],
+    "resources": { "windows/user-path.ps1": "user-path.ps1" },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerHooks": "./windows/hooks.nsh"
+      }
+    }
+  }
+}
