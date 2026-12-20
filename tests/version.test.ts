@@ -94,8 +94,8 @@ test('Android の Gradle キャッシュを Rust のロックファイルから�
   expect(gradle?.with?.key).not.toContain('Cargo.lock')
   expect(gradle?.with?.['restore-keys']).toBe('gradle-android-v1-')
   for (const name of ['beta','release','check-android']) {
-    const workflow = yaml('workflows/'+name) as {jobs:Record<string,{steps:Step[]}>}
-    expect(Object.values(workflow.jobs).flatMap(job=>job.steps).map(step=>step.uses))
+    const workflow = yaml('workflows/'+name) as {jobs:Record<string,{steps?:Step[]}>}
+    expect(Object.values(workflow.jobs).flatMap(job=>job.steps??[]).map(step=>step.uses))
       .toContain('./.github/actions/android-cache')
   }
 })
@@ -162,5 +162,21 @@ test('macOS は版番号の書き換え前にホストと両 CPU の依存物を
     expect(index).toBeLessThan(steps.findIndex(step=>step.run?.includes('scripts/version.mjs')))
     expect(steps[index].if).toBe("matrix.platform == 'macos-universal'")
     expect(steps.find(step=>step.uses?.startsWith('actions/cache'))?.if).toContain("matrix.platform != 'macos-universal'")
+  }
+})
+
+test('WinGet 公式カタログへの提出は正式版公開後に限り、鍵とトークンを別ステップに分ける', () => {
+  const read = (name:string) => readFileSync('.github/workflows/'+name+'.yml','utf8')
+  const release = Bun.YAML.parse(read('release')) as {jobs:Record<string,{needs:string[],uses:string}>}
+  const submit = release.jobs['submit-winget']
+  expect(submit.needs).toContain('release')
+  expect(submit.uses).toBe('./.github/workflows/winget-submit.yml')
+  expect(read('beta')).not.toContain('winget-submit.yml')
+  const config = Bun.YAML.parse(read('winget-submit')) as { jobs:{submit:{if:string, steps:{env?:Record<string,string>,run?:string}[]}} }
+  const job = config.jobs.submit
+  expect(job.if).toContain("github.ref == 'refs/heads/main'")
+  for (const [secret, stage] of [['WINGET_DEPLOY_KEY','push'], ['WINGET_PR_TOKEN','submit']]) {
+    expect(job.steps.filter(step=>JSON.stringify(step.env??{}).includes(secret)).map(step=>step.run))
+      .toEqual(['scripts/winget-submit.sh '+stage])
   }
 })

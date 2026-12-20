@@ -161,6 +161,7 @@ jobs:
       - name: Test and build PWA for Pages
         run: |
           bun test
+          python3 tests/winget-submit.py
           bun run build:pwa
           test -s dist/sw.js
           test -s dist/app/index.html
@@ -321,3 +322,14 @@ jobs:
               echo "::error::$(tail -1 "$RUNNER_TEMP/release.log")"
               exit 1
             }
+
+  submit-winget:
+    needs: [release, tag]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/winget-submit.yml
+    with:
+      version: ${{ needs.tag.outputs.version }}
+    secrets:
+      WINGET_DEPLOY_KEY: ${{ secrets.WINGET_DEPLOY_KEY }}
+      WINGET_PR_TOKEN: ${{ secrets.WINGET_PR_TOKEN }}

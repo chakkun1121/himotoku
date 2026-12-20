@@ -113,3 +113,14 @@ JDK、Android SDK・NDK、Python 3.9 以降、Rustup を用意し、`JAVA_HOME`�
 `bun run build:pwa` はビューワーを Vite で、トップ・ダウンロード・手引きを Astro で生成し、配信用の `dist/` にまとめます。手引きは `site/pages/help/` に Markdown を追加します。`view.md` をひな形にし、ファイル名を記事の URL、`title` を見出し、`description` を目次の説明、`order` を表示順に使います。目次とオフライン用のキャッシュには自動で加わります。
 
 日本語の組版は姉妹サイト「紐解く絵巻物」の `global.css` と `ja.css`、初回の演出は `OpeningScroll.astro` を移植しています。移植元は `0f56f4c0` です。両リポジトリは独立してビルドできます。作例は `docs/screenshots/` で README と共用し、`site/components/Example.astro` と README に所蔵先と画像の出典を明記します。
+
+## WinGet 公式カタログへの提出
+
+正式版の公開が成功すると、`release.yml` が `winget-submit.yml` を呼び出します。公開された通常版の ZIP から YAML を3つ取り出し、x64 と ARM64 のセットアップ版の URL と SHA-256 を検査します。フォークの `himotoku-<版番号>` ブランチに追加し、Microsoft の `winget-pkgs` に PR を作ります。ベータ版と旧ポータブル版は提出しません。
+
+- `WINGET_DEPLOY_KEY` はフォークに書き込める SSH 秘密鍵です。
+- `WINGET_PR_TOKEN` は PR 確認・作成用の GitHub トークンです。有効期限前に更新します。
+
+どちらも `chakkun1121/himotoku` の Actions Secrets に置きます。期限切れなどで失敗した場合は、Actions の「Submit stable WinGet manifest」を `main` で選び、最新正式版の番号を先頭の v を除いて指定します。既存ブランチの内容が異なる場合は処理が止まります。閉じた PR も含め、同じブランチの PR を重複作成しません。提出後は Microsoft の検証結果を確認してください。初回の CLA 同意を求められた場合は本人が行います。
+
+`python3 tests/winget-submit.py` で外部へ送信せずに模擬リポジトリと模擬 API を使って確認できます。

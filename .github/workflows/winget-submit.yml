@@ -1,0 +1,49 @@
+name: Submit stable WinGet manifest
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+    secrets:
+      WINGET_DEPLOY_KEY:
+        required: true
+      WINGET_PR_TOKEN:
+        required: true
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published stable version without v
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: himotoku-winget-submit
+  queue: max
+jobs:
+  submit:
+    if: github.repository == 'chakkun1121/himotoku' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check the published release and prepare the manifest commit
+        id: prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/winget-submit.sh prepare
+      - name: Push only the version branch to the fork
+        if: steps.prepare.outputs.ready == 'true'
+        env:
+          WINGET_DEPLOY_KEY: ${{ secrets.WINGET_DEPLOY_KEY }}
+        run: scripts/winget-submit.sh push
+      - name: Submit the pull request to Microsoft
+        if: steps.prepare.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.WINGET_PR_TOKEN }}
+        run: scripts/winget-submit.sh submit
