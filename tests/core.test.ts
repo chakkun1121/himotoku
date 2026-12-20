@@ -189,3 +189,15 @@ test('切り取り枠の辺と角をつかみ、切り抜き後の原寸座標�
   expect(resize(-1,0,-800,0,'4:5')).toEqual({...box,x:30,y:58,w:260,h:325})
   expect(resize(1,1,-800,-800,'4:5')).toEqual({...box,w:4,h:5})
 })
+
+test('右の二枚を基準にして、左の全画像を同じ量だけ動かす',()=>{
+  const pages=[100,120,150,80,95].map((naturalWidth,i)=>({naturalWidth,naturalHeight:i===1?50:100}))
+  const positions=(overlap:number,dy:number)=>{
+    const {layers}=join(pages,[[10,-3],[overlap,dy],[12,5],[7,-1]])
+    return layers!.map(l=>[l.x-layers![0].x,l.y-layers![0].y])
+  }
+  for(const [dx,dy] of [[-15,4],[7,-9]]){
+    const old=positions(5,0)
+    expect(positions(5+dx,dy)).toEqual(old.map(([x,y],i)=>i<2?[x,y]:[x+dx,y+dy]))
+  }
+})

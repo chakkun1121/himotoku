@@ -73,45 +73,43 @@ pub async fn sizes(
         .collect()
 }
 
-fn bounds(img: &impl GenericImageView<Pixel = image::Rgba<u8>>) -> Result<Edit, String> {
-    let (w, h) = img.dimensions();
-    let mut x0 = w;
-    let mut x1 = 0;
-    let mut y0 = h;
-    let mut y1 = 0;
-    for y in 0..h {
-        for x in 0..w {
-            if x >= x0 && x < x1 && y >= y0 && y < y1 {
-                continue;
-            }
-            let [r, g, b, a] = img.get_pixel(x, y).0;
-            if a > 16 && r.max(g).max(b) > 20 && r.min(g).min(b) < 235 {
-                x0 = x0.min(x);
-                x1 = x1.max(x + 1);
-                y0 = y0.min(y);
-                y1 = y1.max(y + 1);
-            }
-        }
-    }
-    if x1 <= x0 {
-        return Err("余白を判別できません".into());
-    }
-    Ok(Edit {
-        x: x0,
-        y: y0,
-        w: x1 - x0,
-        h: y1 - y0,
-        angle: 0.0,
-    })
-}
+mod background;
 
 #[tauri::command]
 pub async fn auto_trim(
     gallery: State<'_, Gallery>,
     cache: State<'_, Cache>,
-    source: Source,
+    layers: Vec<Layer>,
 ) -> Result<Edit, String> {
-    cache.load(&gallery, source)?.read(|view| bounds(view))?
+    let mut size = (0, 0);
+    for layer in &layers {
+        size.0 = size
+            .0
+            .max(layer.x.checked_add(layer.w).ok_or("幅が不正です")?);
+        size.1 = size
+            .1
+            .max(layer.y.checked_add(layer.h).ok_or("高さが不正です")?);
+    }
+    let (w, h) = size;
+    if w == 0 || h == 0 {
+        return Err("画像がありません".into());
+    }
+    let step = ((w as f64 * h as f64 / 1_000_000.).sqrt())
+        .max(w.max(h) as f64 / 8192.)
+        .max(1.);
+    let mut sample = RgbaImage::new(
+        (w as f64 / step).ceil() as u32,
+        (h as f64 / step).ceil() as u32,
+    );
+    for l in layers {
+        let image = cache.load(&gallery, l.source)?;
+        if let raster::Pixels::Large { small, .. } = image.as_ref() {
+            background::sample(&mut sample, small, &l, size);
+        } else {
+            image.read(|src| background::sample(&mut sample, src, &l, size))?;
+        }
+    }
+    background::bounds(&sample, w, h)
 }
 
 fn paint_layer(
@@ -371,7 +369,7 @@ mod tests {
             }
         }
         let src = DynamicImage::ImageRgba8(img);
-        let e = bounds(&src)?;
+        let e = background::bounds(&src.to_rgba8(), 7, 5)?;
         assert_eq!((e.x, e.y, e.w, e.h), (1, 1, 5, 3));
         let mut dest = RgbaImage::new(e.w, e.h);
         paint_layer(

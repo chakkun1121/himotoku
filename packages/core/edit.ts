@@ -23,14 +23,14 @@ export function join(images: Raster[], seams: [number,number][] = []): Raster {
   const layers = images.map((image, i) => {
     const w = Math.max(1, Math.round(image.naturalWidth * h / image.naturalHeight))
     const [overlap, dy] = seams[i-1] ?? [0,0]
-    width += w - Math.min(w-1, Math.max(0, overlap))
+    width += w - Math.min(w-1, overlap)
     y += dy
     min = Math.min(min, y)
     max = Math.max(max, y+h)
     return { image, x: -width, y, w, h }
   })
   for (const layer of layers) { layer.x += width; layer.y -= min }
-  return { naturalWidth: width, naturalHeight: max-min, layers, seams }
+  return { naturalWidth: width, naturalHeight: max-min, layers, seams: images.slice(1).map((_,i)=>seams[i]??[0,0]) }
 }
 
 export function selection(edit: Edit, a: Point, b: Point): Edit {

@@ -95,11 +95,11 @@ export class Viewport {
   get progress() { return this.isScroll && this.range ? this.offset / this.range : 0 }
   get x() {
     if (!this.isScroll) return (this.width - this.w) / 2 + this.offset
-    return this.range ? this.offset - this.range : (this.width - this.w) / 2
+    return this.range ? this.offset - this.range : (this.width - this.w) / 2 + this.offset
   }
   get y() {
     if (!this.isScroll) return (this.height - this.h) / 2 + this.top
-    return this.h <= this.height ? (this.height - this.h) / 2 : this.top
+    return this.h <= this.height ? (this.height - this.h) / 2 + this.top : this.top
   }
 
   move(dx: number, dy = 0) {

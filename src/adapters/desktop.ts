@@ -9,6 +9,11 @@ import { listen } from '@tauri-apps/api/event'
 import { Gallery, type AlignmentOptions, type OpenedImage, type BackendAdapter } from '../../packages/core'
 import { BrowserFallbackAdapter } from './browser'
 
+function sceneLayers(image:Raster){
+  return (image.layers ?? [{image,...original(image)}]).map(({image,x,y,w,h})=>
+    ({source:image.source,x,y,w,h}))
+}
+
 type Listing = { id: number, names: string[] }
 
 export class TauriDesktopAdapter extends BrowserFallbackAdapter {
@@ -74,11 +79,10 @@ export class TauriDesktopAdapter extends BrowserFallbackAdapter {
     }
   }
 
-  trim(image: Raster) { return invoke<Edit>('auto_trim',{source:image.source}) }
+  trim(image: Raster) { return invoke<Edit>('auto_trim',{layers:sceneLayers(image)}) }
 
   save(image: Raster, edit: Edit, format: Format, quality: number) {
-    const layers = (image.layers ?? [{image,...original(image)}]).map(({image,x,y,w,h}) =>
-      ({source:image.source,x,y,w,h}))
+    const layers=sceneLayers(image)
     return invoke<boolean>('export_scene',{layers, edit, format, quality})
   }
 

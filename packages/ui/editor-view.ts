@@ -1,3 +1,4 @@
+import { seamTools } from './seam-tool'
 import { ratioPicker } from './ratio-picker'
 import { button, slider, textBox } from './controls'
 
@@ -45,6 +46,11 @@ export const editDrawers = `
   </section>
   <section class="cropTools" hidden>
   ${button('trim','自動余白除去')}${ratioPicker}
+  <section class="detected" hidden>
+    <small>作品の傾きと選択枠を確認</small>
+    ${textBox('cropDegrees','角度')}${slider('cropAngle','長方形の傾き補正',-45,45,.01,0)}
+    ${button('cropReset','検出前に戻す')}
+  </section>
   </section>
   <section class="measureTools" hidden>
     <small class="scaleStatus"></small>
@@ -53,11 +59,7 @@ export const editDrawers = `
     <strong class="lengthResult" role="status"></strong>
   </section>
   <button class="undo" hidden><span>元に戻す</span></button>
-  <button class="seamToggle" hidden><span>継ぎ目</span></button>
-  <section class="seams" hidden>
-    ${textBox('pair','継ぎ目')}${textBox('overlap','重なり幅')}${textBox('offset','上下差')}
-    ${button('adjust','補正適用')}
-  </section>
+  ${seamTools}
 </aside>
 <aside class="drawer saving-panel" hidden>
   ${button('format','PNG')}<button class="pc-only tiff-save" hidden><span>TIFF 保存</span></button><label class="quality-control" hidden>品質<span class="quality-value"></span>${slider('quality','品質',1,100,1,92)}</label>

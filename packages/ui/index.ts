@@ -648,6 +648,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       if(key==='e')return once(()=>{if(!fullscreen)setTools(true);click('editing')})
       if(view.isScroll && (key==='b'||key==='Shift+b'))return once(()=>click(key==='b'?'mark':'restore'))
     }else if(!get('.adjustments-panel').hidden){
+      if(editor.seamKey(key)){e.preventDefault();stop();return}
       if(key==='Enter'&&!get('.cut').hidden)return once(()=>click('cut'))
       if(key==='g'&&!get('.levelTools').hidden)return once(()=>click('grid'))
       if(key==='c'||key==='r'||key==='m')return once(()=>click(key==='c'?'crop':key==='r'?'level':'measure'))

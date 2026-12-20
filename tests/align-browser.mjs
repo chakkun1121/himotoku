@@ -43,6 +43,13 @@ export async function testAlignment(page) {
             'IFD1:ThumbnailImage':'(Binary data 123 bytes, use -b option to extract)'
           }
         },
+        saveOnApply:true,
+        async save(image,area){
+          const first=image.layers[0]
+          calls.saved={area,positions:image.layers.map(l=>[l.x-first.x,l.y-first.y])}
+          return true
+        },
+        async trim(){return {x:60,y:12,w:4000,h:200,angle:-2.25}},
         async join(_,options) {
           if (options) {
             calls.started++
@@ -123,6 +130,70 @@ export async function testAlignment(page) {
     await page.waitForFunction(()=>document.querySelector('.image-details').textContent.includes('/画像/3.jpg'))
     await click('.image-details button')
     console.log('OK  タグ1200件・Shift-JISとUTF-8の切替・値検索・連結元の画像情報')
+    await click('.editing')
+    await click('.seamToggle')
+    await click('.pairLeft')
+    assert.equal(await page.locator('.pair').inputValue(),'2')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Shift+ArrowUp')
+    assert.equal(await page.locator('.overlap').inputValue(),'1')
+    assert.equal(await page.locator('.offset').inputValue(),'-10')
+    await click('.pairReset')
+    const rect=await page.locator('main > canvas').first().boundingBox()
+    const x=rect.x+rect.width*.25,y=rect.y+rect.height*.45
+    await page.mouse.move(x,y)
+    await page.mouse.down()
+    await page.mouse.move(x+20,y)
+    await page.mouse.up()
+    assert.ok(Number(await page.locator('.overlap').inputValue())>0)
+    await click('.pairReset')
+    await page.keyboard.press('Shift+ArrowRight')
+    await page.keyboard.press('ArrowDown')
+    await click('.cut')
+    await click('.saveEdit')
+    await click('.all')
+    const saved=await page.evaluate(()=>calls.saved)
+    assert.deepEqual(saved.positions,Array.from({length:18},(_,i)=>i<2?[i===0?0:-256,0]:[-256*i+10,1]))
+    assert.deepEqual(saved.area,{x:0,y:0,w:4598,h:257,angle:0})
+    await click('.editing')
+    await click('.crop')
+    await click('.trim')
+    await page.locator('.cropDegrees').waitFor({state:'visible'})
+    assert.equal(await page.locator('.cropDegrees').inputValue(),'-2.25')
+    await page.keyboard.press('Escape')
+    assert.equal(await page.locator('.cut').isDisabled(),true)
+    await click('.trim')
+    await click('.cut')
+    await click('.saveEdit')
+    await click('.all')
+    assert.deepEqual(await page.evaluate(()=>calls.saved.area),{x:60,y:12,w:4000,h:200,angle:-2.25})
+    console.log('OK  継ぎ目の選択・ドラッグ・キー微調整・左側一括移動・検出枠の取消と保存')
+    const stationary=await page.evaluate(async()=>{
+      const {seamTool,seamTools}=await import('/packages/ui/seam-tool.ts')
+      const {join,original}=await import('/packages/core/edit.ts')
+      const {Viewport}=await import('/packages/core/index.ts')
+      const root=document.createElement('div')
+      root.innerHTML=seamTools
+      const pages=Array.from({length:3},()=>({naturalWidth:300,naturalHeight:200}))
+      for(const zoom of [.25,1,2.5]){
+        let image=join(pages),edit=original(image)
+        const v=new Viewport(900,400,4.5,0)
+        v.zoom=zoom
+        const tool=seamTool(root,()=>({image,edit,v}),(i,e)=>{image=i;edit=e},()=>{})
+        tool.start()
+        const positions=()=>image.layers.map(l=>[v.x+l.x*v.w/edit.w,v.y+l.y*v.h/edit.h])
+        const old=positions()
+        tool.key('Shift+ArrowRight')
+        tool.key('ArrowUp')
+        const moved=positions()
+        for(let i=0;i<3;i++){
+          const dx=moved[i][0]-old[i][0],dy=moved[i][1]-old[i][1]
+          if(Math.abs(dx-(i?20*zoom:0))>.001 || Math.abs(dy+(i?2*zoom:0))>.001)return false
+        }
+      }
+      return true
+    })
+    assert.ok(stationary,'fixed right side at low, normal and high zoom')
     const thumbnails=await page.evaluate(async()=>{
       const {recent}=await import('/packages/ui/recent.ts')
       const root=document.querySelector('main').cloneNode(true)
