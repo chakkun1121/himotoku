@@ -1,7 +1,7 @@
 import { ratioPicker } from './ratio-picker'
 import { button, slider, textBox } from './controls'
 
-export const editTools = button('combine','連結')+button('editing','編集モード')+button('adjustments','編集道具')+button('confirmEdit','適用')+button('saveEdit','保存')+button('cancelEdit','キャンセル')+button('saving','保存')+button('printing','印刷')
+export const editTools = button('combine','連結')+button('editing','編集モード')+button('adjustments','編集道具')+button('cut','確定')+button('confirmEdit','適用')+button('saveEdit','保存')+button('cancelEdit','キャンセル')+button('saving','保存')+button('printing','印刷')
 export const editDrawers = `
 <aside class="drawer open-panel" aria-label="開く" hidden>
   ${button('local-file','ローカルファイル')}
@@ -45,7 +45,6 @@ export const editDrawers = `
   </section>
   <section class="cropTools" hidden>
   ${button('trim','自動余白除去')}${ratioPicker}
-  ${button('cut','切り抜く')}
   </section>
   <section class="measureTools" hidden>
     <small class="scaleStatus"></small>
@@ -61,7 +60,7 @@ export const editDrawers = `
   </section>
 </aside>
 <aside class="drawer saving-panel" hidden>
-  ${button('format','PNG')}<button class="pc-only tiff-save" hidden><span>TIFF 保存</span></button><label>品質${slider('quality','品質',1,100,1,92)}</label>
+  ${button('format','PNG')}<button class="pc-only tiff-save" hidden><span>TIFF 保存</span></button><label class="quality-control" hidden>品質<span class="quality-value"></span>${slider('quality','品質',1,100,1,92)}</label>
   <button class="scene" hidden><span>選択範囲を書き出す</span></button>
   ${button('all','全体保存')}${button('visible','表示範囲')}${button('backEdit','編集に戻る')}
 </aside>`

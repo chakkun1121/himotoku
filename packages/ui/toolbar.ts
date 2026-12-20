@@ -6,7 +6,7 @@ import type { BackendAdapter } from '../core'
 
 const icons = {
   imageInfo: Info, fullscreen: Maximize, open: FolderOpen, next: ChevronLeft, prev: ChevronRight, reset: Scan, combine: GalleryHorizontal,
-  confirmEdit: Check, saveEdit: Save, cancelEdit: X, editing: Pencil, adjustments: SlidersVertical, saving: Save, printing: Printer, settings: Settings, theme: Moon,
+  cut: Check, confirmEdit: Check, saveEdit: Save, cancelEdit: X, editing: Pencil, adjustments: SlidersVertical, saving: Save, printing: Printer, settings: Settings, theme: Moon,
   help: CircleHelp, close: X, maximize: Square, minimize: Minus
 }
 

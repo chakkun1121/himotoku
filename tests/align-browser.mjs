@@ -58,6 +58,15 @@ export async function testAlignment(page) {
     const click=selector=>page.locator(selector).click()
     await click('.next')
     await page.waitForFunction(()=>!document.querySelector('.prev').disabled)
+    await page.keyboard.press('Control+s')
+    await page.locator('.saving-panel').waitFor({state:'visible'})
+    for(const [format,quality] of [['PNG',false],['WEBP',true],['JPG',true],['TIFF',false]]){
+      assert.equal(await page.locator('.format').textContent(),format)
+      assert.equal(await page.locator('.quality').isVisible(),quality)
+      await click('.format')
+    }
+    await page.keyboard.press('Escape')
+    console.log('OK  デスクトップ版のPNG・TIFFは品質設定なし、WebP・JPEGのみ調整可')
     await click('.imageInfo')
     await page.waitForFunction(()=>document.querySelector('.image-details').textContent.includes('/画像/1.jpg'))
     await page.waitForFunction(()=>document.querySelector('.tag-list').textContent.includes('Tag1199'))

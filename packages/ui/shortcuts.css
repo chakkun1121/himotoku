@@ -1,0 +1,23 @@
+.himotoku .shortcut-guide {
+  max-width:92vw;
+  max-height:86dvh;
+  padding:12px;
+  background:var(--paper);
+  color:var(--ink);
+  border:1px solid var(--edge);
+  font-size:16px;
+}
+.himotoku .shortcut-guide::backdrop { background:#0007 }
+.himotoku .shortcut-guide[open] { display:flex; flex-direction:column; gap:12px }
+.himotoku .shortcut-guide button { border:1px solid var(--edge); min-width:42px; height:5em }
+.himotoku .shortcut-guide div { overflow:auto; max-height:72dvh; touch-action:pan-x pan-y }
+.himotoku .shortcut-guide section { display:flex; flex-direction:column; gap:.55em; margin-block-end:1.4em }
+.himotoku .shortcut-guide strong { color:var(--red) }
+.himotoku .shortcut-guide section span { display:flex; gap:.4em; align-items:center; white-space:nowrap }
+.himotoku .shortcut-guide kbd {
+  font: .88em NotoUI,sans-serif;
+  letter-spacing:0;
+  border:1px solid var(--edge);
+  padding:.35em .2em;
+  border-radius:4px;
+}

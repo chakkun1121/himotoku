@@ -36,7 +36,11 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
       try {selected=selectedArea(edit,corners[0],corners[1],ratio.value)}
       catch { /* An empty drag has no exportable area. */ }
     }
-    for(const name of ['cut','scene'])(el(name) as HTMLButtonElement).disabled=!selected
+    const tool=mode==='crop'||mode==='level'
+    el('cut').hidden=!tool||!el('saving-panel').hidden
+    ;(el('cut') as HTMLButtonElement).disabled=mode==='crop'&&!selected
+    el('confirmEdit').hidden=!!backend.saveOnApply||tool
+    ;(el('scene') as HTMLButtonElement).disabled=!selected
     el('scene').hidden=!selected
     for(const name of ['crop','level','measure']) {
       el(name).setAttribute('aria-pressed',String(mode===name))
@@ -108,7 +112,6 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
   }
   let before: { image: Raster, edit: Edit, zoom: number, offset: number, top: number } | undefined
   let committing = false
-  el('confirmEdit').hidden = !!backend.saveOnApply
   setEditing(false)
   bind('editing', () => {
     const v = viewport()
@@ -152,6 +155,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     if (!before || committing) return
     el('adjustments-panel').hidden=show
     el('saving-panel').hidden=!show
+    updateArea()
     message.textContent=''
   }
   bind('saveEdit', () => showEditorSave(!!el('saving-panel').hidden))
@@ -208,7 +212,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     el('saving').hidden = false
     if (!image.source && !image.layers?.[0].image.source && format==='tiff') {
       format='png'
-      el('format').querySelector('span')!.textContent='PNG'
+      syncFormat()
     }
     el('separate').hidden = !image.layers
     el('seamToggle').hidden = !image.seams?.length
@@ -369,7 +373,10 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     }
   }
 
-  bind('cut', () => { if(selected) crop(selected) })
+  bind('cut', () => {
+    if(mode==='crop' && selected) crop(selected)
+    else if(mode==='level') { cancel(); draw() }
+  })
   bind('scene',async()=>{
     if(!selected) return
     if(await save(selected)) { showEditorSave(false); message.textContent='保存しました' }
@@ -407,10 +414,22 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     progress(done?'保存しました':'')
   })
   const formats: Format[] = ['png','webp','jpg','tiff']
+  function syncQuality(){
+    const value=input('quality').value+'%'
+    el('quality-value').textContent=value
+    input('quality').setAttribute('aria-valuetext',value)
+  }
+  input('quality').oninput=syncQuality
+  function syncFormat(){
+    el('quality-control').hidden=format!=='jpg'&&format!=='webp'
+    el('format').querySelector('span')!.textContent = format.toUpperCase()
+    syncQuality()
+  }
+  syncFormat()
   bind('format', () => {
     const native=image.source||image.layers?.[0].image.source
     format = formats[(formats.indexOf(format)+1)%(native?4:3)]
-    el('format').querySelector('span')!.textContent = format.toUpperCase()
+    syncFormat()
   })
   async function save(area: Edit) {
     const id = version

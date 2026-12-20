@@ -1,3 +1,4 @@
+import { shortcutGuide, shortcutKey } from './shortcuts'
 import { fullscreenMenu } from './fullscreen-menu'
 import { imageDetails } from './image-details'
 import { recent } from './recent'
@@ -68,6 +69,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
           <div>${textBox('threshold','横幅と高さの比','decimal',8)}
           <button class="apply"><span>適用</span></button></div>
         </section>
+        <section><h3>操作</h3><button class="shortcuts" aria-keyshortcuts="?"><span>ショートカット一覧</span></button></section>
         <section class="reading-options">
           <h3>鑑賞</h3>
           <button class="fit"><span>全体表示</span></button>
@@ -423,7 +425,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   function fit() {
     stop()
     view?.fit()
-    closeOptions()
+    if(!root.classList.contains('edit-mode'))closeOptions()
     draw()
   }
   get('.fit').onclick = fit
@@ -522,52 +524,72 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     else view.move((horizontal ? -e.deltaX : e.deltaY) * unit)
     if (offset!==view.offset || top!==view.top || oldZoom!==view.zoom) drawMotion()
   }
+  const showKeys=shortcutGuide(root)
+  get('.shortcuts').onclick=showKeys
   window.addEventListener('keydown', e => {
-    if (e.key==='F1') {
-      e.preventDefault()
-      if (!e.repeat) void openHelp()
-      return
-    }
     if (root.querySelector('dialog[open]')) return
-    if (!options.hidden) {
-      if (e.key === 'Escape') { e.preventDefault(); closeOptions() }
-      return
-    }
-    if (e.key==='Escape' && !fullscreen && !e.defaultPrevented && root.classList.contains('edit-mode')) {
+    const key=shortcutKey(e)
+    if(!key)return
+    const once=(action:()=>void)=>{
       e.preventDefault()
-      if (!e.repeat) editor.escape()
+      if(!e.repeat){stop();action()}
+    }
+    const click=(name:string)=>get('.'+name).click()
+    if(key==='F1')return once(openHelp)
+    if(key==='?'||key==='Ctrl+/')return once(showKeys)
+    if(!options.hidden){
+      if(key==='Escape'||key==='Ctrl+,')once(closeOptions)
       return
     }
-    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
-    if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return
-    if(e.key==='F11' || (fullscreen && e.key==='Escape')) {
-      e.preventDefault()
-      void switchFullscreen()
-      return
-    }
-    if (e.key === 'Escape') {
-      draw()
+    const editing=root.classList.contains('edit-mode')
+    if(key==='F11'||key==='f'||(fullscreen&&key==='Escape'))return once(switchFullscreen)
+    if(key==='Escape')return once(()=>{
+      if(editing){editor.escape();return}
       closeOptions()
-      message.textContent = ''
+      message.textContent=''
       setTools(true)
-      return
+      draw()
+    })
+    if(key==='n')return once(()=>click('theme'))
+    if(key==='t'&&!fullscreen&&!editing)return once(()=>toggle.click())
+    if(key==='Ctrl+o'||key==='Ctrl+p'||key==='Ctrl+s'||key==='Ctrl+,')e.preventDefault()
+    if(!editing){
+      if(key==='Ctrl+o')return once(()=>click('local-file'))
+      if(key==='o')return once(()=>click('open'))
+      if(key==='h')return once(()=>click('history'))
+      if(key==='Ctrl+,')return once(()=>settings.click())
     }
-    if (!view || (e.key === ' ' && root.querySelector('button:focus-visible'))) return
-    stop()
-    switch (e.key) {
+    if(!view)return
+    if(key==='Ctrl+s')return once(()=>{
+      if(get('.saving-panel').hidden)click(editing?'saveEdit':'saving')
+    })
+    if(!editing){
+      if(key==='Ctrl+p')return once(()=>click('printing'))
+      if(key==='i')return once(()=>infoButton.click())
+      if(key==='e')return once(()=>{if(!fullscreen)setTools(true);click('editing')})
+      if(view.isScroll && (key==='b'||key==='Shift+b'))return once(()=>click(key==='b'?'mark':'restore'))
+    }else if(!get('.adjustments-panel').hidden){
+      if(key==='Enter'&&!get('.cut').hidden)return once(()=>click('cut'))
+      if(key==='g'&&!get('.levelTools').hidden)return once(()=>click('grid'))
+      if(key==='c'||key==='r'||key==='m')return once(()=>click(key==='c'?'crop':key==='r'?'level':'measure'))
+    }
+    switch(key){
       case 'ArrowLeft': case ' ': e.preventDefault(); step(1); return
       case 'ArrowRight': e.preventDefault(); step(-1); return
+      case 'ArrowUp': case 'ArrowDown': view.move(0,view.height*(key==='ArrowUp' ? .1 : -.1)); break
+      case 'Shift+ArrowLeft': case 'Shift+ArrowRight': view.move(view.width*(key==='Shift+ArrowLeft' ? .1 : -.1)); break
+      case 'End': if(!view.isScroll)return; view.offset=view.range; break
       case '+': case '=': zoom(1.25); break
       case '-': zoom(.8); break
       case '0': fit(); break
-      case 'i': case 'I': if (!root.classList.contains('edit-mode')) infoButton.click(); break
       case 'Home': reset(); break
-      default: return
+      default:return
     }
+    stop()
     e.preventDefault()
-    if (e.repeat) drawMotion()
+    if(e.repeat)drawMotion()
     else draw()
-  }, { signal })
+  }, {signal})
   const touches = new Map<number, { x: number, y: number }>()
   let pinching = false
   canvas.onpointerdown = e => {

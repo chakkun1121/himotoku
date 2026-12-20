@@ -269,6 +269,17 @@ async function test() {
         assert(await tapAngle(.2)>0)
         assert(await tapAngle(.8)<0)
         shot('editor-level')
+        if(await evaluate("!!document.querySelector('nav .cut')")){
+          const confirm=await evaluate(`(()=>{
+            const b=document.querySelector('nav .cut')
+            const r=b.getBoundingClientRect()
+            return {x:r.x+r.width/2,y:r.y+r.height/2,s:devicePixelRatio,visible:!!r.height&&!b.disabled}
+          })()`)
+          assert(confirm.visible)
+          adb('shell','input','tap',String(Math.round(confirm.x*confirm.s)),String(Math.round(confirm.y*confirm.s)))
+          await wait(()=>evaluate("document.querySelector('.levelTools').hidden && !!document.querySelector('.edit-mode')"))
+          console.log('PASS: confirm angle from the right rail without leaving edit mode')
+        }
         if(await evaluate("!!document.querySelector('.ratio-picker')")){
           await evaluate("document.querySelector('.crop').click(); document.querySelector('.ratio').click()")
           const choice=await evaluate(`(()=>{
