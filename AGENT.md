@@ -11,7 +11,7 @@ README.md は一般利用者向けの案内と基本操作に絞る。詳細は 
 - **目的**: 日本の伝統的な「絵巻物」を本来の鑑賞作法（右から左へ繰り出す身体性）で閲覧・研究・編集・連結・印刷用出力するための専用ビューワー。
 - **ターゲット環境**:
   1. Linux amd64・arm64 は deb、署名付き APT、AppImage、`install.sh` で配布する。
-  2. Windows x64・ARM64 は各 CPU の NSIS インストーラーとポータブル版を作り、共通の WinGet マニフェストに CPU 別の NSIS 版の URL と SHA-256 を記録する。WinGet のコマンド名は両 CPU とも通常版は `himotoku`、ベータ版は `himotoku-beta`。ユーザー PATH、デスクトップとスタートメニューのショートカット、画像の「プログラムから開く」を登録し、既定アプリは変更しない。公式カタログへの申請は第6節に従い通常版・ベータ版の公開ごとに行う。
+  2. Windows x64・ARM64 は各 CPU の NSIS インストーラーとポータブル版を作り、共通の WinGet マニフェストに CPU 別の NSIS 版の URL と SHA-256 を記録する。WinGet のコマンド名は両 CPU とも通常版は `himotoku`、ベータ版は `himotoku-beta`。ユーザー PATH、デスクトップとスタートメニューのショートカット、画像の「プログラムから開く」を登録し、既定アプリは変更しない。公式カタログへの申請は第6節に従い通常版は公開後に自動、ベータ版は手動で行う。
   3. Android ARM64 は動作確認用デバッグ APK。通常版・ベータ版ともに配布用ビルドと署名は GitHub Actions で完結させる。専用鍵は Secret `ANDROID_SIGNING_BUNDLE` で管理する。証明書の指紋と各ワークフローの連番に基づく versionCode を検証し、不一致時は公開しない。
   4. PWA は GitHub Pages で公開する。iOS・iPadOS は PWA で対応し、署名付き IPA は配布しない。既存 Astro サイトへの組み込み状況は第5節を参照する。
   5. このリポジトリの案内サイトは Astro で生成する。トップは `/`、入手先は `/download/`、手引きは `/help/`。記事は `site/pages/help/*.md` に追加する。？ボタンと F1 から手引きを開く。 姉妹サイト「紐解く絵巻物」の縦組みと画像の回り込みを合わせ、作例には個別に出典を記載する。
@@ -167,7 +167,7 @@ README.md は一般利用者向けの案内と基本操作に絞る。詳細は 
 - `scripts/release-version.mjs` で前回の正式版タグ以降の全変更を確認する。修正のみと判定できない場合はマイナー更新とする。再実行は同じコミットの正式版タグを再利用する。明示的なメジャー更新時だけ `package.json` のメジャー番号を変更する。正式版の反映前に `node scripts/release-version.mjs` で予定の版を確認する。
 - `dev` から `main` へは fast-forward で反映し、公開時の通常版とベータ版を同じコミットに揃える。自動採番のために Actions からブランチにコミットを追加しない。
 - `dev` への push でベータ版を自動ビルドし、全プラットフォームのビルド・検証成功後に GitHub プレリリースと署名付き APT を更新する。手動のタグ送信は不要。連続 push でも各 push の最終コミットごとに1版ずつ公開する。採番から公開まで直列にし、ベータ版と共用 APT の公開はそれぞれ `queue: max`（最大100件待機）で中間の push も残す。ベータ専用の WinGet マニフェスト（chakkun1121.himotoku.Beta）を毎回検証し、両 CPU のセットアップ版と共にプレリリースへ添付する。通常版のタグ、Latest の指定、通常版の WinGet、Pages は変更しない。
-- WinGet 公式カタログには `main` の最新正式版（`chakkun1121.himotoku`）と `dev` のベータ版（`chakkun1121.himotoku.Beta`）を公開ごとに1版1 PR で提出する。`winget-submit.yml` が対象版のマニフェストと両 CPU のインストーラーを照合し、`WINGET_DEPLOY_KEY` で `chakkun1121/winget-pkgs` の版別ブランチへ push する。`WINGET_PR_TOKEN` は `microsoft/winget-pkgs` への PR 確認・提出ステップだけに渡す。既存の提出ブランチを上書きしない。審査とマージは Microsoft 側で行う。
+- WinGet 公式カタログへ自動提出するのは `main` の最新正式版（`chakkun1121.himotoku`）のみ。`dev` のベータ版（`chakkun1121.himotoku.Beta`）は対象版を明示した手動実行時のみ提出する。`dev` の push・公開・再実行からフォークへの push や Microsoft への PR 作成を行わない。`winget-submit.yml` が対象版のマニフェストと両 CPU のインストーラーを照合し、`WINGET_DEPLOY_KEY` で `chakkun1121/winget-pkgs` の版別ブランチへ push する。`WINGET_PR_TOKEN` は `microsoft/winget-pkgs` への PR 確認・提出ステップだけに渡す。既存の提出ブランチを上書きしない。審査とマージは Microsoft 側で行う。
 - Linux の deb は更新確認・通知・設定を省き APT に任せる。Windows・macOS・Linux AppImage・Android は起動時に同じ配布種別の新しい版を確認し、起動画面と設定から GitHub の該当リリースを開けるようにする。結果は1時間保存し、設定で自動確認の停止・手動確認を可能にする。Web 版はサービスワーカーで更新する。
 - 起動画面と設定にビルド時の版番号または開発版の識別情報を縦書きで表示し、正式版とベータ版を区別する。
 - PWA は GitHub Pages でのみ配信する。`/` は説明、`/app/` はアプリ、`/download/` は通常版とベータ版の配布案内。通常版のリンクはビルド時に自動生成し、配布物の公開後に Pages を反映する。`dev` では `bun run build:pwa-beta` を実行し、Actions の内部成果物 `web-preview` を作る。Pages は `main` の公開時のみ、同じコミットのベータ版の Web 成果物を `/app-beta/` に同梱する。見つからなければ同じコミットから再ビルドする。PWA 配布用 ZIP は作成せず、GitHub Releases に添付しない。WinGet 用 ZIP は引き続き配布する。

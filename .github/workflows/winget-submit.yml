@@ -26,7 +26,7 @@ jobs:
     if: >-
       github.repository == 'chakkun1121/himotoku' &&
       ((github.ref == 'refs/heads/main' && !contains(inputs.version, '-beta.')) ||
-       (github.ref == 'refs/heads/dev' && contains(inputs.version, '-beta.')))
+       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev' && contains(inputs.version, '-beta.')))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:

@@ -1,10 +1,25 @@
 name: Verify the published WinGet package
 on:
   workflow_dispatch:
+    inputs:
+      submit_beta:
+        description: 'dev only — submit this beta to Microsoft (e.g. 0.6.0-beta.10). Leave empty to only test installation.'
+        type: string
+        required: false
+        default: ''
 permissions:
   contents: read
 jobs:
+  submit-beta:
+    if: github.ref == 'refs/heads/dev' && contains(inputs.submit_beta, '-beta.')
+    uses: ./.github/workflows/winget-submit.yml
+    with:
+      version: ${{ inputs.submit_beta }}
+    secrets:
+      WINGET_DEPLOY_KEY: ${{ secrets.WINGET_DEPLOY_KEY }}
+      WINGET_PR_TOKEN: ${{ secrets.WINGET_PR_TOKEN }}
   install:
+    if: inputs.submit_beta == ''
     strategy:
       matrix:
         runner: [windows-2025, windows-11-arm]

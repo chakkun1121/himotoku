@@ -17,7 +17,6 @@ jobs:
     if: github.event.deleted == false
     outputs:
       tag: ${{ steps.version.outputs.tag }}
-      version: ${{ steps.version.outputs.version }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -28,7 +27,6 @@ jobs:
         run: |
           tag=$(node scripts/beta.mjs)
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
           node scripts/version.mjs --beta "$tag"
       - uses: oven-sh/setup-bun@v2
         with:
@@ -233,14 +231,3 @@ jobs:
           fi
       - name: Update the shared APT repository
         run: scripts/publish-apt-beta.sh apt previous
-
-  submit-winget:
-    needs: [publish, check]
-    permissions:
-      contents: read
-    uses: ./.github/workflows/winget-submit.yml
-    with:
-      version: ${{ needs.check.outputs.version }}
-    secrets:
-      WINGET_DEPLOY_KEY: ${{ secrets.WINGET_DEPLOY_KEY }}
-      WINGET_PR_TOKEN: ${{ secrets.WINGET_PR_TOKEN }}

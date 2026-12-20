@@ -154,7 +154,7 @@ winget install --manifest $dir
 
 [Releases](https://github.com/chakkun1121/himotoku/releases) で最新のベータ版を開き、末尾が `windows-x64-setup.exe` または `windows-arm64-setup.exe` のファイルを実行します。上書き更新も同じ手順です。以前のポータブル版は自動で置き換わりません。通常版と並べて使えます。コマンド名は `himotoku-beta` です。
 
-WinGet を使う場合の ID は `chakkun1121.himotoku.Beta` です。公開ごとに申請するため、審査中は GitHub とカタログの最新版が異なることがあります。掲載後は次のコマンドで検索、インストール、更新できます。
+WinGet を使う場合の ID は `chakkun1121.himotoku.Beta` です。ベータ版は手動で申請した版だけが審査対象です。最新のベータ版は GitHub のプレリリースから入手できます。掲載後は次のコマンドで検索、インストール、更新できます。
 
 ```powershell
 winget search --id chakkun1121.himotoku.Beta -e --source winget

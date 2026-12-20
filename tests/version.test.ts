@@ -168,19 +168,25 @@ test('macOS は版番号の書き換え前にホストと両 CPU の依存物を
   }
 })
 
-test('WinGet 公式カタログへの提出は各版の公開後に行い、鍵とトークンを別ステップに分ける', () => {
+test('WinGet 公式カタログへの提出は正式版のみ自動、ベータ版は手動に限定し、鍵とトークンを別ステップに分ける', () => {
   const read = (name:string) => readFileSync('.github/workflows/'+name+'.yml','utf8')
   const release = Bun.YAML.parse(read('release')) as {jobs:Record<string,{needs:string[],uses:string}>}
   const submit = release.jobs['submit-winget']
   expect(submit.needs).toContain('release')
   expect(submit.uses).toBe('./.github/workflows/winget-submit.yml')
   const beta = Bun.YAML.parse(read('beta')) as typeof release
-  expect(beta.jobs['submit-winget'].needs).toContain('publish')
-  expect(beta.jobs['submit-winget'].uses).toBe(submit.uses)
+  expect(beta.jobs['submit-winget']).toBeUndefined()
+  expect(read('beta')).not.toMatch(/winget-submit[.](yml|sh)|WINGET_DEPLOY_KEY|WINGET_PR_TOKEN/)
+  expect(beta.jobs.winget).toBeDefined()
+  const manual = Bun.YAML.parse(read('winget-test'))
+  expect(Object.keys(manual.on)).toEqual(['workflow_dispatch'])
+  expect(manual.on.workflow_dispatch.inputs.submit_beta.default).toBe('')
+  expect(manual.jobs['submit-beta'].uses).toBe(submit.uses)
+  expect(manual.jobs['submit-beta'].if).toContain("github.ref == 'refs/heads/dev' && contains(inputs.submit_beta, '-beta.')")
   const config = Bun.YAML.parse(read('winget-submit')) as { jobs:{submit:{if:string, steps:{env?:Record<string,string>,run?:string}[]}} }
   const job = config.jobs.submit
   expect(job.if).toContain("github.ref == 'refs/heads/main'")
-  expect(job.if).toContain("github.ref == 'refs/heads/dev' && contains(inputs.version, '-beta.')")
+  expect(job.if).toContain("github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev' && contains(inputs.version, '-beta.')")
   for (const [secret, stage] of [['WINGET_DEPLOY_KEY','push'], ['WINGET_PR_TOKEN','submit']]) {
     expect(job.steps.filter(step=>JSON.stringify(step.env??{}).includes(secret)).map(step=>step.run))
       .toEqual(['scripts/winget-submit.sh '+stage])

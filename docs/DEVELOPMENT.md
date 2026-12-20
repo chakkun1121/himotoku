@@ -118,12 +118,18 @@ JDK、Android SDK・NDK、Python 3.9 以降、Rustup を用意し、`JAVA_HOME`�
 
 ## WinGet 公式カタログへの提出
 
-正式版は `release.yml`、ベータ版は `beta.yml` が公開のたびに `winget-submit.yml` を呼び出します。対象版の ZIP から YAML を3つ取り出し、x64 と ARM64 のセットアップ版の URL と SHA-256 を検査します。フォークの `himotoku-<版番号>` ブランチに追加し、Microsoft の `winget-pkgs` に PR を作ります。通常版の ID は `chakkun1121.himotoku`、ベータ版は `chakkun1121.himotoku.Beta` です。旧ポータブル版は提出しません。
+正式版は `main` の `release.yml` が公開後に `winget-submit.yml` を呼び出します。`dev` の `beta.yml` はマニフェストの検証と配布までを行います。ベータ版の Microsoft への提出は版番号を指定して手動で行います。対象版の ZIP から YAML を3つ取り出し、x64 と ARM64 のセットアップ版の URL と SHA-256 を検査します。フォークの `himotoku-<版番号>` ブランチに追加し、Microsoft の `winget-pkgs` に PR を作ります。通常版の ID は `chakkun1121.himotoku`、ベータ版は `chakkun1121.himotoku.Beta` です。旧ポータブル版は提出しません。
 
 - `WINGET_DEPLOY_KEY` はフォークに書き込める SSH 秘密鍵です。
 - `WINGET_PR_TOKEN` は PR 確認・作成用の GitHub トークンです。有効期限前に更新します。
 
-どちらも `chakkun1121/himotoku` の Actions Secrets に置きます。期限切れなどで失敗した場合は、Actions で失敗したジョブを再実行します。「Submit WinGet manifest」から手動で提出する場合は、最新正式版なら `main`、ベータ版なら `dev` を選び、公開済みの版番号を先頭の v を除いて指定します。既存ブランチの内容が異なる場合は処理が止まります。閉じた PR も含め、同じブランチの PR を重複作成しません。提出後は Microsoft の検証結果を確認してください。初回の CLA 同意を求められた場合は本人が行います。
+どちらも `chakkun1121/himotoku` の Actions Secrets に置きます。期限切れなどで失敗した場合は、Actions で失敗したジョブを再実行します。「Submit WinGet manifest」が既定ブランチに入った後は、手動提出時に最新正式版なら `main`、ベータ版なら `dev` を選び、公開済みの版番号を先頭の v を除いて指定します。既存ブランチの内容が異なる場合は処理が止まります。閉じた PR も含め、同じブランチの PR を重複作成しません。提出後は Microsoft の検証結果を確認してください。初回の CLA 同意を求められた場合は本人が行います。
+
+既定ブランチへの反映前でも、ベータ版は次のコマンドで手動提出できます。実行すると Microsoft への公開 PR を作成するので、提出する版だけを指定してください。`submit_beta` を省略した場合はインストール試験だけを実行します。
+
+```sh
+gh workflow run winget-test.yml --repo chakkun1121/himotoku --ref dev -f submit_beta=0.6.0-beta.10
+```
 
 `python3 tests/winget-submit.py` で外部へ送信せずに模擬リポジトリと模擬 API を使って確認できます。
 
