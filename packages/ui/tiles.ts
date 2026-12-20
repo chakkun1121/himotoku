@@ -20,6 +20,7 @@ export class TilePainter {
   private ahead = new Map<string,{image:Raster,id:number,region:Region,distance:number}>()
   private warming = false
   private largeScan = false
+  private complete = false
   private disposed = false
   private epoch=0
   private mobile=/Android|iPhone|iPad/.test(navigator.userAgent)
@@ -38,11 +39,10 @@ export class TilePainter {
     return true
   }
   get ready() {
-    for(const key of this.visible) if(!this.cache.has(key) && !this.failed.has(key))return false
-    return true
+    return this.complete
   }
   get prefetch() { return this.budget>0 && !this.overview }
-  beginFrame() { this.largeScan=false; this.visible.clear(); this.ahead.clear() }
+  beginFrame() { this.complete=true; this.largeScan=false; this.visible.clear(); this.ahead.clear() }
 
   // Run one speculative request at a time, only after the visible queue
   // drains. Completion off screen must not cause a canvas repaint.
@@ -155,6 +155,7 @@ export class TilePainter {
         put(tile.pixels,0,0,r.w,r.h,r.x,r.y,r.x+r.w*step,r.y+r.h*step)
         continue
       }
+      this.complete=false
       // Keep any already displayed portion of this region during a zoom
       // in either direction. Exact tiles replace previews on the next redraw.
       if (fallback===undefined) {
@@ -208,6 +209,7 @@ export class TilePainter {
     this.buffer.width=0
   }
   clear() {
+    this.complete=false
     this.remote.clear()
     cancelAnimationFrame(this.frame)
     this.frame=0

@@ -30,7 +30,8 @@ export class RemoteTiles {
 
   constructor(private redraw:()=>void, private error:()=>void, private overview:boolean) {}
 
-  get ready() { return !this.jobs.size }
+  private failed=false
+  get ready() { return !!this.image && !this.failed && !this.jobs.size && !this.frame }
 
   invalidate() {
     this.previous=undefined
@@ -58,6 +59,7 @@ export class RemoteTiles {
     if (this.image!==image || transform!==this.transform) {
       if (this.image!==image) this.clear()
       this.image=image
+      this.failed=false
       this.transform=transform
       this.jobs.clear()
       this.direct=direct?ctx:undefined
@@ -76,7 +78,7 @@ export class RemoteTiles {
         const matrix=m.translate(layer.x,layer.y).scale(sx,sy)
         const regions=visibleTiles(part,Math.hypot(matrix.a,matrix.b),
           (left-layer.x)/sx,(top-layer.y)/sy,(right-layer.x)/sx,(bottom-layer.y)/sy,1024-this.jobs.size)
-        if (!regions) { this.error(); break }
+        if (!regions) { this.failed=true; this.error(); break }
         for (const region of regions) {
           const key=[i,region.step,region.x,region.y].join('/')
           const job={image:part,region,matrix}
@@ -184,9 +186,10 @@ export class RemoteTiles {
         this.cache.delete(oldest)
         release(old)
       }
-      if (!this.direct && !this.frame) this.frame=requestAnimationFrame(()=>{this.frame=0;this.redraw()})
+      // Notify the history view once the last direct blit is actually visible.
+      if ((!this.direct || !this.jobs.size) && !this.frame) this.frame=requestAnimationFrame(()=>{this.frame=0;this.redraw()})
     } catch {
-      if (!controller.signal.aborted) { this.jobs.delete(key); this.error() }
+      if (!controller.signal.aborted) { this.failed=true; this.jobs.delete(key); this.error() }
     } finally {
       if (this.pending.get(key)===controller) this.pending.delete(key)
       this.pump()

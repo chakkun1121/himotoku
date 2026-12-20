@@ -191,22 +191,16 @@ export function recent(root:HTMLElement,backend:BackendAdapter,open:Open,close:(
   }
   void reload().catch(()=>{find('.empty-history').textContent='履歴を利用できません'})
   window.addEventListener('focus',()=>void reload().catch(console.warn),{signal})
-  let pending:((thumb:Promise<string>)=>void)|undefined,timer=0
+  let pending:((thumb:Promise<string>)=>void)|undefined
+  let generation=0
+  function discardPending(){ generation++; pending=undefined }
   function painted(){
     if(!pending || signal.aborted || document.hidden)return
     const view=readyView()
-    if(!view) {
-      if(timer)return
-      // IIIF blits directly to the visible canvas without another draw call.
-      timer=window.setTimeout(()=>{timer=0;painted()},100)
-      return
-    }
-    clearTimeout(timer)
-    timer=0
+    if(!view)return
     pending(snapshot(root.querySelector('canvas')!,view))
     pending=undefined
   }
-  signal.addEventListener('abort',()=>clearTimeout(timer))
   async function save(result:OpenedImage,time:number){
     const {url,file,image,name}=result
     const key=image.source ? await backend.remember?.(image.source) : file && nativeDocuments.get(file)
@@ -236,8 +230,6 @@ export function recent(root:HTMLElement,backend:BackendAdapter,open:Open,close:(
   function remember(result:OpenedImage) {
     const saved=save(result,Date.now())
     void saved.then(()=>reload()).catch(error)
-    clearTimeout(timer)
-    timer=0
     pending=thumb=>{
       void Promise.all([saved,thumb]).then(async([item,data])=>{
         if(!item || !data)return
@@ -251,10 +243,25 @@ export function recent(root:HTMLElement,backend:BackendAdapter,open:Open,close:(
         await reload()
       }).catch(error)
     }
-    if(result.image instanceof HTMLImageElement && !readyView()?.isScroll) {
-      pending(snapshot(result.image))
+    const {image}=result
+    if(image instanceof HTMLImageElement) {
+      pending(snapshot(image))
       pending=undefined
+    } else if(image.source && image.tile && !image.layers && !image.remote && !/\.tiff?$/i.test(result.name)) {
+      // A single low-resolution sample belongs to this history entry even if
+      // a gallery key press replaces the visible canvas before its next frame.
+      const step=2**Math.max(0,Math.ceil(Math.log2(Math.max(image.naturalWidth,image.naturalHeight)/384)))
+      const w=Math.ceil(image.naturalWidth/step),h=Math.ceil(image.naturalHeight/step)
+      const saveThumb=pending, request=generation
+      pending=undefined
+      const fallback=()=>{
+        if(request===generation){pending=saveThumb;painted()}
+      }
+      void image.tile({x:0,y:0,w,h,step}).then(tile=>{
+        if(!(tile instanceof HTMLCanvasElement))return fallback()
+        saveThumb(snapshot(tile))
+      }).catch(fallback)
     } else painted()
   }
-  return {remember,painted}
+  return {remember,painted,discardPending}
 }

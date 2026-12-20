@@ -1,4 +1,5 @@
 import { Viewport } from '../core'
+import { sizeCanvas } from './canvas'
 import { TilePainter } from './tiles'
 
 export function navigation(root: HTMLElement, redraw: () => void, resize: () => void, stop: () => void,
@@ -6,9 +7,12 @@ export function navigation(root: HTMLElement, redraw: () => void, resize: () => 
   const find = (key:string) => root.querySelector<HTMLElement>('.'+key)!
   const dock = find('navigation')
   const map = find('minimap'), bar = find('scrollbar')
+  const frame = find('map-image')
   const canvas = map.querySelector('canvas')!
   let current: Viewport | undefined
   let dirty = true
+  const staging=document.createElement('canvas')
+  let complete=false
   const painter = new TilePainter(()=>{dirty=true;redraw()},()=>{},true)
   for (const el of [map,bar]) {
     const option = find('show-'+el.className) as HTMLInputElement
@@ -24,7 +28,8 @@ export function navigation(root: HTMLElement, redraw: () => void, resize: () => 
     const update = (e:PointerEvent)=>{
       const v=current
       if (!v) return
-      const rect=el.getBoundingClientRect()
+      const rect=(el===map?frame:el).getBoundingClientRect()
+      if(!rect.width || !rect.height)return
       const t=(e.clientX-rect.left)/rect.width
       if(el===map){
         v.offset=v.range+v.width/2-t*v.w
@@ -63,6 +68,7 @@ export function navigation(root: HTMLElement, redraw: () => void, resize: () => 
     layout(v:Viewport|undefined,width:number) {
       current=v
       dock.hidden=!v?.isScroll || (map.hidden && bar.hidden)
+      if(v)frame.style.setProperty('--aspect',String(v.aspect))
       dock.style.width=width+'px'
       dirty=true
       return dock.offsetHeight
@@ -71,18 +77,27 @@ export function navigation(root: HTMLElement, redraw: () => void, resize: () => 
       if (dock.hidden) return
       if (!map.hidden && dirty) {
         dirty=false
-        const width=Math.min(1536,Math.max(1,Math.round(map.clientWidth*devicePixelRatio)))
+        const width=Math.min(1536,Math.max(1,Math.round(frame.clientWidth*devicePixelRatio)))
         const height=width/v.aspect
-        canvas.width=width
-        canvas.height=Math.min(128,Math.max(1,Math.ceil(height)))
-        const ctx=canvas.getContext('2d')!
-        ctx.scale(1,canvas.height/height)
+        sizeCanvas(staging,width,Math.min(128,Math.max(1,Math.ceil(height))))
+        const ctx=staging.getContext('2d')!
+        ctx.setTransform(1,0,0,staging.height/height,0,0)
         paint(ctx,new Viewport(width,height,v.aspect,0),painter)
+        // Keep the last complete overview while a resize fetches replacement tiles.
+        const ready=painter.ready || painter.remote.ready
+        if(!complete || ready){
+          sizeCanvas(canvas,width,staging.height)
+          const target=canvas.getContext('2d')!
+          target.globalCompositeOperation='copy'
+          target.drawImage(staging,0,0)
+          complete=ready
+        }
       }
       for (const el of [map,bar]) {
         if(el.hidden)continue
-        const thumb=el.lastElementChild as HTMLElement
-        const size=Math.min(1,Math.max((el===bar?28:3)/Math.max(1,el.clientWidth),v.width/v.w))
+        const track=el===map?frame:el
+        const thumb=track.lastElementChild as HTMLElement
+        const size=Math.min(1,Math.max((el===bar?28:3)/Math.max(1,track.clientWidth),v.width/v.w))
         thumb.style.width=size*100+'%'
         thumb.style.left=(1-size)*(1-v.progress)*100+'%'
         if(el===map) {
@@ -94,7 +109,7 @@ export function navigation(root: HTMLElement, redraw: () => void, resize: () => 
     },
     invalidate(){dirty=true},
     trim(){painter.trim()},
-    clear(){painter.clear();dirty=true},
+    clear(){painter.clear();complete=false;canvas.width=0;dirty=true},
     dispose(){painter.dispose()}
   }
 }

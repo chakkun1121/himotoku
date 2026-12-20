@@ -1,5 +1,5 @@
 import {expect,test} from 'bun:test'
-import {newerRelease} from '../src/updates'
+import {newerRelease, needsUpdateCheck} from '../src/updates'
 
 const beta = {channel:'beta', version:'0.6.0-beta.9'}
 const stable = {channel:'stable',version:'0.5.0'}
@@ -22,4 +22,11 @@ test('下書き、配布種別の不一致、不正なタグからリンクを�
     release('v1.0.0/../../foo'),release('v1.0.0-beta.1?url=example')
   ]
   for(const build of [stable,beta]) expect(newerRelease(build,list)).toBeUndefined()
+})
+
+test('deb は APT に任せ、AppImage と他の形式では更新を確認する',async()=>{
+  expect(await needsUpdateCheck(async()=>'deb')).toBe(false)
+  for (const type of ['appimage','nsis','app',null]) {
+    expect(await needsUpdateCheck(async()=>type)).toBe(true)
+  }
 })

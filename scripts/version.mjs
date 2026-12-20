@@ -32,6 +32,16 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
       writeFileSync(file, JSON.stringify(config, null, 2) + '\n')
     }
   }
+  // The two Android package IDs have independent, monotonically increasing workflows.
+  if (process.env.GITHUB_RUN_NUMBER) {
+    const code = 1000000 + Number(process.env.GITHUB_RUN_NUMBER)
+    if (!Number.isInteger(code) || code <= 1000000 || code > 2100000000)
+      throw Error('Invalid Android versionCode')
+    const file = 'src-tauri/tauri.android.conf.json'
+    const config = JSON.parse(read(file))
+    config.bundle.android.versionCode = code
+    writeFileSync(file, JSON.stringify(config, null, 2) + '\n')
+  }
   if (process.platform === 'win32')
     update('src-tauri/tauri.conf.json', /X11; Linux x86_64/, 'Windows NT 10.0; Win64; ' + (process.env.RUNNER_ARCH === 'ARM64' || process.arch === 'arm64' ? 'ARM64' : 'x64'))
   if (process.platform === 'darwin')

@@ -134,22 +134,14 @@ async function test() {
     return {x,y,w:innerWidth,h:innerHeight,scale:devicePixelRatio,railX:rail.x,buttonX:button.x,
       hit:!!document.elementFromPoint(x,y)?.closest('.toggle')}
   })()`)
-  for (const open of [false,true]) {
-    if (adb('shell','dumpsys','window','windows').toString().match(/mCurrentFocus=.*Application Not Responding/)) {
-      await clearSystemPrompts()
-    }
-    const rect = await bounds()
-    console.log({open,...rect})
-    assert(rect.hit && rect.w-rect.x>=24 && rect.h-rect.y>=24)
-    if (open) assert.equal(rect.railX,rect.buttonX)
-    shot(open?'expanded':'collapsed')
-    adb('shell','input','tap',String(Math.round(rect.x*rect.scale)),String(Math.round(rect.y*rect.scale)))
-    await wait(()=>evaluate("document.querySelector('nav').hidden === "+open))
-    await delay(500)
-    const next=await bounds()
-    assert.equal(rect.x,next.x)
-    assert.equal(rect.y,next.y)
-  }
+  assert(await evaluate("!document.querySelector('.toggle').offsetWidth && !document.querySelector('output').offsetWidth"))
+  const touch=await evaluate('[Math.round(innerWidth*devicePixelRatio*.2),Math.round(innerHeight*devicePixelRatio*.45)]')
+  const [x,y]=touch.map(String)
+  adb('shell','input','swipe',x,y,x,y,'850')
+  await wait(()=>evaluate("!!document.querySelector('.fullscreen-menu[open] [data-action=fullscreen]')"))
+  shot('menu')
+  await evaluate("document.querySelector('.fullscreen-menu [data-action=dismiss]').click()")
+  console.log('PASS: Android fullscreen long press menu')
   // Exercise a real WindowManager resize, not just a CSS viewport override.
   const viewport=()=>evaluate(`(()=>{
     const root=document.querySelector('main').getBoundingClientRect()
@@ -163,7 +155,9 @@ async function test() {
     const frame=await viewport()
     console.log(name,frame)
     assert(Math.abs(frame.width-frame.w)<=1 && Math.abs(frame.height-frame.h)<=1)
-    assert((await bounds()).hit)
+    if(await evaluate("document.querySelector('main').classList.contains('immersive')"))
+      assert(await evaluate("!document.querySelector('.toggle').offsetWidth"))
+    else assert((await bounds()).hit)
     // SurfaceFlinger may still serve the previous display frame after wm size.
     // Poll for the matching frame, keeping the real pixel-size assertions.
     const tolerance=Math.ceil(frame.scale)+1

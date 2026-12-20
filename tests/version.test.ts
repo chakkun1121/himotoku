@@ -43,10 +43,11 @@ test('正式版とベータ版で表示、アプリID、UA、Rust の版を一�
       const app = '{"windows": [' + ua + ']}'
       write('src-tauri/tauri.conf.json',
         '{"version": "0.1.7", "identifier": "com.chakkun1121.himotoku", "app":' + app + '}')
-      write('src-tauri/tauri.android.conf.json', '{"app":' + app + '}')
+      write('src-tauri/tauri.android.conf.json', '{"bundle":{"android":{}},"app":' + app + '}')
       for (const file of ['Cargo.toml', 'Cargo.lock'])
         write('src-tauri/' + file, 'name = "himotoku"\r\nversion = "0.1.7"')
-      execFileSync('node', [resolve('scripts/version.mjs'), ...args], { cwd:dir })
+      execFileSync('node', [resolve('scripts/version.mjs'), ...args], { cwd:dir, env:{...process.env,GITHUB_RUN_NUMBER:'43'} })
+      expect(JSON.parse(read('src-tauri/tauri.android.conf.json')).bundle.android.versionCode).toBe(1000043)
       expect(JSON.parse(read('public/version.json'))).toEqual({version,channel})
       expect(JSON.parse(read('package.json')).version).toBe(version)
       const config = JSON.parse(read('src-tauri/tauri.conf.json'))
@@ -121,4 +122,18 @@ test('正式版タグが先に付いても同じコミットのベータ版は�
     git('tag','v0.5.0-beta.1')
     expect(tag()).toBe('v0.5.0-beta.1')
   } finally {rmSync(cwd,{recursive:true,force:true})}
+})
+
+test('通常版とベータ版で署名専用ステップを配布ファイルのアップロード前に実行する',()=>{
+  for(const name of ['release','beta']){
+    const workflow = Bun.YAML.parse(readFileSync('.github/workflows/'+name+'.yml','utf8')) as {
+      jobs:{build:{steps:{run?:string,uses?:string,if?:string,env?:Record<string,string>}[]}}
+    }
+    const steps=workflow.jobs.build.steps
+    const sign=steps.findIndex(s=>s.run?.includes('scripts/sign-android.sh'))
+    expect(sign).toBeGreaterThan(steps.findIndex(s=>s.run?.includes('bun run build:android')))
+    expect(sign).toBeLessThan(steps.findIndex(s=>s.uses?.startsWith('actions/upload-artifact')))
+    expect(steps[sign].if).toBe("matrix.platform == 'android'")
+    expect(steps[sign].env?.ANDROID_SIGNING_BUNDLE).toContain('secrets.ANDROID_SIGNING_BUNDLE')
+  }
 })

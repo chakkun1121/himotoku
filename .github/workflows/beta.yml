@@ -128,6 +128,13 @@ jobs:
             sleep $((60 * attempt))
           done
           mv artifacts/*.apk "artifacts/himotoku-beta-$BETA_TAG-android-arm64-debug.apk"
+      - name: Sign and verify the Android distribution APK
+        if: matrix.platform == 'android'
+        env:
+          ANDROID_SIGNING_BUNDLE: ${{ secrets.ANDROID_SIGNING_BUNDLE }}
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          scripts/sign-android.sh artifacts/*.apk
       - uses: actions/upload-artifact@v7
         with:
           name: beta-${{ matrix.platform }}

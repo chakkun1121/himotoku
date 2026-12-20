@@ -246,7 +246,7 @@ async function run() {
   console.log('OK  設定の初期値・保存・戻る操作・進行率')
 
   await click('.fullscreen')
-  await shown('.touch-fullscreen .collapsed .toggle')
+  await shown('.touch-fullscreen.immersive')
   for (const [width,height,right,bottom] of [[844,390,0,0],[844,390,64,38],[375,812,0,40]]) {
     await size(width,height)
     await page.evaluate(([right,bottom])=>{
@@ -257,25 +257,37 @@ async function run() {
       const root=document.querySelector(".reading")
       return root.querySelector("canvas").clientHeight+root.querySelector(".navigation").offsetHeight===root.clientHeight
     })
-    const closed = await find('.toggle').boundingBox()
-    for(const open of [false,true]) {
-      const toggle = await find('.toggle').boundingBox()
-      if (open) assert.deepEqual(await checkRail(Math.max(right,24)),closed)
-      const map = await find('.minimap').boundingBox()
-      assert(toggle.x+toggle.width <= width-Math.max(right,24))
-      assert(toggle.y+toggle.height <= map.y+.5)
-      assert.equal(await find('nav').isVisible(),open)
-      assert(toggle.y+toggle.height <= height-Math.max(bottom,24))
-      await session.send('Input.dispatchTouchEvent',{type:'touchStart',
-        touchPoints:[{x:toggle.x+5,y:toggle.y+5}]})
-      await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
-      await shown(open?'.collapsed .toggle':'nav')
-    }
+    for(const selector of ['nav','.toggle','output'])assert(!await find(selector).isVisible())
+    await shown('.scrollbar')
+    const map=await find('.minimap canvas').boundingBox()
+    assert(Math.abs(map.width/map.height-20)<.1,JSON.stringify(map))
+    assert(map.x+map.width<=width-Math.max(right,24)+1)
+    assert(map.y+map.height<=height-Math.max(bottom,24)+1)
+    await page.mouse.click(map.x+map.width*.5,map.y+map.height*.5)
+    assert(Math.abs(parseFloat(await find('output').textContent())-50)<1)
   }
-  await click('.toggle')
-  await click('.fullscreen')
-  await shown('.himotoku:not(.touch-fullscreen)')
-  console.log('OK  縦横の全画面・切り欠き・右下ボタンの開閉')
+  const menu='.fullscreen-menu[open]'
+  const touch = (type,touchPoints=[])=>session.send('Input.dispatchTouchEvent',{type,touchPoints})
+  await touch('touchStart',[{x:110,y:180}])
+  await touch('touchMove',[{x:160,y:180}])
+  await page.waitForTimeout(650)
+  await touch('touchEnd')
+  assert(!await find(menu).isVisible())
+  await touch('touchStart',[{x:90,y:180},{x:190,y:180}])
+  await page.waitForTimeout(650)
+  await touch('touchEnd')
+  assert(!await find(menu).isVisible())
+  await touch('touchStart',[{x:100,y:180}])
+  await shown(menu)
+  await touch('touchEnd')
+  await click(menu+' [data-action=reset]')
+  assert.equal(await find('output').textContent(),'0.0%')
+  await page.mouse.click(100,180,{button:'right'})
+  await shown(menu)
+  await click(menu+' [data-action=fullscreen]')
+  await shown('.himotoku:not(.touch-fullscreen) nav')
+  await shown('output')
+  console.log('OK  全画面の右クリック・長押し・移動とピンチの除外・ミニマップの縦横比とクリック位置')
 
   // Simulate changing Android system insets and window dimensions together.
   for (const [w,h,x,y] of [[844,390,31,12],[375,812,0,35],[680,320,14,16],[375,812,0,0]]) {

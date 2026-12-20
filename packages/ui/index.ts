@@ -1,3 +1,4 @@
+import { fullscreenMenu } from './fullscreen-menu'
 import { imageDetails } from './image-details'
 import { recent } from './recent'
 import { sizeCanvas } from './canvas'
@@ -14,7 +15,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     <canvas aria-label="絵巻物"></canvas>
     <canvas class="preview" hidden aria-hidden="true"></canvas>
     <div class="navigation" hidden>
-      <div class="minimap" tabindex="0" role="slider" aria-label="絵巻のミニマップ" hidden><canvas></canvas><i></i></div>
+      <div class="minimap" tabindex="0" role="slider" aria-label="絵巻のミニマップ" hidden><div class="map-image"><canvas></canvas><i></i></div></div>
       <div class="scrollbar" tabindex="0" role="slider" aria-label="絵巻のスクロールバー" hidden><i></i></div>
     </div>
     <section class="cover">
@@ -297,11 +298,21 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     }
   }
   toggle.onclick = () => setTools(toggle.getAttribute('aria-expanded') !== 'true')
+  const closeMenu=fullscreenMenu(root,nav,signal,()=>{
+    stop()
+    drag=undefined
+    touches.clear()
+    pinching=false
+  })
   let fullscreen=false
   let previousTools=true
   function syncFullscreen(active:boolean) {
     if(active===fullscreen || signal.aborted)return
     fullscreen=active
+    closeMenu()
+    root.classList.toggle('immersive',active)
+    get('.tools').hidden=active
+    status.hidden=active
     root.classList.toggle('touch-fullscreen', active && !backend.windowControls && navigator.maxTouchPoints > 0)
     toolbar.fullscreen(active)
     if(active)previousTools=!nav.hidden
@@ -358,6 +369,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       if (!result || signal.aborted || serial !== request) { result?.image.dispose?.(); return }
       details.close()
       const navigating = result.gallery !== undefined && result.gallery === current?.gallery
+      recents.discardPending()
       current?.image.dispose?.()
       painter.clear()
       navigatorUI.clear()

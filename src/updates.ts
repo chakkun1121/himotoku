@@ -28,6 +28,11 @@ export function newerRelease(build:Build, releases:Release[]) {
   return tag
 }
 
+// Both APT channels are built as Debian bundles. Let APT handle all checks.
+export async function needsUpdateCheck(bundle:()=>Promise<string|null>) {
+  return await bundle() !== 'deb'
+}
+
 export function setupUpdates(build:Build, open:(tag:string)=>Promise<void>) {
   const label = document.querySelector<HTMLElement>('.options .build-label')!
   const cover = document.querySelector<HTMLElement>('main > .build-label')!

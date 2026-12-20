@@ -1,4 +1,5 @@
-import { setupUpdates } from "./updates"
+import { setupUpdates, needsUpdateCheck } from "./updates"
+import { getBundleType } from "@tauri-apps/api/app"
 import build from '../public/version.json'
 import { isTauri, invoke } from "@tauri-apps/api/core"
 import { TauriDesktopAdapter } from "./adapters/desktop"
@@ -41,7 +42,9 @@ mount(document.querySelector('main')!, backend, name => {
   document.title = name + (build.channel==='beta' ? ' — himotoku-beta' : ' — himotoku')
   if (target === 'desktop') void getCurrentWindow().setTitle(document.title).catch(console.error)
 })
-if(target !== 'web' && build.channel !== 'dev') {
+async function startUpdates() {
+  if(target === 'web' || build.channel === 'dev') return
+  if(target === 'desktop' && !await needsUpdateCheck(getBundleType)) return
   setupUpdates(build, async tag=>{
     if(target === 'desktop') return invoke<void>('open_release',{tag})
     const port = (window as Window & {imagePicker?:MessagePort}).imagePicker
@@ -49,3 +52,4 @@ if(target !== 'web' && build.channel !== 'dev') {
     port.postMessage('release:'+tag)
   })
 }
+void startUpdates().catch(console.error)

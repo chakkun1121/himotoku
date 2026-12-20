@@ -88,7 +88,9 @@ JDK、Android SDK・NDK、Python 3.9 以降、Rustup を用意し、`JAVA_HOME`�
 
 ## GitHub での配布
 
-開発ブランチは `dev` です。`main` に変更を反映すると [GitHub Actions](https://github.com/chakkun1121/himotoku/actions/workflows/release.yml) がビルドとテストを実行します。すべて成功すると [Releases](https://github.com/chakkun1121/himotoku/releases) に `v0.1.1` のようなバージョンタグで Linux amd64・arm64 の deb と AppImage、install.sh、Windows x64・ARM64 のインストーラーと共通の WinGet 用 ZIP、macOS Universal 版、Android ARM64 のデバッグ APK、署名付きの SHA256SUMS を公開します。デバッグ APK は動作確認用で、ビルド間で署名鍵の継続性は保証されません。
+開発ブランチは `dev` です。`main` に変更を反映すると [GitHub Actions](https://github.com/chakkun1121/himotoku/actions/workflows/release.yml) がビルドとテストを実行します。すべて成功すると [Releases](https://github.com/chakkun1121/himotoku/releases) に `v0.1.1` のようなバージョンタグで Linux amd64・arm64 の deb と AppImage、install.sh、Windows x64・ARM64 のインストーラーと共通の WinGet 用 ZIP、macOS Universal 版、Android ARM64 のデバッグ APK、署名付きの SHA256SUMS を公開します。配布 APK は通常版もベータ版も GitHub Actions 内でビルドし、専用の固定鍵で署名します。開発 VM の起動や、push する PC への鍵の配置は不要です。
+
+`scripts/sign-android.sh` は署名ステップだけに渡される Secret `ANDROID_SIGNING_BUNDLE` を一時ディレクトリで展開し、終了時に削除します。復旧に備え、鍵とパスワードのバックアップはリポジトリ外で安全に保管してください。Secret の形式は1行目がパスワード、2行目が別名 `himotoku` の PKCS#12 を Base64 化した値です。再生成すると既存ユーザーが上書きできなくなります。署名後に証明書の SHA-256 と `versionCode`（1000000 + 各配布ワークフローの実行番号）を照合します。ワークフローを作り直すときも公開済みの番号を下回らないようにしてください。
 
 [説明](https://himotoku.chakkun1121.com/) ・ [ブラウザーで開く](https://himotoku.chakkun1121.com/app/) ・ [ダウンロード](https://himotoku.chakkun1121.com/download/)
 
