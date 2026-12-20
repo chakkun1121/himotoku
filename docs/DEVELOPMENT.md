@@ -102,4 +102,4 @@ JDK、Android SDK・NDK、Python 3.9 以降、Rustup を用意し、`JAVA_HOME`�
 
 `dev` への push で[ベータ版のワークフロー](../.github/workflows/beta.yml) が動きます。テストと全環境のビルドが成功すると、GitHub Releases のプレリリースと APT の `himotoku-beta` を更新します。連続した push は順番に処理し、各 push の最終コミットごとに1版を公開します。
 
-次の通常版が `0.4.0` の場合、ベータ版の表示と APT の番号は `0.4.0~beta.1`、`0.4.0~beta.2` の順です。Git タグとファイル名は `v0.4.0-beta.1` の形式です。GitHub では Linux amd64・arm64 の AppImage、Windows x64・ARM64 のポータブル版、macOS Universal 版、Android ARM64 のデバッグ APK を配布します。通常版の公開と GitHub Pages の更新は `main` で行います。
+次の通常版が `0.4.0` の場合、ベータ版の表示と APT の番号は `0.4.0~beta.1`、`0.4.0~beta.2` の順です。Git タグとファイル名は `v0.4.0-beta.1` の形式です。GitHub では Linux amd64・arm64 の AppImage、Windows x64・ARM64 のインストーラーとポータブル版、macOS Universal 版、Android ARM64 のデバッグ APK を配布します。通常版の公開と GitHub Pages の更新は `main` で行います。

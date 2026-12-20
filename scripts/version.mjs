@@ -25,6 +25,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
       const config = JSON.parse(read(file))
       if (file === 'src-tauri/tauri.conf.json') {
         config.productName = 'himotoku-beta'
+        if (process.platform === 'win32') config.mainBinaryName = config.productName
         config.identifier = 'com.chakkun1121.himotokubeta'
       }
       config.app.windows[0].title = 'himotoku-beta'

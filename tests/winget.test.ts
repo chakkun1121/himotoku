@@ -22,31 +22,37 @@ test('Windows の CPU 取り違えや不正な PE ヘッダーを公開前に拒
   expect(() => verifyMachine(Buffer.alloc(3),'arm64')).toThrow()
 })
 
-test('WinGet で共通のコマンドと CPU 別のファイル・ハッシュを配布', () => {
+for (const [version,product,id,prefix] of [
+  ['0.3.0','himotoku','chakkun1121.himotoku','himotoku'],
+  ['0.6.0-beta.10','himotoku-beta','chakkun1121.himotoku.Beta','himotoku-beta-v0.6.0-beta.10']
+]) test(product+' の WinGet コマンドと CPU 別のファイル・ハッシュを配布', () => {
   const root = mkdtempSync(join(tmpdir(),'himotoku-winget-'))
   try {
     mkdirSync(join(root,'artifacts'))
-    writeFileSync(join(root,'package.json'), JSON.stringify({version:'0.3.0'}))
+    writeFileSync(join(root,'package.json'), JSON.stringify({version}))
     const binaries = { x64: header(0x8664), arm64: header(0xaa64) }
     for (const [arch,bytes] of Object.entries(binaries)) {
-      writeFileSync(join(root,'artifacts',`himotoku-windows-${arch}.exe`),bytes)
-      writeFileSync(join(root,'artifacts',`himotoku-windows-${arch}-setup.exe`),Buffer.concat([header(0x14c),bytes]))
+      writeFileSync(join(root,'artifacts',`${prefix}-windows-${arch}.exe`),bytes)
+      writeFileSync(join(root,'artifacts',`${prefix}-windows-${arch}-setup.exe`),Buffer.concat([header(0x14c),bytes]))
     }
     execFileSync('node',[resolve('scripts/winget.mjs')],{cwd:root})
-    const yaml = readFileSync(join(root,'winget/chakkun1121.himotoku.installer.yaml'),'utf8')
+    const yaml = readFileSync(join(root,'winget/'+id+'.installer.yaml'),'utf8')
     const manifest = Bun.YAML.parse(yaml) as any
+    expect(manifest.PackageIdentifier).toBe(id)
+    expect(manifest.PackageVersion).toBe(version)
+    expect(manifest.AppsAndFeaturesEntries[0].ProductCode).toBe(product)
+    expect(manifest.Commands).toEqual([product])
     expect(manifest.InstallerType).toBe('nullsoft')
     expect(manifest.Scope).toBe('user')
     expect(manifest.InstallerSwitches).toEqual({ Silent:'/S', SilentWithProgress:'/S' })
     const hooks = readFileSync('src-tauri/windows/hooks.nsh','utf8')
     const extensions = [...hooks.matchAll(/!insertmacro ImageType \S+ (\w+)/g)].map(m => m[1])
     expect(extensions.sort()).toEqual(manifest.FileExtensions.sort())
-    expect(yaml).toContain('Commands:\n  - himotoku\n')
     for (const [arch,bytes] of Object.entries(binaries)) {
       const hash = createHash('sha256').update(header(0x14c)).update(bytes).digest('hex').toUpperCase()
       expect(yaml).toContain([
         `  - Architecture: ${arch}`,
-        `    InstallerUrl: https://github.com/chakkun1121/himotoku/releases/download/v0.3.0/himotoku-windows-${arch}-setup.exe`,
+        `    InstallerUrl: https://github.com/chakkun1121/himotoku/releases/download/v${version}/${prefix}-windows-${arch}-setup.exe`,
         `    InstallerSha256: ${hash}`
       ].join('\n'))
     }

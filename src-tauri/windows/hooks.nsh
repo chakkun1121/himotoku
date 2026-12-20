@@ -1,8 +1,10 @@
 !define HIMO_CLASSES "Software\Classes"
-!define HIMO_CAP "Software\chakkun1121\himotoku\Capabilities"
+!macro HimoKeys
+  !define HIMO_CAP "Software\chakkun1121\${PRODUCTNAME}\Capabilities"
+!macroend
 
 !macro UserPath ACTION
-  nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$INSTDIR\user-path.ps1" -Action ${ACTION}'
+  nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$INSTDIR\user-path.ps1" -Action ${ACTION} -Product ${PRODUCTNAME}'
   Pop $0
   ${If} $0 != 0
     DetailPrint "User PATH update failed ($0)"
@@ -14,11 +16,11 @@
 
 !macro ImageType ACTION EXT
   !if "${ACTION}" == "Install"
-    WriteRegStr HKCU "${HIMO_CLASSES}\.${EXT}\OpenWithProgids" "himotoku.Image" ""
-    WriteRegStr HKCU "${HIMO_CLASSES}\Applications\himotoku.exe\SupportedTypes" ".${EXT}" ""
-    WriteRegStr HKCU "${HIMO_CAP}\FileAssociations" ".${EXT}" "himotoku.Image"
+    WriteRegStr HKCU "${HIMO_CLASSES}\.${EXT}\OpenWithProgids" "${PRODUCTNAME}.Image" ""
+    WriteRegStr HKCU "${HIMO_CLASSES}\Applications\${MAINBINARYNAME}.exe\SupportedTypes" ".${EXT}" ""
+    WriteRegStr HKCU "${HIMO_CAP}\FileAssociations" ".${EXT}" "${PRODUCTNAME}.Image"
   !else
-    DeleteRegValue HKCU "${HIMO_CLASSES}\.${EXT}\OpenWithProgids" "himotoku.Image"
+    DeleteRegValue HKCU "${HIMO_CLASSES}\.${EXT}\OpenWithProgids" "${PRODUCTNAME}.Image"
   !endif
 !macroend
 
@@ -33,22 +35,26 @@
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
-  WriteRegStr HKCU "${HIMO_CLASSES}\himotoku.Image" "" "himotoku Image"
-  WriteRegStr HKCU "${HIMO_CLASSES}\himotoku.Image\DefaultIcon" "" '"$INSTDIR\himotoku.exe",0'
-  WriteRegStr HKCU "${HIMO_CLASSES}\himotoku.Image\shell\open\command" "" '"$INSTDIR\himotoku.exe" "%1"'
-  WriteRegStr HKCU "${HIMO_CLASSES}\Applications\himotoku.exe\shell\open\command" "" '"$INSTDIR\himotoku.exe" "%1"'
-  WriteRegStr HKCU "${HIMO_CAP}" "ApplicationName" "himotoku"
-  WriteRegStr HKCU "${HIMO_CAP}" "ApplicationDescription" "himotoku image viewer"
-  WriteRegStr HKCU "Software\RegisteredApplications" "himotoku" "${HIMO_CAP}"
+  !insertmacro HimoKeys
+  WriteRegStr HKCU "${HIMO_CLASSES}\${PRODUCTNAME}.Image" "" "${PRODUCTNAME} Image"
+  WriteRegStr HKCU "${HIMO_CLASSES}\${PRODUCTNAME}.Image\DefaultIcon" "" '"$INSTDIR\${MAINBINARYNAME}.exe",0'
+  WriteRegStr HKCU "${HIMO_CLASSES}\${PRODUCTNAME}.Image\shell\open\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" "%1"'
+  WriteRegStr HKCU "${HIMO_CLASSES}\Applications\${MAINBINARYNAME}.exe\shell\open\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" "%1"'
+  WriteRegStr HKCU "${HIMO_CAP}" "ApplicationName" "${PRODUCTNAME}"
+  WriteRegStr HKCU "${HIMO_CAP}" "ApplicationDescription" "${PRODUCTNAME} image viewer"
+  WriteRegStr HKCU "Software\RegisteredApplications" "${PRODUCTNAME}" "${HIMO_CAP}"
   !insertmacro ImageTypes Install
   !insertmacro UserPath Install
+  !undef HIMO_CAP
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
+  !insertmacro HimoKeys
   !insertmacro ImageTypes Remove
-  DeleteRegValue HKCU "Software\RegisteredApplications" "himotoku"
+  DeleteRegValue HKCU "Software\RegisteredApplications" "${PRODUCTNAME}"
   DeleteRegKey HKCU "${HIMO_CAP}"
-  DeleteRegKey HKCU "${HIMO_CLASSES}\Applications\himotoku.exe"
-  DeleteRegKey HKCU "${HIMO_CLASSES}\himotoku.Image"
+  DeleteRegKey HKCU "${HIMO_CLASSES}\Applications\${MAINBINARYNAME}.exe"
+  DeleteRegKey HKCU "${HIMO_CLASSES}\${PRODUCTNAME}.Image"
   !insertmacro UserPath Remove
+  !undef HIMO_CAP
 !macroend

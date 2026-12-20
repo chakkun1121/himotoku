@@ -726,3 +726,10 @@ html.android .himotoku:not(.touch-fullscreen) .tools {
 .himotoku .install-prompt { writing-mode: vertical-rl; height: min(20em, 76dvh) }
 .himotoku .install-prompt p { margin: 0; line-height: 1.7 }
 .himotoku .install-prompt a { color: var(--red); padding: .5em; text-underline-offset: .2em }
+.himotoku .build-label a, .himotoku .settings-body small a {
+  display: block;
+  color: var(--red);
+  font-family: NotoUI, Kouzan, serif;
+  padding: 6px;
+  text-underline-offset: .25em;
+}

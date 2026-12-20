@@ -8,6 +8,17 @@
 - [Windows と WinGet](#windows-と-winget) ・ [macOS](#macos)
 - [Android](#android) ・ [iPhone・iPad](#iphoneipad) ・ [Web 版](#web-版)
 
+## 更新のお知らせ
+
+Windows・macOS・Linux・Android では起動時に GitHub Releases を確認し、新しい版があれば起動画面と設定に「更新あり」と表示します。押すとブラウザーでその版の配布ページが開きます。通常版は通常版、ベータ版はベータ版だけを案内します。自動でインストールは行いません。
+
+確認結果は1時間保存します。設定の「更新」で起動時の確認を無効にしたり、「今すぐ確認」で再確認したりできます。画像やファイル名は送信しません。オフラインでも画像を開けます。
+
+- APT で導入した場合は下記の APT の手順で更新します。
+- macOS ではアプリを終了し、新しい ZIP を展開して同じ種類のアプリを置き換えます。
+- Android では新しい APK を開きます。デバッグ署名が違うと上書きできないことがあります。アンインストールするとアプリ内の履歴や設定が失われるためご注意ください。
+- [Web 版](#web-版)は更新を自動取得し、次回起動時に反映します。
+
 ## APT でのインストールと更新
 
 | 配布元 | パッケージ・起動コマンド | 登録するファイル |
@@ -138,6 +149,26 @@ winget install --manifest $dir
 このリポジトリを取得済みの場合は、保存済みの [v0.2.0 用マニフェスト](../manifests/c/chakkun1121/himotoku/0.2.0) を直接指定できます。リポジトリのルートで `winget install --manifest .\manifests\c\chakkun1121\himotoku\0.2.0` を実行します。フォークは不要です。新しい正式版のマニフェストは各 GitHub Release の `himotoku-winget.zip` に含まれます。
 
 今回だけ有効にした場合は、管理者の PowerShell で `winget settings --disable LocalManifestFiles` を実行すると元に戻せます。
+
+### Windows ベータ版の導入と更新
+
+[Releases](https://github.com/chakkun1121/himotoku/releases) で最新のベータ版を開き、末尾が `windows-x64-setup.exe` または `windows-arm64-setup.exe` のファイルを実行します。上書き更新も同じ手順です。以前のポータブル版は自動で置き換わりません。通常版と並べて使えます。コマンド名は `himotoku-beta` です。
+
+WinGet を使う場合の ID は `chakkun1121.himotoku.Beta` です。公式カタログ掲載前は上記のローカルマニフェストを有効にし、通常の PowerShell で次のコードを実行します。毎回、最新のベータ版に添付されたマニフェストを取得します。
+
+```powershell
+$release = Invoke-RestMethod 'https://api.github.com/repos/chakkun1121/himotoku/releases?per_page=20' |
+  ForEach-Object { $_ } | Where-Object { $_.prerelease -and $_.tag_name -match '^v\d+\.\d+\.\d+-beta\.\d+$' } |
+  Select-Object -First 1
+$tag = $release.tag_name
+if (!$tag) { throw 'ベータ版が見つかりません' }
+$dir = Join-Path $env:TEMP "himotoku-beta-$tag-winget"
+Invoke-WebRequest "https://github.com/chakkun1121/himotoku/releases/download/$tag/himotoku-beta-$tag-winget.zip" -OutFile "$dir.zip"
+Expand-Archive "$dir.zip" -DestinationPath $dir -Force
+winget install --manifest $dir
+```
+
+更新時はひもとくを終了し、上の最後の行を `winget upgrade --manifest $dir` に変えて実行します。新しい版の通知から直接 GitHub の配布ページも開けます。
 
 ## macOS
 

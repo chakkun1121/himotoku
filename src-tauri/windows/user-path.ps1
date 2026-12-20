@@ -1,8 +1,11 @@
-param([Parameter(Mandatory)][ValidateSet('Install','Remove')][string]$Action)
+param(
+  [Parameter(Mandatory)][ValidateSet('Install','Remove')][string]$Action,
+  [Parameter(Mandatory)][ValidateSet('himotoku','himotoku-beta')][string]$Product
+)
 $ErrorActionPreference = 'Stop'
 $hkcu = [Microsoft.Win32.Registry]::CurrentUser
 $key = $hkcu.CreateSubKey('Environment')
-$owner = $hkcu.CreateSubKey('Software\chakkun1121\himotoku')
+$owner = $hkcu.CreateSubKey("Software\chakkun1121\$Product")
 try {
   # Keep literal %USERPROFILE% etc., the original registry type and unrelated entries.
   $raw = $key.GetValue('Path', $null, 'DoNotExpandEnvironmentNames')

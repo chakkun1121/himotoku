@@ -1,3 +1,4 @@
+import { testUpdates } from './updates-browser.mjs'
 import { testAlignment } from './align-browser.mjs'
 import { testIIIF } from './iiif-browser.mjs'
 // Run against the production bundle on a fresh loopback origin. No external files
@@ -37,6 +38,7 @@ async function run() {
   const browser = process.env.HIMOTOKU_CDP_URL
     ? await chromium.connectOverCDP(process.env.HIMOTOKU_CDP_URL)
     : await chromium.launch({channel:'chrome', headless:false, args:['--password-store=basic']})
+  await testUpdates(browser,origin)
   const context = browser.contexts()[0] ?? await browser.newContext()
   const page = await context.newPage()
   const session = await context.newCDPSession(page)
@@ -65,12 +67,14 @@ async function run() {
     ...['x64','arm64'].map(cpu=>'himotoku-windows-'+cpu+'-setup.exe')])
     assert(files.includes(base+file),file)
   beta = [{prerelease:true,tag_name:'v1.2.3-beta.1',assets:[
+    {name:'himotoku-beta-v1.2.3-beta.1-windows-x64-setup.exe',state:'uploaded'},
+    {name:'himotoku-beta-v1.2.3-beta.1-winget.zip',state:'uploaded'},
     {name:'himotoku-beta-v1.2.3-beta.1-linux-amd64.AppImage',state:'uploaded'}]}]
   await page.reload()
-  await shown('#beta-links a')
-  assert.equal(await find('#beta-links a').count(),1)
+  await shown('#beta-links a[href$="-winget.zip"]')
+  assert.equal(await find('#beta-links a').count(),3)
   assert.equal(await find('#beta-status').textContent(),'v1.2.3~beta.1')
-  assert.match(await find('#beta-links a').getAttribute('href'),/download\/v1\.2\.3-beta\.1\//)
+  assert.match(await find('#beta-links a').first().getAttribute('href'),/download\/v1\.2\.3-beta\.1\//)
   console.log('OK  通常版の配布リンクとベータ版の有無')
 
   await page.goto(origin+'/app/')

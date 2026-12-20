@@ -1,14 +1,14 @@
-param([switch]$Removed)
+param([switch]$Removed,[string]$Product='himotoku')
 $ErrorActionPreference = 'Stop'
-$root = Join-Path $env:LOCALAPPDATA 'himotoku'
-$app = Join-Path $root 'himotoku.exe'
+$root = Join-Path $env:LOCALAPPDATA $Product
+$app = Join-Path $root "$Product.exe"
 $paths = [Environment]::GetEnvironmentVariable('Path','User') -split ';'
 $count = @($paths | Where-Object { $_ -eq $root }).Count
 if ($count -ne [int](!$Removed)) { throw "Unexpected PATH entries: $count" }
 
 $shell = New-Object -ComObject WScript.Shell
 foreach ($folder in 'DesktopDirectory','Programs') {
-  $link = Join-Path ([Environment]::GetFolderPath($folder)) 'himotoku.lnk'
+  $link = Join-Path ([Environment]::GetFolderPath($folder)) "$Product.lnk"
   if ($Removed) {
     if (Test-Path $link) { throw "Leftover shortcut: $link" }
   } elseif (!(Test-Path $link) -or $shell.CreateShortcut($link).TargetPath -ne $app) {
@@ -18,10 +18,10 @@ foreach ($folder in 'DesktopDirectory','Programs') {
 $hkcu = [Microsoft.Win32.Registry]::CurrentUser
 foreach ($ext in 'jpg','jpeg','png','webp','gif','tif','tiff') {
   $key = $hkcu.OpenSubKey("Software\Classes\.$ext\OpenWithProgids")
-  $present = $null -ne $key -and $key.GetValueNames() -contains 'himotoku.Image'
+  $present = $null -ne $key -and $key.GetValueNames() -contains "$Product.Image"
   if ($present -eq [bool]$Removed) { throw "Unexpected OpenWithProgids for .$ext" }
 }
-foreach ($id in 'himotoku.Image','Applications\himotoku.exe') {
+foreach ($id in "$Product.Image","Applications\$Product.exe") {
   $key = $hkcu.OpenSubKey("Software\Classes\$id\shell\open\command")
   if ($Removed) {
     if ($key) { throw "Leftover command: $id" }

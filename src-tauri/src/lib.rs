@@ -37,6 +37,32 @@ fn launch_url() -> Option<String> {
     matches!(url.scheme(), "http" | "https").then_some(arg)
 }
 
+#[cfg(desktop)]
+#[tauri::command]
+fn open_release(tag: String) -> Result<(), String> {
+    let number = tag.strip_prefix('v').ok_or("Invalid tag")?;
+    let valid = |s: &str| !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit());
+    let base = match number.split_once("-beta.") {
+        Some((base, n)) if valid(n) => base,
+        _ => number,
+    };
+    if base.split('.').count() != 3 || !base.split('.').all(valid) {
+        return Err("Invalid tag".into());
+    }
+    #[cfg(target_os = "windows")]
+    let opener = "explorer.exe";
+    #[cfg(target_os = "macos")]
+    let opener = "open";
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let opener = "xdg-open";
+    let mut child = std::process::Command::new(opener)
+        .arg(format!("https://github.com/chakkun1121/himotoku/releases/tag/{tag}"))
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    std::thread::spawn(move || { let _ = child.wait(); });
+    Ok(())
+}
+
 // WebKit chooses its Linux renderer before the first window is created.
 // Preserve explicit overrides and keep the fallback local to this process.
 #[cfg(target_os = "linux")]
@@ -110,6 +136,7 @@ pub fn run() {
             gallery::remember_source,
             gallery::forget_source,
             launch_url,
+            open_release,
             download::begin_download,
             download::write_chunk,
             download::finish_download,

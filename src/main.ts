@@ -1,3 +1,4 @@
+import { setupUpdates } from "./updates"
 import build from '../public/version.json'
 import { isTauri, invoke } from "@tauri-apps/api/core"
 import { TauriDesktopAdapter } from "./adapters/desktop"
@@ -40,3 +41,11 @@ mount(document.querySelector('main')!, backend, name => {
   document.title = name + (build.channel==='beta' ? ' — himotoku-beta' : ' — himotoku')
   if (target === 'desktop') void getCurrentWindow().setTitle(document.title).catch(console.error)
 })
+if(target !== 'web' && build.channel !== 'dev') {
+  setupUpdates(build, async tag=>{
+    if(target === 'desktop') return invoke<void>('open_release',{tag})
+    const port = (window as Window & {imagePicker?:MessagePort}).imagePicker
+    if(!port) throw Error()
+    port.postMessage('release:'+tag)
+  })
+}

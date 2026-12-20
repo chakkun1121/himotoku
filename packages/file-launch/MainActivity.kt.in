@@ -327,7 +327,14 @@ class MainActivity : TauriActivity() {
                             "viewer" -> exitSettings.isEnabled = false
                             else -> message.data?.let {
                                 if (it.startsWith("recent:") || it.startsWith("forget:") || it.startsWith("retain:")) recentDocument(it)
-                                else saveMessage(it)
+                                else if (it.matches(Regex("""release:v\d+\.\d+\.\d+(-beta\.\d+)?"""))) {
+                                    val url = "https://github.com/chakkun1121/himotoku/releases/tag/" + it.removePrefix("release:")
+                                    try {
+                                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                    } catch (_: android.content.ActivityNotFoundException) {
+                                        android.widget.Toast.makeText(this@MainActivity, url, android.widget.Toast.LENGTH_LONG).show()
+                                    }
+                                } else saveMessage(it)
                             }
                         }
                     }

@@ -1,0 +1,25 @@
+import {expect,test} from 'bun:test'
+import {newerRelease} from '../src/updates'
+
+const beta = {channel:'beta', version:'0.6.0-beta.9'}
+const stable = {channel:'stable',version:'0.5.0'}
+const release = (tag_name:string)=>({tag_name,draft:false,prerelease:tag_name.includes('-beta.')})
+
+test('起動時の更新は同じ配布種別の新しい公開版だけを数値順に案内する',()=>{
+  const list = ['v0.6.0-beta.10','v0.6.0-beta.2','v0.6.0','v0.5.1'].map(release)
+  expect(newerRelease(beta,list)).toBe('v0.6.0-beta.10')
+  expect(newerRelease(stable,list)).toBe('v0.6.0')
+  expect(newerRelease({...beta,version:'0.6.0-beta.10'},list)).toBeUndefined()
+  expect(newerRelease(stable,[release('v0.5.0'),release('v0.4.10')])).toBeUndefined()
+  expect(newerRelease({channel:'dev',version:'0.2.0'},list)).toBeUndefined()
+})
+
+test('下書き、配布種別の不一致、不正なタグからリンクを作らない',()=>{
+  const list = [
+    {...release('v1.0.0'),draft:true},
+    {...release('v1.0.0-beta.1'),prerelease:false},
+    {...release('v1.0.0'),prerelease:true},
+    release('v1.0.0/../../foo'),release('v1.0.0-beta.1?url=example')
+  ]
+  for(const build of [stable,beta]) expect(newerRelease(build,list)).toBeUndefined()
+})

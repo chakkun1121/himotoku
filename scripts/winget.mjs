@@ -1,14 +1,19 @@
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { betaVersion } from './beta.mjs'
 import { verifyMachine } from './windows-arch.mjs'
 
 const version = JSON.parse(readFileSync('package.json', 'utf8')).version
-if (!/^\d+\.\d+\.\d+$/.test(version)) throw Error('Invalid version')
-const id = 'chakkun1121.himotoku'
+const beta = version.includes('-beta.')
+if (beta) betaVersion('v'+version)
+else if (!/^\d+\.\d+\.\d+$/.test(version)) throw Error('Invalid version')
+const id = 'chakkun1121.himotoku' + (beta ? '.Beta' : '')
+const product = beta ? 'himotoku-beta' : 'himotoku'
+const prefix = beta ? product+'-v'+version : product
 const home = 'https://github.com/chakkun1121/himotoku'
 const installers = ['x64', 'arm64'].flatMap(arch => {
-  const base = 'himotoku-windows-' + arch
+  const base = prefix + '-windows-' + arch
   verifyMachine(readFileSync(join('artifacts', base + '.exe')), arch)
   const name = base + '-setup.exe'
   const bytes = readFileSync(join('artifacts', name))
@@ -32,15 +37,17 @@ function manifest(type, suffix, fields) {
 manifest('version', '', ['DefaultLocale: ja-JP'])
 manifest('defaultLocale', '.locale.ja-JP', [
   'PackageLocale: ja-JP', 'Publisher: himotoku', 'PublisherUrl: ' + home,
-  'PackageName: himotoku', 'PackageUrl: ' + home, 'License: Proprietary',
+  'PackageName: '+product, 'PackageUrl: ' + home, 'License: Proprietary',
   'ShortDescription: 長い絵巻を右から左へスクロールして鑑賞できる画像ビューアー。',
-  'Moniker: himotoku', 'ReleaseNotesUrl: ' + home + '/releases/tag/v' + version
+  'Moniker: '+product, 'ReleaseNotesUrl: ' + home + '/releases/tag/v' + version
 ])
 manifest('installer', '.installer', [
   'InstallerType: nullsoft', 'Scope: user', 'UpgradeBehavior: install',
   'InstallerSwitches:', '  Silent: /S', '  SilentWithProgress: /S',
   'FileExtensions:', ...JSON.parse(readFileSync(new URL('../src-tauri/tauri.conf.json', import.meta.url)))
     .bundle.fileAssociations.flatMap(({ext}) => ext.map(value => '  - ' + value)),
-  'Commands:', '  - himotoku',
+  'Commands:', '  - '+product,
+  'AppsAndFeaturesEntries:', '  - DisplayName: '+product,
+  '    Publisher: himotoku', '    ProductCode: '+product,
   'Installers:', ...installers
 ])

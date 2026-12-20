@@ -103,15 +103,14 @@ jobs:
           rm -rf src-tauri/target/release/bundle/appimage
           scripts/build-apt-beta.sh "$BETA_TAG"
           cp src-tauri/target/release/bundle/appimage/*.AppImage "artifacts/himotoku-beta-$BETA_TAG-${{ matrix.platform }}.AppImage"
-      - name: Build portable Windows application
+      - name: Build and test Windows installer and portable application
         if: startsWith(matrix.platform, 'windows-')
         shell: pwsh
         env:
           PLATFORM: ${{ matrix.platform }}
         run: |
           $arch = $env:PLATFORM.Split('-')[1]
-          ./scripts/windows.ps1 -Arch $arch -PortableOnly
-          Move-Item "artifacts/himotoku-$env:PLATFORM.exe" "artifacts/himotoku-beta-$env:BETA_TAG-$env:PLATFORM.exe"
+          ./scripts/windows.ps1 -Arch $arch
       - name: Build macOS universal app
         if: matrix.platform == 'macos-universal'
         run: |
@@ -137,8 +136,34 @@ jobs:
           retention-days: 2
           compression-level: 0
 
-  publish:
+  winget:
     needs: [check, build]
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: beta-windows-*
+          merge-multiple: true
+          path: artifacts
+      - name: Validate beta installers and WinGet manifest
+        env:
+          BETA_TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          node scripts/version.mjs --beta $env:BETA_TAG
+          ./scripts/winget-package.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: beta-winget
+          path: artifacts/*-winget.zip
+          if-no-files-found: error
+          retention-days: 2
+
+  publish:
+    needs: [check, build, winget]
     concurrency:
       group: himotoku-apt-publish
       queue: max
@@ -180,14 +205,14 @@ jobs:
         working-directory: packages
         run: |
           tag="$BETA_TAG"
-          files=(himotoku-beta-"$tag"-{linux-amd64.AppImage,linux-arm64.AppImage,windows-x64.exe,windows-arm64.exe,macos-universal.zip,android-arm64-debug.apk})
+          files=(himotoku-beta-"$tag"-{linux-amd64.AppImage,linux-arm64.AppImage,windows-x64.exe,windows-arm64.exe,windows-x64-setup.exe,windows-arm64-setup.exe,winget.zip,macos-universal.zip,android-arm64-debug.apk})
           for file in "${files[@]}"; do test -s "$file"; done
           sha256sum -- "${files[@]}" > SHA256SUMS
           if gh release view "$tag" --json isPrerelease --jq .isPrerelease | grep -qx true; then
             test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" = "$GITHUB_SHA"
           else
             gh release create "$tag" --target "$GITHUB_SHA" --title "${tag/-beta./\~beta.}" \
-              --prerelease --latest=false --notes "ベータ版。APT は himotoku-beta で更新できます。Android はデバッグ APK です。ビルド元 $GITHUB_SHA" \
+              --prerelease --latest=false --notes "ベータ版。APT は himotoku-beta で更新できます。Windows はセットアップ版と WinGet 用 ZIP（chakkun1121.himotoku.Beta）を配布します。Android はデバッグ APK です。ビルド元 $GITHUB_SHA" \
               "${files[@]}" SHA256SUMS
           fi
       - name: Update the shared APT repository
