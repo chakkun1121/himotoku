@@ -18,6 +18,8 @@ mod memory;
 mod pinch;
 #[cfg(target_os = "linux")]
 mod recovery;
+#[cfg(target_os = "linux")]
+mod renderer;
 #[cfg(any(desktop, target_os = "android"))]
 mod raster;
 #[cfg(any(desktop, target_os = "android"))]
@@ -63,23 +65,6 @@ fn open_release(tag: String) -> Result<(), String> {
     Ok(())
 }
 
-// WebKit chooses its Linux renderer before the first window is created.
-// Preserve explicit overrides and keep the fallback local to this process.
-#[cfg(target_os = "linux")]
-fn prefer_small_renderer() {
-    use std::os::unix::process::CommandExt;
-    const KEY: &str = "WEBKIT_DISABLE_DMABUF_RENDERER";
-    if std::env::var_os(KEY).is_some() || !memory::Memory::current().tight_for_webkit() {
-        return;
-    }
-    // Re-exec once with the flag instead of mutating a shared process environment.
-    let error = std::process::Command::new("/proc/self/exe")
-        .args(std::env::args_os().skip(1))
-        .env(KEY, "1")
-        .exec();
-    eprintln!("WebKit の省メモリ起動に失敗しました: {error}");
-}
-
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     #[cfg(desktop)]
@@ -90,8 +75,9 @@ pub fn run() {
         }
         return;
     }
+    let context = tauri::generate_context!();
     #[cfg(target_os = "linux")]
-    prefer_small_renderer();
+    renderer::prepare(&context.config().identifier);
     let app = tauri::Builder::default();
     #[cfg(any(desktop, target_os = "android"))]
     let app = app
@@ -130,6 +116,8 @@ pub fn run() {
         .manage(align::Alignment::default())
         .on_window_event(gallery::on_window_event)
         .invoke_handler(tauri::generate_handler![
+            #[cfg(target_os = "linux")]
+            renderer::software_rendering,
             gallery::image_info,
             metadata::image_tags,
             memory::tile_budget,
@@ -151,7 +139,7 @@ pub fn run() {
             raster::tile
         ]);
     let app = app
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("アプリを起動できませんでした");
     #[cfg(target_os = "macos")]
     app.run(|handle, event| {

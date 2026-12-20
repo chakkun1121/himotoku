@@ -53,3 +53,8 @@ async function startUpdates() {
   })
 }
 void startUpdates().catch(console.error)
+if(target === 'desktop' && import.meta.env.HIMOTOKU_LINUX) {
+  void import('./linux-renderer').then(({setupRenderer})=>
+    setupRenderer(enabled=>invoke<boolean>('software_rendering',{enabled}))
+  ).catch(console.error)
+}

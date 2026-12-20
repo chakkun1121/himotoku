@@ -48,6 +48,10 @@ Android・Web 版では、灰色のボタンを押すとデスクトップ版の
 - [Windows と WinGet](docs/INSTALL.md#windows-と-winget) ・ [macOS](docs/INSTALL.md#macos)
 - [Android](docs/INSTALL.md#android) ・ [iPhone・iPad](docs/INSTALL.md#iphoneipad) ・ [Web 版](docs/INSTALL.md#web-版)
 
+## Windows での動作確認にご協力ください
+
+[ベータ版](docs/INSTALL.md#windows-ベータ版の導入と更新)で大きな画像を開き、左右の移動、拡大・縮小、全画面の切り替えを試した結果を[こちら](https://github.com/chakkun1121/himotoku/issues/new?template=windows-rendering.md)でお知らせください。問題なく動いた環境の報告も歓迎します。作品の画像や非公開の資料を送る必要はありません。
+
 ## 困ったとき
 
 起動画面の左下と「設定」でバージョンを確認できます。ベータ版にはコミット番号も表示されます。

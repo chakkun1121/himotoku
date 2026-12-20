@@ -35,5 +35,23 @@ export async function testUpdates(browser,origin) {
     await link.waitFor({timeout:5000})
     assert.equal(calls,2)
     console.log('OK  アプリの更新通知・リンク・キャッシュ・自動確認の停止・手動確認')
+    const [linux]=await build({configFile:false,logLevel:'silent',
+      build:{lib:{entry:'src/linux-renderer.ts',formats:['iife'],name:'Renderer'},write:false}})
+    await page.addScriptTag({content:linux.output[0].code})
+    await page.evaluate(async()=>{
+      document.querySelector('.options').classList.add('settings-body')
+      await window.Renderer.setupRenderer(async enabled=>{
+        if(enabled===true)throw Error('write failed')
+        return enabled ?? true
+      })
+    })
+    const setting=page.getByRole('checkbox',{name:'軽量描画'})
+    assert(await setting.isChecked())
+    await setting.uncheck()
+    assert.match(await page.locator('section').last().textContent(),/保存しました/)
+    await setting.click()
+    assert(!await setting.isChecked())
+    assert.match(await page.locator('section').last().textContent(),/保存できません/)
+    console.log('OK  Linux の軽量描画の初期状態・解除・保存失敗時の復元')
   } finally {await page.close()}
 }
