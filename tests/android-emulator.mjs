@@ -307,6 +307,22 @@ async function test() {
       adb('shell','am','start','-a','android.intent.action.VIEW','-t','image/tiff','-d',base+'/'+id,'--grant-read-uri-permission','-p',app)
       await wait(()=>evaluate(`document.title.includes('${name}')`))
       await wait(()=>evaluate(`(()=>{const c=document.querySelector('canvas');return c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data[1]===180})()`))
+      if(process.env.HIMOTOKU_TEST_CACHE){
+        const centre=await evaluate(`(()=>{
+          const c=document.querySelector('canvas'),r=c.getBoundingClientRect()
+          return {x:r.x+r.width/2,y:r.y+r.height/2}
+        })()`)
+        const alpha=()=>evaluate(`(()=>{const c=document.querySelector('canvas');return c.getContext('2d').getImageData(c.width/2,8,1,1).data[3]})()`)
+        assert.equal(await alpha(),0)
+        for(const expected of [255,0]){
+          for(let i=0;i<2;i++){
+            await command('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[centre]})
+            await command('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+          }
+          await wait(async()=>await alpha()===expected)
+        }
+        console.log('PASS: Android double tap zoom and fit')
+      }
       if(await evaluate("!!document.querySelector('.vertical-control')")){
         await evaluate(`(()=>{
           const q=s=>document.querySelector(s)

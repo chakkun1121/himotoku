@@ -1,3 +1,4 @@
+import type { Preview } from './preview-cache'
 import { sizeCanvas } from './canvas'
 import { RemoteTiles } from './remote-tiles'
 import { displayTiles, visibleTiles, type Raster, type Region } from '../core/raster'
@@ -8,6 +9,11 @@ function release(image:CanvasImageSource) {
   else if (typeof ImageBitmap!=='undefined' && image instanceof ImageBitmap) image.close()
 }
 export class TilePainter {
+  private backdrop?:Preview
+  setPreview(preview?:Preview){
+    if(this.backdrop!==preview)this.backdrop?.close()
+    this.backdrop=preview
+  }
   private buffer = document.createElement('canvas')
   private cache = new Map<string, {id: number, region: Region, pixels: CanvasImageSource}>()
   private visible = new Set<string>()
@@ -70,12 +76,12 @@ export class TilePainter {
   endFrame(trim=false) {
     // Native tiles also have an IPC buffer and possibly a GPU backing store.
     // Keep the visible set even when it exceeds the speculative cache budget.
-    const budget=this.largeScan?Math.min(this.budget,32):this.budget
+    const budget=this.largeScan?Math.min(this.budget,Math.max(32,this.visible.size+8)):this.budget
     const limit = trim ? 0 : Math.max(this.overview?6:this.mobile?16:this.largeScan?24:48,this.visible.size+4,budget)
     if (this.ahead.size) {
       const candidates=[...this.ahead].filter(([key])=>!this.visible.has(key))
       candidates.sort((a,b)=>a[1].distance-b[1].distance)
-      this.ahead=new Map(candidates.slice(0,Math.max(0,budget-this.visible.size)))
+      this.ahead=new Map(candidates.slice(0,Math.min(this.mobile?4:12,Math.max(0,budget-this.visible.size))))
     }
     for (const [key,tile] of this.cache) {
       if (this.cache.size<=limit) break
@@ -101,11 +107,11 @@ export class TilePainter {
     const xs = corners.map(p => p.x), ys = corners.map(p => p.y)
     const scale = Math.hypot(matrix.a, matrix.b)
     const regions = displayTiles(image, scale, Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys))
-    if (this.prefetch && image.source) {
+    if (this.prefetch && !image.remote) {
       const step=regions[0]?.step ?? 2**Math.max(0,Math.floor(Math.log2(1/scale)))
       const left=Math.min(...xs), right=Math.max(...xs), top=Math.min(...ys), bottom=Math.max(...ys)
-      const margin=step*512
-      const nearby=visibleTiles(image,1/step,left-margin*2,top-margin,right+margin*2,bottom+margin,256)
+      const margin=step*(image.tileWidth??512)
+      const nearby=visibleTiles(image,1/step,left-margin*(this.mobile?1:2),top,right+margin*(this.mobile?1:2),bottom,256)
       for(const r of nearby??[]) {
         const dx=Math.max(0,left-r.x-r.w*step,r.x-right)
         const dy=Math.max(0,top-r.y-r.h*step,r.y-bottom)
@@ -144,6 +150,8 @@ export class TilePainter {
       const y1=Math.round(matrix.d*Math.min(image.naturalHeight,bottom)+matrix.f)
       if (x1>x0 && y1>y0) ctx.drawImage(pixels,sx,sy,sw,sh,x0,y0,x1-x0,y1-y0)
     }
+    const preview=this.backdrop?.digest===image.digest?this.backdrop:undefined
+    const missing:Region[]=[]
     let fallback: number | undefined
     for (const r of regions) {
       const key = [id, r.step, r.x, r.y].join('/')
@@ -156,6 +164,7 @@ export class TilePainter {
         continue
       }
       this.complete=false
+      if(preview)missing.push(r)
       // Keep any already displayed portion of this region during a zoom
       // in either direction. Exact tiles replace previews on the next redraw.
       if (fallback===undefined) {
@@ -200,8 +209,18 @@ export class TilePainter {
     }
     if (direct) ctx.restore()
     else ctx.drawImage(this.buffer, x, y, w*step, h*step)
+    if(preview && missing.length){
+      // Only fill unresolved tiles. A finished tile may itself be transparent.
+      ctx.save()
+      ctx.beginPath()
+      for(const r of missing)ctx.rect(r.x,r.y,r.w*r.step,r.h*r.step)
+      ctx.clip()
+      preview.paint(ctx,this.redraw,this.prefetch)
+      ctx.restore()
+    }
   }
   trim() {
+    this.backdrop?.trim()
     this.budget=0
     this.ahead.clear()
     this.remote.trim()
@@ -209,6 +228,7 @@ export class TilePainter {
     this.buffer.width=0
   }
   clear() {
+    this.backdrop?.trim()
     this.complete=false
     this.remote.clear()
     cancelAnimationFrame(this.frame)
@@ -224,6 +244,7 @@ export class TilePainter {
     this.buffer.width=0
   }
   dispose() {
+    this.setPreview()
     this.disposed = true
     cancelAnimationFrame(this.frame)
     this.clear()

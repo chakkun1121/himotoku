@@ -238,7 +238,6 @@ html.android .himotoku:not(.touch-fullscreen) .tools {
 .himotoku nav button:disabled { opacity: .38; cursor: default; color: inherit }
 .himotoku input { font-size: inherit; color: inherit; background: var(--paper); border: 1px solid var(--edge); height: 6em; padding: .3em; text-orientation: upright }
 .himotoku aside button { border: 1px solid var(--edge); margin: 4px }
-.himotoku:not(.reading) .fit { display: none }
 @font-face {
   font-family: NotoUI;
   src: local("Noto Sans CJK JP"), url("../../assets/fonts/noto-ui.woff2") format("woff2");
@@ -388,7 +387,7 @@ html.android .himotoku:not(.touch-fullscreen) .tools {
 /* Keep vertical writing, but use the space between the toolbar and the bottom controls. */
 @media (orientation: portrait) and (max-width: 600px) {
   .himotoku .cover { left: calc((100% - var(--tool-width, 42px)) / 2) }
-  .himotoku:has(> output:not(:empty)) { --status-space: 48px }
+  .himotoku:has(> output:not(:empty):not([hidden])) { --status-space: 48px }
   .himotoku aside.drawer {
     --panel-bottom: calc(var(--dock-height, 0px) + var(--status-space, 0px));
     --panel-space: calc(100% - var(--panel-bottom) - 16px);

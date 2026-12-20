@@ -121,6 +121,16 @@ export class Viewport {
     this.zoom = this.fitZoom
     this.move(0)
   }
+  doubleTap(point:Point) {
+    if(Math.abs(this.zoom-1)<.001) this.scale(2,point.x,point.y)
+    else if(!this.isScroll)this.fit()
+    else {
+      this.scale(1/this.zoom,point.x,point.y)
+      this.zoom=1
+      this.top=0
+      this.move(0)
+    }
+  }
   pinch(a: Point, b: Point, next: Point) {
     const distance = (p: Point) => Math.max(1, Math.hypot(p.x - b.x, p.y - b.y))
     this.scale(distance(next) / distance(a), (a.x + b.x) / 2, (a.y + b.y) / 2,

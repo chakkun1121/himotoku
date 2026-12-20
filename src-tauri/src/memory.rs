@@ -139,10 +139,19 @@ impl Memory {
 
 // One 512² RGBA tile is at most one MiB. Leave headroom for native
 // decoding and duplicate WebKit/GPU surfaces, even on a large desktop.
-#[cfg(desktop)]
 #[tauri::command]
 pub fn tile_budget() -> usize {
-    (Memory::current().budget(0) / (32 * MIB)).min(160)
+    let memory = Memory::current();
+    if cfg!(target_os = "android") {
+        // Android limits the decoder itself to 64 MiB. Budget WebView
+        // speculation separately, retaining at most four adjacent tiles.
+        return if memory.available >= memory.reserve + 512 * MIB {
+            16
+        } else {
+            0
+        };
+    }
+    (memory.budget(0) / (32 * MIB)).min(160)
 }
 
 #[cfg(test)]

@@ -1,4 +1,4 @@
-import {database, maintainTiles, cacheEpoch} from './preview-cache'
+import {database, maintainTiles, cacheEpoch,type Preview} from './preview-cache'
 import type { BackendAdapter, OpenedImage, Viewport } from '../core'
 import { fileHandles } from '../file-launch'
 import { nativeDocuments, nativeFiles } from '../file-launch/android'
@@ -77,7 +77,7 @@ async function snapshot(source:HTMLCanvasElement|HTMLImageElement,view?:Viewport
   })
 }
 
-export function recent(root:HTMLElement,backend:BackendAdapter,open:Open,close:()=>void,signal:AbortSignal,readyView:()=>Viewport|undefined) {
+export function recent(root:HTMLElement,backend:BackendAdapter,open:Open,close:()=>void,signal:AbortSignal,readyView:()=>Viewport|undefined,onLow?:(preview:Preview)=>void) {
   const find=(s:string)=>root.querySelector<HTMLElement>(s)!
   const preview=find('.recent-preview'), list=find('.recent-list')
   const error=()=>{find('[role=alert]').textContent='履歴を利用できません'}
@@ -217,7 +217,7 @@ export function recent(root:HTMLElement,backend:BackendAdapter,open:Open,close:(
   function remember(result:OpenedImage) {
     const epoch=cacheEpoch(), active=generation
     const saved=save(result,Date.now())
-    void saved.then(item=>item && maintainTiles(result.image,()=>active===generation && epoch===cacheEpoch() && !signal.aborted)).catch(console.warn)
+    void saved.then(item=>item && maintainTiles(result.image,()=>active===generation && epoch===cacheEpoch() && !signal.aborted,onLow)).catch(console.warn)
     void saved.then(()=>reload()).catch(error)
     pending=thumb=>{
       void Promise.all([saved,thumb]).then(async([item,data])=>{

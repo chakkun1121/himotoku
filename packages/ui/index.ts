@@ -61,6 +61,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       <div class="settings-body">
         <section>
           <h3>絵巻の表示</h3>
+          <label><input type="checkbox" class="show-progress">左下の進行率</label>
           <label><input type="checkbox" class="show-minimap">ミニマップ</label>
           <label><input type="checkbox" class="show-scrollbar">スクロールバー</label>
           <small>絵巻物モードのときに表示します。</small>
@@ -75,12 +76,6 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
           <h3>画像キャッシュ</h3>
           <button class="clear-cache"><span>画像キャッシュを消去</span></button>
           <small class="cache-status" role="status">履歴とサムネイルは残ります。</small>
-        </section>
-        <section class="reading-options">
-          <h3>鑑賞</h3>
-          <button class="fit"><span>全体表示</span></button>
-          <button class="mark"><span>栞を記す</span></button>
-          <button class="restore"><span>栞へ</span></button>
         </section>
         ${backend.join?'':`<section class="desktop-tools">
           <h3>デスクトップ版の機能</h3>
@@ -102,6 +97,15 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   const message = get('[role=alert]')
   const loading = get('.loading')
   const status = get('output')
+  const showProgress=get<HTMLInputElement>('.show-progress')
+  showProgress.checked=localStorage.getItem('himotoku:progress')!=='0'
+  function syncStatus(){
+    status.hidden=fullscreen || (!!view?.isScroll && !showProgress.checked)
+  }
+  showProgress.onchange=()=>{
+    localStorage.setItem('himotoku:progress',showProgress.checked?'1':'0')
+    syncStatus()
+  }
   const nav = get('nav')
   const options = get('.options')
   const threshold = get<HTMLInputElement>('.threshold')
@@ -115,7 +119,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   function releasePreview(){
     if(!cachedView)return
     if(!cachedView.loaded)view=cachedView.previous
-    cachedView.tiles.close()
+    if(!cachedView.loaded)cachedView.tiles.close()
     cachedView=undefined
     root.classList.remove('cached-loading')
     loading.hidden=true
@@ -151,6 +155,10 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   const recents=recent(root,backend,open,closeOptions,signal,()=>{
     const ready=current?.image.remote ? painter.remote.ready : painter.ready
     return ready ? view : undefined
+  },low=>{
+    if(current?.image.digest!==low.digest)return low.close()
+    painter.setPreview(low)
+    draw()
   })
   const editor = createEditor(root,backend,()=>{navigatorUI.invalidate();draw()},reset,()=>view,()=>{
     stop()
@@ -172,11 +180,11 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   document.addEventListener('visibilitychange',()=>{if(document.hidden) trim(); else resize()},{signal})
   function draw() {
     if (!view || document.hidden) return
-    if(cachedView && !cachedView.loaded)return cachedView.tiles.draw(ctx,view)
+    if(cachedView && !cachedView.loaded)return cachedView.tiles.draw(ctx,view,draw)
     if(!current)return
     editor.paint(ctx,view,painter)
     if(cachedView){
-      if(!painter.ready && !message.textContent)return cachedView.tiles.draw(ctx,view)
+      if(!painter.ready && !message.textContent)return
       releasePreview()
     }
     recents.painted()
@@ -233,6 +241,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     if(!cachedView || !view) view = new Viewport(root.clientWidth, root.clientHeight, editor.edit.w / editor.edit.h, picture.layers || picture.remote ? 0 : Number(localStorage.getItem('himotoku:threshold')) || 8)
     const count = current.gallery?.names.length ?? 0
     status.classList.toggle('scroll-progress', view.isScroll)
+    syncStatus()
     next.hidden = prev.hidden = view.isScroll || count < 2
     next.disabled = current.position === count - 1
     prev.disabled = current.position === 0
@@ -263,8 +272,6 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     backend.settingsPage?.(show)
     if (show) {
       threshold.value = localStorage.getItem('himotoku:threshold') || '8'
-      get('.reading-options').hidden = !view
-      get('.mark').hidden = get('.restore').hidden = !view?.isScroll
       get('.settings-body').scrollLeft = 0
       back.focus({preventScroll:true})
     } else settings.focus({preventScroll:true})
@@ -300,21 +307,6 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     if (changeMode) reset()
     closeOptions()
   }
-  const markKey = () => ['himotoku',current?.name,current?.image.naturalWidth,current?.image.naturalHeight].join(':')
-  get('.mark').onclick = () => {
-    if (!view?.isScroll) return
-    localStorage.setItem(markKey(), String(view.progress))
-    closeOptions()
-  }
-  get('.restore').onclick = () => {
-    if (!view?.isScroll) return
-    const saved = localStorage.getItem(markKey())
-    if (saved === null) { message.textContent = '栞がありません'; return }
-    stop()
-    view.offset = Number(saved) * view.range
-    closeOptions()
-    draw()
-  }
   for(const panel of root.querySelectorAll<HTMLElement>('.drawer'))panel.onwheel=e=>{
     if(e.ctrlKey||e.metaKey||panel.scrollWidth<=panel.clientWidth||Math.abs(e.deltaX)>=Math.abs(e.deltaY))return
     e.preventDefault()
@@ -337,6 +329,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     stop()
     drag=undefined
     touches.clear()
+    cancelTap()
     pinching=false
   })
   let fullscreen=false
@@ -347,7 +340,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     closeMenu()
     root.classList.toggle('immersive',active)
     get('.tools').hidden=active
-    status.hidden=active
+    syncStatus()
     root.classList.toggle('touch-fullscreen', active && !backend.windowControls && navigator.maxTouchPoints > 0)
     toolbar.fullscreen(active)
     if(active)previousTools=!nav.hidden
@@ -388,7 +381,9 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
         // TIFF and warm native opens can return dimensions before the first
         // viewport has rendered. Keep the user's existing view in that case.
         if(!accepting){
-          if(!completed || current?.image.digest!==digest || painter.ready || message.textContent)return tiles.close()
+          if(!completed || current?.image.digest!==digest || !current.image.tile)return tiles.close()
+          painter.setPreview(tiles)
+          if(painter.ready || message.textContent)return
           cachedView={tiles,loaded:true}
           root.classList.add('cached-loading')
           loading.hidden=false
@@ -436,6 +431,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       recents.discardPending()
       current?.image.dispose?.()
       painter.clear()
+      painter.setPreview()
       navigatorUI.clear()
       current = result
       root.dispatchEvent(new Event('picture-loaded'))
@@ -470,7 +466,10 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   function finishPreview(result?:OpenedImage){
     if(!cachedView || cachedView.loaded)return
     const {width,height}=cachedView.tiles
-    if(result && result.image.naturalWidth===width && result.image.naturalHeight===height)cachedView.loaded=true
+    if(result && result.image.digest===cachedView.tiles.digest && result.image.naturalWidth===width && result.image.naturalHeight===height){
+      cachedView.loaded=true
+      painter.setPreview(cachedView.tiles)
+    }
     else {releasePreview();resize()}
   }
   function step(direction: 1 | -1) {
@@ -505,7 +504,6 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     if(!root.classList.contains('edit-mode'))closeOptions()
     draw()
   }
-  get('.fit').onclick = fit
   get('.theme').onclick = () => {
     toolbar.theme(root.classList.toggle('night'))
   }
@@ -638,7 +636,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       if(key==='Ctrl+,')return once(()=>settings.click())
     }
     if(!view)return
-    if(cachedView && ['Ctrl+s','Ctrl+p','i','e','b','Shift+b'].includes(key))return
+    if(cachedView && ['Ctrl+s','Ctrl+p','i','e'].includes(key))return
     if(key==='Ctrl+s')return once(()=>{
       if(get('.saving-panel').hidden)click(editing?'saveEdit':'saving')
     })
@@ -646,7 +644,6 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       if(key==='Ctrl+p')return once(()=>click('printing'))
       if(key==='i')return once(()=>infoButton.click())
       if(key==='e')return once(()=>{if(!fullscreen)setTools(true);click('editing')})
-      if(view.isScroll && (key==='b'||key==='Shift+b'))return once(()=>click(key==='b'?'mark':'restore'))
     }else if(!get('.adjustments-panel').hidden){
       if(editor.seamKey(key)){e.preventDefault();stop();return}
       if(key==='Enter'&&!get('.cut').hidden)return once(()=>click('cut'))
@@ -672,10 +669,18 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   }, {signal})
   const touches = new Map<number, { x: number, y: number }>()
   let pinching = false
+  type Tap={x:number,y:number,time:number,view:Viewport}
+  let down:Tap|undefined, previousTap:Tap|undefined
+  function cancelTap(){down=previousTap=undefined}
+  const apart=(a:Tap,e:PointerEvent)=>Math.hypot(e.offsetX-a.x,e.offsetY-a.y)
+
   canvas.onpointerdown = e => {
     if (!view || e.button !== 0) return
     stop()
     canvas.setPointerCapture(e.pointerId)
+    if((e.pointerType==='touch'||e.pointerType==='pen') && e.isPrimary && !root.classList.contains('edit-mode')){
+      down={x:e.offsetX,y:e.offsetY,time:e.timeStamp,view}
+    }else cancelTap()
     if (e.pointerType === 'touch') {
       touches.set(e.pointerId, { x: e.offsetX, y: e.offsetY })
       if (touches.size > 1) {
@@ -692,6 +697,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   }
   canvas.onpointermove = e => {
     cursor = { x: e.offsetX, y: e.offsetY }
+    if(down && apart(down,e)>10)cancelTap()
     const before = touches.get(e.pointerId)
     if (before) touches.set(e.pointerId, cursor)
     if (pinching) {
@@ -719,12 +725,26 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     return true
   }
   canvas.onpointercancel = e => {
+    cancelTap()
     if (!endPinch(e)) editor.pointer(e)
     drag = undefined
   }
   canvas.onpointerup = e => {
     if (endPinch(e)) return
     if (editor.pointer(e) || drag?.id !== e.pointerId) return
+    if(down && down.view===view && e.timeStamp-down.time<300 && apart(down,e)<=10){
+      const first=previousTap
+      previousTap={...down,time:e.timeStamp}
+      down=undefined
+      drag=undefined
+      if(first && first.view===view && e.timeStamp-first.time<=350 && apart(first,e)<=32){
+        cancelTap()
+        view.doubleTap({x:e.offsetX,y:e.offsetY})
+        draw()
+      }
+      return
+    }
+    cancelTap()
     if (e.pointerType === 'mouse' && view && !view.isScroll) {
       // A quick drag can end before the final pointermove reaches the WebView.
       view.move(e.offsetX - drag.x, e.offsetY - drag.y)

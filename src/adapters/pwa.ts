@@ -12,6 +12,11 @@ export class FileAdapter extends BrowserFallbackAdapter {
   }
 
   async clearImageCache(){if(this.platform==="android")await invoke("clear_image_cache")}
+  async tileBudget(){
+    if(this.platform==='android')return invoke<number>('tile_budget')
+    const memory=(navigator as Navigator & {deviceMemory?:number}).deviceMemory
+    return memory && memory>=4 ? (memory>=8?48:16) : 0
+  }
   get browserHistory() { return this.platform === 'web' }
   openHelp() {
     if (this.platform==='web') {

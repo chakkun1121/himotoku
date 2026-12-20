@@ -120,6 +120,7 @@ pub fn run() {
         gallery::mobile_release,
         gallery::mobile_history,
         memory::mobile_memory,
+        memory::tile_budget,
         raster::metadata_header,
         blocks::history::image_digest,
         blocks::history::clear_image_cache,

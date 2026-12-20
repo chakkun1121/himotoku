@@ -201,3 +201,22 @@ test('右の二枚を基準にして、左の全画像を同じ量だけ動か�
     expect(positions(5+dx,dy)).toEqual(old.map(([x,y],i)=>i<2?[x,y]:[x+dx,y+dy]))
   }
 })
+
+test('ダブルタップで絵巻は同じ場所に高さ合わせ、単体は中央へ戻る',()=>{
+  const p={x:300,y:150}
+  const scroll=new Viewport(800,400,30)
+  scroll.move(2000)
+  const anchor=(p.x-scroll.x)/scroll.w
+  scroll.doubleTap(p)
+  expect(scroll.zoom).toBe(2)
+  expect((p.x-scroll.x)/scroll.w).toBeCloseTo(anchor)
+  scroll.doubleTap(p)
+  expect(scroll.h).toBe(400)
+  expect(scroll.y).toBe(0)
+  expect(scroll.offset).toBeCloseTo(2000)
+  const single=new Viewport(800,400,1.5)
+  single.doubleTap(p)
+  expect(single.zoom).toBe(2)
+  single.doubleTap(p)
+  expect([single.zoom,single.top,single.offset]).toEqual([1,0,0])
+})
