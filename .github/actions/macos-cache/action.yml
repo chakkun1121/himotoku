@@ -1,0 +1,25 @@
+name: macOS Universal Rust cache
+description: Cache Cargo host tools and both target dependency trees before stamping the version
+runs:
+  using: composite
+  steps:
+    - id: toolchain
+      shell: bash
+      run: echo "rust=$(rustc -Vv | awk '/^commit-hash:/ {print $2}')" >> "$GITHUB_OUTPUT"
+    # Tauri builds each architecture with --target. The plain release directory
+    # holds host tools only. Never restore a packaged app or its signature.
+    - uses: actions/cache@v6
+      with:
+        path: |
+          ~/.cargo/registry/cache
+          ~/.cargo/git/db
+          src-tauri/target/release
+          src-tauri/target/aarch64-apple-darwin/release
+          src-tauri/target/x86_64-apple-darwin/release
+          !src-tauri/target/**/release/bundle/**
+          !src-tauri/target/**/release/himotoku
+          !src-tauri/target/**/release/libhimotoku_lib.*
+          !src-tauri/target/**/release/deps/himotoku*
+          !src-tauri/target/**/release/deps/libhimotoku_lib*
+        key: cargo-macos-universal-v1-${{ steps.toolchain.outputs.rust }}-${{ hashFiles('src-tauri/Cargo.lock', 'src-tauri/Cargo.toml') }}
+        restore-keys: cargo-macos-universal-v1-${{ steps.toolchain.outputs.rust }}-

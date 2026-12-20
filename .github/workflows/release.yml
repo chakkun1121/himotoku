@@ -64,8 +64,10 @@ jobs:
       # Hash the original lockfile before stamping the release version.
       - uses: ./.github/actions/android-cache
         if: matrix.platform == 'android'
+      - uses: ./.github/actions/macos-cache
+        if: matrix.platform == 'macos-universal'
       - uses: actions/cache@v6
-        if: matrix.platform != 'android'
+        if: matrix.platform != 'android' && matrix.platform != 'macos-universal'
         with:
           path: |
             ~/.cargo/registry/cache

@@ -67,6 +67,8 @@ Windows 上でのビルドには Visual Studio の C++ デスクトップ開発�
 
 ### macOS
 
+通常版とベータ版の Actions は Rust の版と Cargo の依存関係を基に、ホスト用ツールと Apple Silicon・Intel 用のコンパイル結果をキャッシュします。初回は両方をビルドします。アプリ本体の結合、署名と検証は毎回実行します。macOS だけの確認には手動実行の `check-macos.yml` を使います。
+
 macOS で Xcode のコマンドラインツール、Rustup、Bun を用意し、リポジトリ直下で以下を実行します。
 
 ```sh

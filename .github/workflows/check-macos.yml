@@ -1,9 +1,6 @@
 name: Check macOS universal app
 on:
   workflow_dispatch:
-  push:
-    branches: [dev]
-    paths: [.github/workflows/check-macos.yml]
 permissions:
   contents: read
 jobs:
@@ -18,6 +15,7 @@ jobs:
         with:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
+      - uses: ./.github/actions/macos-cache
       - run: bun run build:macos
       - uses: actions/upload-artifact@v7
         with:
