@@ -35,9 +35,11 @@ fn setting(path: PathBuf, enabled: Option<bool>) -> io::Result<bool> {
 
 #[tauri::command]
 pub fn software_rendering(app: tauri::AppHandle, enabled: Option<bool>) -> Result<bool, String> {
-    preference(&app.config().identifier)
-        .and_then(|path| setting(path, enabled))
-        .map_err(|err| err.to_string())
+    configure(&app.config().identifier, enabled).map_err(|err| err.to_string())
+}
+
+pub fn configure(identifier: &str, enabled: Option<bool>) -> io::Result<bool> {
+    setting(preference(identifier)?, enabled)
 }
 
 fn flags(software: bool, tight: bool) -> &'static [&'static str] {
@@ -52,7 +54,7 @@ fn flags(software: bool, tight: bool) -> &'static [&'static str] {
 
 pub fn prepare(identifier: &str) {
     use std::os::unix::process::CommandExt;
-    let software = preference(identifier).is_ok_and(|path| path.is_file());
+    let software = configure(identifier, None).unwrap_or(false);
     let desired = flags(
         software,
         !software && crate::memory::Memory::current().tight_for_webkit(),
@@ -82,6 +84,18 @@ fn remembers_choice_across_launches_and_separates_channels() {
     assert!(!setting(root.path().join("stable/software-rendering"), None).unwrap());
     assert!(!setting(path.clone(), Some(false)).unwrap());
     assert!(!setting(path, None).unwrap());
+}
+
+#[test]
+fn recovery_can_repeat_and_reports_storage_failure() {
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join("software-rendering");
+    for _ in 0..2 {
+        assert!(setting(path.clone(), Some(true)).unwrap());
+    }
+    assert_eq!(flags(setting(path.clone(), None).unwrap(), false), FLAGS);
+    // A file blocking the config directory must not be reported as a successful save.
+    assert!(setting(path.join("software-rendering"), Some(true)).is_err());
 }
 
 #[test]

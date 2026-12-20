@@ -32,7 +32,14 @@ fn oom_note(start: Option<u64>, end: Option<u64>) -> &'static str {
 
 pub fn install(window: &tauri::WebviewWindow) -> tauri::Result<()> {
     let target = window.clone();
+    let software = crate::renderer::configure(&window.app_handle().config().identifier, None)
+        .unwrap_or(false);
     window.with_webview(move |webview| {
+        if software {
+            if let Some(settings) = webview.inner().settings() {
+                settings.set_hardware_acceleration_policy(HardwareAccelerationPolicy::Never);
+            }
+        }
         let previous=std::cell::Cell::new(oom_count());
         webview
             .inner()
@@ -55,7 +62,7 @@ pub fn install(window: &tauri::WebviewWindow) -> tauri::Result<()> {
                 let app = target.app_handle();
                 app.dialog()
                     .message(format!(
-                        "{message}{note}\n未保存の編集は失われました。ハードウェア描画を無効にして画面を読み込み直しますか？"
+                        "{message}{note}\n未保存の編集は失われました。軽量描画で画面を読み込み直しますか？次回の起動時も軽量描画を使います。"
                     ))
                     .kind(MessageDialogKind::Warning)
                     .buttons(MessageDialogButtons::OkCancelCustom(
@@ -64,8 +71,15 @@ pub fn install(window: &tauri::WebviewWindow) -> tauri::Result<()> {
                     ))
                     .show(move |retry| {
                         if retry {
-                            // Keep the fallback local to this WebView, without
-                            // changing the environment or other open windows.
+                            // Save before reloading so the settings panel reads the new choice.
+                            let app = window.app_handle();
+                            if let Err(err) = crate::renderer::configure(&app.config().identifier, Some(true)) {
+                                eprintln!("himotoku: 軽量描画の設定を保存できませんでした: {err}");
+                                app.dialog()
+                                    .message(format!("軽量描画の設定を保存できませんでした。今回はこの画面だけに適用します。\n{err}"))
+                                    .kind(MessageDialogKind::Warning)
+                                    .show(|_| {});
+                            }
                             let _ = window.with_webview(move |view| {
                                 let web = view.inner();
                                 if let Some(settings) = web.settings() {
