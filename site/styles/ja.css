@@ -1,0 +1,152 @@
+/*
+ * 日本語ページ専用: 正立の縦組み、毛筆フォント、本文の組版。
+ * global.css から読み込む。:where() は詳細度を変えずに lang="ja" のページへ限定するため。
+ */
+html:where(:lang(ja)) {
+  --font-page: var(--font-mouhitsu);
+}
+
+html:where(:lang(ja)),
+:where(html:lang(ja)) body {
+  text-orientation: upright;
+  font-size: 110%; /*フォントの都合上、見づらいので少し拡大*/
+  font-family: var(--font-mouhitsu) !important;
+}
+
+:where(html:lang(ja)) main {
+  p {
+    @apply indent-4;
+  }
+  h1 {
+    @apply text-ink-dark border-r-4 border-enji text-3xl font-bold py-4 my-2 clear-both;
+  }
+  h2 {
+    @apply text-xl font-bold my-10 border-r-2 border-enji py-3 text-ink-dark clear-both;
+  }
+  h3 {
+    @apply text-lg my-4 text-sumi-light font-bold;
+  }
+  ol {
+    @apply list-[cjk-ideographic] mt-8;
+  }
+  ul {
+    @apply list-disc mt-8;
+  }
+  li {
+    text-indent: 0;
+  }
+  section {
+    @apply [&>div+div]:ml-12;
+  }
+  figure,
+  a:has(img) {
+    @apply p-2 float-right clear-right max-w-[100vw] max-h-1/2 w-fit;
+  }
+  img {
+    @apply w-full max-h-full object-contain max-w-[90vw] mt-auto;
+  }
+  table {
+    @apply my-4 border-collapse;
+
+    th,
+    td {
+      @apply px-4 py-2 border-b border-sumi-light;
+    }
+
+    /* 縦書きにおいて一番左側（表の最後）のセルの線を取り除く */
+    td:last-child,
+    th:last-child {
+      @apply border-b-0;
+    }
+
+    thead {
+      @apply font-bold border-l-2;
+    }
+  }
+
+  blockquote {
+    /* 全体を上（文字の開始方向）から1字分（1em）下げる */
+
+    margin-block-start: 1em;
+    margin-block-end: 1.5rem;
+    margin-inline: 1.2rem;
+
+    /* 全体を薄い枠線で囲み、右側（読み始め）のみエンジ色のアクセント線にする */
+    border: 1px solid var(--color-washi-border);
+    border-right: 3px solid var(--color-enji);
+
+    /* 内側の余白設定 */
+    padding-block: 0.8em;
+    padding-inline: 0.8rem 0.6rem;
+
+    /* 背景をほんのり白くして和紙の地色から浮き立たせる */
+    background-color: rgba(255, 255, 255, 0.3);
+    color: var(--color-sumi-light);
+
+    /* ページをまたぐ際の途中切断を防止 */
+    break-inside: avoid;
+    page-break-inside: avoid;
+
+    p {
+      text-indent: 1em;
+      line-height: 1.7;
+    }
+
+    cite {
+      display: block;
+      text-align: end; /* 縦書き下部に配置 */
+      font-size: 0.85em;
+      color: var(--color-sumi-lighter);
+      margin-top: 0.5rem;
+      font-style: normal;
+
+      &::before {
+        content: "――";
+      }
+    }
+  }
+  iframe {
+    max-width: 95vw;
+    max-height: calc(95vw / 2);
+  }
+  /* 本文に置いた埋め込みは画像（figure）と同じく右に寄せ、文章を回り込ませる。表の中は除く */
+  iframe:not(:is(td, th) iframe) {
+    @apply p-2 float-right clear-right;
+  }
+}
+
+/* 本文中の画像の横並び（縦書きの流れが前提） */
+:where(html:lang(ja)) .images {
+  float-reference: none !important;
+  clear: both;
+
+  display: flex !important;
+
+  gap: 8px;
+
+  max-height: 100% !important;
+  width: max-content !important;
+  max-width: 100% !important;
+
+  box-sizing: border-box;
+  padding: 8px 0;
+  margin-left: 1.5rem !important;
+
+  break-inside: avoid !important;
+  page-break-inside: avoid !important;
+
+  align-items: center !important;
+
+  img {
+    margin: 0;
+  }
+
+  /* ★枚数ごとに figure(img)の高さを具体的な vh 値で決め打ち */
+
+  &:has(figure:nth-child(2):last-child) figure img {
+    height: calc(50vh - 30pt) !important;
+  }
+  &:has(figure:nth-child(3):last-child) figure img {
+    height: calc(33.333vh - 26pt) !important;
+  }
+}

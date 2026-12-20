@@ -1,0 +1,23 @@
+---
+import Page from '../layouts/Page.astro'
+import Example from '../components/Example.astro'
+---
+<Page kind="home" title="絵巻物ビューワー" description="手元の画像や博物館が公開する IIIF 資料を開き、絵巻を右から左へ手繰って鑑賞できます。">
+  <script slot="head" is:inline>
+    // Installed copies of the original manifest still launch at the site root.
+    if (matchMedia('(display-mode: standalone)').matches || navigator.standalone ||
+        new URLSearchParams(location.search).has('share')) location.replace('/app/' + location.search)
+  </script>
+  <p class="intro">「ひもとく」は、絵巻を右から左へ手繰りながら読むための画像ビューワーです。お手元の画像や、博物館が公開する IIIF 資料を開けます。</p>
+  <p class="start"><a href="/app/">アプリを開く</a>　<a href="/download/">ダウンロード</a>　<a href="/help/">操作の手引き</a></p>
+  <h2>一、絵巻を読む</h2>
+  <Example name="viewer" alt="兎と蛙の相撲を拡大して鑑賞する画面とミニマップ" />
+  <p>画面をつかんで右へ引くと、左から次の場面が現れます。長い絵巻のどこまで読んだかは、画面下のミニマップで確かめられます。</p>
+  <p>作品画像は提供していません。絵巻を探す方は姉妹サイトの<a href="https://emakimono.chakkun1121.com/">紐解く絵巻物</a>をご覧ください。</p>
+  <h2>二、場面を切り出す</h2>
+  <Example name="crop" alt="切り取りで縦横比を指定して場面を囲んだ画面" />
+  <p>鉛筆を押すと、切り取り、傾き補正、長さ測定を選べます。気になった場面を囲み、保存から選択範囲だけを書き出せます。</p>
+  <p><a href="/help/edit/">場面を切り出す手順</a></p>
+  <h2>三、手元に置く</h2>
+  <p>ブラウザーからそのまま使えるほか、パソコンやスマートフォンにもインストールできます。<a href="/download/">ダウンロードページ</a>で通常版とベータ版を配布しています。</p>
+</Page>

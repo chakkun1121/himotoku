@@ -1,23 +1,14 @@
-<!doctype html>
-<html lang="ja">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#fcfaf2">
-  <meta name="description" content="ひもとくのダウンロード。お使いのパソコンやスマートフォンに合わせて、アプリの入手方法を選べます。">
-  <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="icon" href="/himotoku-192.png">
-  <link rel="stylesheet" href="/guide.css">
-  <title>ダウンロード｜ひもとく</title>
-  <script defer src="/register.js"></script>
-  <script defer src="/downloads.js"></script>
-</head>
-<body class="download">
-  <header><h1><a href="/">ひもとく</a></h1><a href="/">説明に戻る</a></header>
-  <main>
+---
+import Page from '../layouts/Page.astro'
+import { version } from '../../public/version.json'
+const release = 'https://github.com/chakkun1121/himotoku/releases/download/v'+version
+---
+<Page kind="download" title="ダウンロード" description="端末に合ったひもとくの通常版とベータ版を入手できます。">
+  <script slot="head" is:inline defer src="/downloads.js"></script>
     <section>
-      <h2>ダウンロード</h2>
-      <p>通常版 v__VERSION__ と、試験公開時の<a href="#beta">ベータ版</a>を提供しています。初めての方は通常版をお選びください。</p>
+      <h1>ダウンロード</h1>
+      <p>通常版 v{version} と、試験公開時の<a href="#beta">ベータ版</a>を提供しています。初めての方は通常版をお選びください。</p>
+      <a id="recommended" class="open" href="/app/">ブラウザーで開く</a>
       <nav aria-label="端末の選択">
         <a href="#windows">Windows</a><a href="#mac">Mac</a><a href="#linux">Linux</a>
         <a href="#android">Android</a><a href="#ios">iPhone・iPad</a>
@@ -29,31 +20,31 @@
       <h2>Windows</h2>
       <p>インテル・ＡＭＤのパソコンは x64、スナップドラゴン搭載機は ARM64 を選びます。インストーラーにはコード署名がありません。</p>
       <nav aria-label="Windows のインストーラー">
-        <a href="__RELEASE__/himotoku-windows-x64-setup.exe">x64 版を入手</a>
-        <a href="__RELEASE__/himotoku-windows-arm64-setup.exe">ARM64 版を入手</a>
+        <a href={`${release}/himotoku-windows-x64-setup.exe`}>x64 版を入手</a>
+        <a href={`${release}/himotoku-windows-arm64-setup.exe`}>ARM64 版を入手</a>
       </nav>
     </section>
     <section id="mac">
       <h2>Mac</h2>
       <p>アップルシリコンとインテルの両方に対応します。未公証のため、起動が制限される場合はブラウザー版をご利用ください。</p>
-      <nav><a href="__RELEASE__/himotoku-macos-universal.zip">共通版を入手</a></nav>
+      <nav><a href={`${release}/himotoku-macos-universal.zip`}>共通版を入手</a></nav>
     </section>
     <section id="linux">
       <h2>Linux</h2>
       <p>インストールスクリプトは機種を自動判別します。保存したフォルダーで <code>sh install.sh</code> を実行します。管理者権限がなければ自分用に入ります。</p>
-      <nav><a href="__RELEASE__/install.sh">スクリプトを入手</a><button id="copy" type="button">コマンドをコピー</button></nav>
-      <p>Ubuntu・Debian では deb 版を選びます。パッケージ管理で更新する場合は、<a href="https://github.com/chakkun1121/himotoku#apt-でのインストールと更新">導入手順（GitHub）</a>をご覧ください。</p>
+      <nav><a href={`${release}/install.sh`}>スクリプトを入手</a><button id="copy" type="button">コマンドをコピー</button></nav>
+      <p>Ubuntu・Debian では deb 版を選びます。パッケージ管理で更新する場合は、<a href="https://github.com/chakkun1121/himotoku/blob/main/docs/INSTALL.md">導入手順（GitHub）</a>をご覧ください。</p>
       <nav aria-label="Linux のパッケージ">
-        <a href="__RELEASE__/himotoku___VERSION___amd64.deb">deb・amd64</a>
-        <a href="__RELEASE__/himotoku___VERSION___arm64.deb">deb・arm64</a>
-        <a href="__RELEASE__/himotoku-amd64.AppImage">AppImage・amd64</a>
-        <a href="__RELEASE__/himotoku-arm64.AppImage">AppImage・arm64</a>
+        <a href={`${release}/himotoku_${version}_amd64.deb`}>deb・amd64</a>
+        <a href={`${release}/himotoku_${version}_arm64.deb`}>deb・arm64</a>
+        <a href={`${release}/himotoku-amd64.AppImage`}>AppImage・amd64</a>
+        <a href={`${release}/himotoku-arm64.AppImage`}>AppImage・arm64</a>
       </nav>
     </section>
     <section id="android">
       <h2>Android</h2>
       <p>動作確認用のデバッグ版です。旧署名の版から移行するときだけ再インストールが必要です。アプリ内の履歴や設定は消えるためご注意ください。</p>
-      <nav><a href="__RELEASE__/himotoku-arm64-debug.apk">ARM64 版を入手</a></nav>
+      <nav><a href={`${release}/himotoku-arm64-debug.apk`}>ARM64 版を入手</a></nav>
     </section>
     <section id="ios">
       <h2>iPhone・iPad</h2>
@@ -69,10 +60,9 @@
     </section>
     <section>
       <h2>配布情報</h2>
-      <p>ひもとく v__VERSION__<br><a href="https://github.com/chakkun1121/himotoku/releases/tag/v__VERSION__">公開記録（GitHub）</a></p>
-      <nav><a href="__RELEASE__/SHA256SUMS">検証用ハッシュ一覧</a><a href="__RELEASE__/SHA256SUMS.asc">電子署名</a></nav>
+      <p>ひもとく v{version}<br/><a href={`https://github.com/chakkun1121/himotoku/releases/tag/v${version}`}>公開記録（GitHub）</a></p>
+      <nav><a href={`${release}/SHA256SUMS`}>検証用ハッシュ一覧</a><a href={`${release}/SHA256SUMS.asc`}>電子署名</a></nav>
       <a href="/">説明に戻る</a>
     </section>
-  </main>
-</body>
-</html>
+
+</Page>

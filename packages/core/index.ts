@@ -35,6 +35,7 @@ export type AlignmentOptions = { signal: AbortSignal, progress: (completed: numb
 export interface BackendAdapter {
   readonly saveOnApply?: boolean
   readonly browserHistory?: boolean
+  openHelp?(): void | Promise<void>
   settingsPage?(show:boolean): void
   setFullscreen?(enabled:boolean): Promise<void>
   tileBudget?(): Promise<number>

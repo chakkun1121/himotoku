@@ -45,7 +45,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       ${editTools}
       <button class="settings" aria-expanded="false"><span>設定</span></button>
       <button class="theme"><span>夜咄</span></button>
-      <button class="help" aria-expanded="false"><span>手引き</span></button>
+      <button class="help" aria-keyshortcuts="F1"><span>手引き</span></button>
       </div>
       <div class="window-grip" hidden>ひもとく</div>
       <div class="tool-hint" aria-hidden="true" hidden></div>
@@ -80,7 +80,6 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
         <small class="build-label"></small>
       </div>
     </section>
-    <aside class="guide" hidden>左矢印で進む・右矢印で戻る<br>単体画像は上で拡大・下で縮小<br>絵巻は下で進む・上で戻る<br>紙をつかんで移動<br>＋と－または二本指で拡大・縮小<br>０で全体表示<br>空白キーで進む<br>Ｆ１１で全画面表示<br>初期表示に戻るにはＨｏｍｅ</aside>
     <div class="loading" role="status" hidden></div>
     <output></output>
     <div role="alert"></div>`
@@ -94,7 +93,6 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   const loading = get('.loading')
   const status = get('output')
   const nav = get('nav')
-  const help = get('.guide')
   const options = get('.options')
   const threshold = get<HTMLInputElement>('.threshold')
   threshold.value = localStorage.getItem('himotoku:threshold') || '8'
@@ -137,8 +135,6 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   const editor = createEditor(root,backend,()=>{navigatorUI.invalidate();draw()},reset,()=>view,()=>{
     stop()
     closeOptions()
-    help.hidden = true
-    get('.help').setAttribute('aria-expanded','false')
   },open)
   const navigatorUI=navigation(root,draw,resize,stop,(context,v,p)=>editor.paint(context,v,p,true))
   function trim() {
@@ -167,7 +163,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   function resize() {
     // Ignore zero-sized intermediate layouts during rotation or split-screen.
     if (root.clientWidth<=nav.offsetWidth || !root.clientHeight) return
-    const editorWidth=get('.adjustments-panel').offsetWidth
+    const editorWidth=get('.adjustments-panel').offsetWidth || (root.classList.contains('edit-mode') ? get('.saving-panel').offsetWidth : 0)
     const w = Math.max(1,root.clientWidth-nav.offsetWidth-editorWidth)
     root.style.setProperty('--edit-width',editorWidth+'px')
     const h = root.clientHeight-navigatorUI.layout(view,w)
@@ -195,6 +191,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   observer.observe(root)
   // Insets can change without resizing the viewport, e.g. when a system bar appears.
   observer.observe(get('.adjustments-panel'),{box:'border-box'})
+  observer.observe(get('.saving-panel'),{box:'border-box'})
   observer.observe(nav, { box: 'border-box' })
   observer.observe(get('.navigation'), { box: 'border-box' })
   function stop() { cancelAnimationFrame(animation) }
@@ -217,8 +214,6 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     if (show === !options.hidden) return
     stop()
     editor.close()
-    help.hidden = true
-    get('.help').setAttribute('aria-expanded','false')
     message.textContent = ''
     options.hidden = !show
     root.classList.toggle('settings-page',show)
@@ -293,8 +288,6 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     resize()
     if (!visible) {
       closeOptions()
-      help.hidden = true
-      get('.help').setAttribute('aria-expanded', 'false')
     }
   }
   toggle.onclick = () => setTools(toggle.getAttribute('aria-expanded') !== 'true')
@@ -378,9 +371,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       editor.load(result)
       requested = result.position ?? 0
       get('.cover').hidden = true
-      get('.help').setAttribute('aria-expanded', 'false')
       closeOptions()
-      help.hidden = true
       root.classList.add('reading')
       reset()
       recents.remember(result)
@@ -423,7 +414,6 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   root.querySelectorAll<HTMLButtonElement>('.open').forEach(b => b.onclick = () => {
     const show=get('.open-panel').hidden
     closeOptions()
-    help.hidden=true
     get('.open-panel').hidden=!show
   })
   get('.local-file').onclick=()=>{closeOptions();void open(()=>backend.open())}
@@ -438,11 +428,13 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   get('.theme').onclick = () => {
     toolbar.theme(root.classList.toggle('night'))
   }
-  get('.help').onclick = () => {
-    closeOptions()
-    help.hidden = !help.hidden
-    get('.help').setAttribute('aria-expanded', String(!help.hidden))
+  async function openHelp() {
+    try {
+      if (backend.openHelp) await backend.openHelp()
+      else window.open('/help/', '_blank', 'noopener')
+    } catch { message.textContent='ブラウザーで himotoku.chakkun1121.com/help/ を開いてください' }
   }
+  get('.help').onclick = openHelp
   root.ondragover = e => e.preventDefault()
   root.ondrop = e => {
     e.preventDefault()
@@ -520,11 +512,20 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     const {offset,top,zoom:oldZoom}=view
     const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? view.width : 1
     const horizontal = Math.abs(e.deltaX) > Math.abs(e.deltaY)
-    if (e.ctrlKey || e.metaKey || (!view.isScroll && !horizontal)) zoom(Math.exp(-e.deltaY * unit / 500))
+    // Some WebViews convert Shift + wheel to horizontal deltas.
+    if (e.shiftKey && !e.ctrlKey && !e.metaKey) {
+      const distance = e.deltaMode === 2 ? view.height : unit
+      view.move(0, -(e.deltaY || e.deltaX) * distance)
+    } else if (e.ctrlKey || e.metaKey || (!view.isScroll && !horizontal)) zoom(Math.exp(-e.deltaY * unit / 500))
     else view.move((horizontal ? -e.deltaX : e.deltaY) * unit)
     if (offset!==view.offset || top!==view.top || oldZoom!==view.zoom) drawMotion()
   }
   window.addEventListener('keydown', e => {
+    if (e.key==='F1') {
+      e.preventDefault()
+      if (!e.repeat) void openHelp()
+      return
+    }
     if (root.querySelector('dialog[open]')) return
     if (!options.hidden) {
       if (e.key === 'Escape') { e.preventDefault(); closeOptions() }
@@ -541,8 +542,6 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       editor.exitEditing()
       draw()
       closeOptions()
-      help.hidden = true
-      get('.help').setAttribute('aria-expanded', 'false')
       message.textContent = ''
       setTools(true)
       return

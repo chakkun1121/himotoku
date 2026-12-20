@@ -8,7 +8,7 @@
     "build": "tsc && vite build",
     "beta": "node scripts/beta.mjs",
     "build:pwa-beta": "tsc && vite build --outDir dist/app-beta --emptyOutDir && bun scripts/pwa.ts --beta",
-    "build:pwa": "bun run build && bun scripts/pwa.ts",
+    "build:pwa": "bun run build && astro build && bun scripts/pwa.ts",
     "test:browser": "bun run build:pwa && bun run build:pwa-beta && node tests/browser.mjs",
     "build:deb": "tauri build --bundles deb",
     "build:windows": "tauri build --bundles nsis",
@@ -28,9 +28,12 @@
     "lucide": "^1.92.0"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
     "@tauri-apps/cli": "^2",
+    "astro": "5",
     "fast-png": "6.4.0",
     "playwright-core": "1.66.0",
+    "tailwindcss": "4.3.5",
     "typescript": "~6.0.3",
     "vite": "^8.0.16"
   }

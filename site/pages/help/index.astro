@@ -1,0 +1,17 @@
+---
+import Page from '../../layouts/Page.astro'
+import type { MarkdownInstance } from 'astro'
+const articles = Object.values(import.meta.glob<MarkdownInstance<{title:string,description:string,order:number}>>('./*.md',{eager:true}))
+  .sort((a,b)=>a.frontmatter.order-b.frontmatter.order)
+---
+<Page kind="help" title="手引き" description="ひもとくで画像を開く方法や、鑑賞、編集、保存の手順を紹介します。">
+  <section>
+    <h1>操作の手引き</h1>
+    <ol>
+      {articles.map(({url,frontmatter})=><li>
+        <a href={url?.replace(/\/?$/, '/')}>{frontmatter.title}</a>
+        <p>{frontmatter.description}</p>
+      </li>)}
+    </ol>
+  </section>
+</Page>

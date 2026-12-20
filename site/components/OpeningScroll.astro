@@ -1,0 +1,660 @@
+<!--
+  初回訪問時の開幕アニメーション（巻子本が紐解かれる）。
+  表示条件: <html> に emaki-opening クラスが付いているときだけ（親の head 内インラインスクリプトが付与）。
+  再生を始めた時点で sessionStorage（タブを閉じて新しく開けばまた見える）"emaki-opening-seen" を立て、
+  終了・スキップ時にクラスを外し、要素を取り除く。
+-->
+<div id="opening-scroll" aria-hidden="true">
+  <div class="veil veil-top"></div>
+  <div class="veil veil-bottom"></div>
+  <div class="veil veil-l"></div>
+  <div class="veil veil-r"></div>
+  <div class="roll">
+    <span class="cap cap-top"></span>
+    <div class="body">
+      <span class="texture"></span>
+      <span class="indigo"></span>
+      <span class="swirl swirl-top"></span>
+      <span class="swirl swirl-bottom"></span>
+      <span class="wrap">
+        <span class="turn"></span>
+        <span class="turn"></span>
+        <span class="turn"></span>
+        <span class="turn"></span>
+        <span class="turn"></span>
+      </span>
+      <div class="daisen"><span>ひもとく</span></div>
+      <span class="shade"></span>
+    </div>
+    <span class="cap cap-bottom"></span>
+  </div>
+  <div class="strip">
+    <span class="cloth"></span>
+    <span class="stick"></span>
+  </div>
+  <svg class="cord" aria-hidden="true">
+    <defs>
+      <pattern id="opening-braid" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width="6" height="6" fill="#7a1f2b" />
+        <line x1="0" y1="0" x2="0" y2="6" stroke="#c26b7b" stroke-width="2" />
+      </pattern>
+    </defs>
+    <path class="cord-shadow" d="" />
+    <path class="cord-braid" d="" />
+  </svg>
+</div>
+
+<style>
+  #opening-scroll {
+    display: none;
+    /* 紙・布の繊維（data URI の SVG ノイズ） */
+    --paper-noise: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.35  0 0 0 0 0.3  0 0 0 0 0.25  0 0 0 0.22 0'/></filter><rect width='180' height='180' filter='url(%23n)'/></svg>");
+    --cloth-noise: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='c'><feTurbulence type='fractalNoise' baseFrequency='0.6' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.45  0 0 0 0 0.32  0 0 0 0 0.1  0 0 0 0.4 0'/></filter><rect width='160' height='160' filter='url(%23c)'/></svg>");
+    --indigo-noise: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='i'><feTurbulence type='fractalNoise' baseFrequency='0.7' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.05  0 0 0 0 0.08  0 0 0 0 0.2  0 0 0 0.5 0'/></filter><rect width='160' height='160' filter='url(%23i)'/></svg>");
+  }
+
+  :global(html.emaki-opening) #opening-scroll {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    overflow: hidden;
+    touch-action: none;
+    writing-mode: horizontal-tb;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  /* 覆い（巻物の外側）。円筒と表紙の間はサイト本体が見える */
+  .veil {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    /* 広げている間の背景は黒（舞台のように巻物だけを見せる） */
+    background-color: #0d0d0d;
+  }
+  .veil-l {
+    left: 0;
+    width: 0;
+  }
+  .veil-r {
+    right: 0;
+    left: 0;
+  }
+  /* 本紙の上下の余白（軸首がはみ出して見える） */
+  .veil-top,
+  .veil-bottom {
+    left: 0;
+    right: 0;
+    height: 3%;
+  }
+  .veil-top {
+    bottom: auto;
+  }
+  .veil-bottom {
+    top: auto;
+    bottom: 0;
+  }
+
+  /* 巻いた円筒（軸首 + 本体） */
+  /* 毛筆が読み込まれるまでは題簽だけを隠す（藍色の巻物は先に出して、下のサイトが透けないようにする）。読み込めたら題簽をフェードイン */
+  .daisen {
+    transition: opacity 0.3s ease-out;
+  }
+  #opening-scroll:not(.ready) .daisen {
+    opacity: 0 !important;
+  }
+
+  /* 高さは CSS で画面に合わせる（モバイルのアドレスバーの出入りなどで画面の高さが変わっても下が空かないように） */
+  .roll {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    will-change: transform;
+  }
+
+  .cap {
+    position: absolute;
+    left: 30%;
+    width: 40%;
+    height: 1.5%;
+    background: #d9c29a;
+    border-radius: 3px;
+    box-shadow: inset -2px 0 0 rgba(0, 0, 0, 0.12);
+  }
+  .cap-top {
+    top: 1.5%;
+  }
+  .cap-bottom {
+    bottom: 1.5%;
+  }
+
+  .body {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 3%;
+    bottom: 3%;
+    border-radius: 4px;
+    overflow: hidden;
+    /* 紙の面（巻物の内側）。光源は左上。陰影は固定（回転しても動かない） */
+    background-image:
+      radial-gradient(ellipse 120% 55% at 28% 22%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 60%),
+      linear-gradient(
+        to right,
+        /* 本紙の裏。本来は無地だが、サイトの紙と見分けられるようにごく薄く色を付ける */
+        #ddd6c6 0%,
+        #ebe5d7 22%,
+        #f1ece0 45%,
+        #e9e3d4 72%,
+        #d6cebc 100%
+      );
+    box-shadow: 12px 0 26px -6px rgba(40, 25, 10, 0.34), 0 0 6px rgba(40, 25, 10, 0.2);
+  }
+
+  /* 表面の繊維。回転に合わせて background-position を動かす */
+  .texture {
+    position: absolute;
+    inset: 0;
+    background-image: var(--paper-noise);
+    background-size: 180px 180px;
+    background-position: 0 0;
+    mix-blend-mode: multiply;
+  }
+
+  /* 外側の藍色の布。回ると左へ流れて消え、右から白い紙が入ってくる（境目は縦の直線） */
+  .indigo {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0;
+    background-color: #1b2a52;
+    background-image:
+      var(--indigo-noise),
+      linear-gradient(to right, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 35%),
+      linear-gradient(to right, #14204a, #22345f 40%, #1a2850);
+    background-size: 160px 160px, 100% 100%, 100% 100%;
+    background-repeat: repeat, no-repeat, no-repeat;
+  }
+
+  /* 上下の端に、巻いた紙の層（渦の断面） */
+  .swirl {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 3%;
+    border-radius: 50%;
+    background: repeating-linear-gradient(to bottom, rgba(110, 90, 60, 0.28) 0 1px, transparent 1px 3px);
+    opacity: 0.35;
+  }
+  .swirl-top {
+    top: 0;
+  }
+  .swirl-bottom {
+    bottom: 0;
+  }
+
+  /* 円筒の陰影（布と題簽の上にも重ねる）。光源は左上、左右の端が暗い */
+  .shade {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 120% 55% at 28% 22%, rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0) 60%),
+      linear-gradient(
+        to right,
+        rgba(60, 40, 20, 0.14) 0%,
+        rgba(60, 40, 20, 0) 22%,
+        rgba(60, 40, 20, 0) 62%,
+        rgba(60, 40, 20, 0.26) 100%
+      );
+    pointer-events: none;
+  }
+
+  /* 臙脂の平紐。数周（5 本の細い帯）がぴったり並ぶ。周の境目は細い線 */
+  .wrap {
+    position: absolute;
+    left: -0.5%;
+    right: -0.5%;
+    top: 50%;
+    height: 5vh; /* 平紐（幅 1vh）を 5 周 */
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+  }
+  .turn {
+    flex: 1 1 0;
+    border-bottom: 1px solid rgba(30, 4, 8, 0.45);
+    background-image:
+      repeating-linear-gradient(104deg, rgba(0, 0, 0, 0.08) 0 1px, transparent 1px 4px),
+      linear-gradient(to right, #6e1822, #8e2b38 45%, #6e1822);
+  }
+
+  /* 題簽（円筒の表面に貼られている。回ると表面を流れて縮む） */
+  .daisen {
+    position: absolute;
+    left: 16%;
+    width: 68%;
+    top: 8%;
+    height: 36%;
+    writing-mode: vertical-rl;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #f9f6ee;
+    background-image: var(--paper-noise);
+    clip-path: polygon(0.8% 0, 100% 0.6%, 99.4% 100%, 0 99.4%);
+    transform-origin: 50% 50%;
+  }
+  .daisen span {
+    font-family: var(--font-mouhitsu);
+    color: #222;
+    font-size: 3.8vh;
+    letter-spacing: 0.08em;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  /* 表紙（金の布）＋八双（右端の細い棒。外側は藍） */
+  /* 本紙（巻物の紙の範囲）は画面の 94%。上下 3% ずつ余白にする */
+  .strip {
+    position: absolute;
+    left: 0;
+    top: 3%;
+    bottom: 3%;
+    will-change: transform;
+  }
+  .cloth {
+    position: absolute;
+    left: 0;
+    width: 0;
+    top: 0;
+    bottom: 0;
+    /* 金の布: 細かい布目と縦方向のゆるやかな明暗だけ（光沢の帯は機械的に見えるので付けない） */
+    background-color: #c3a04a;
+    background-image:
+      var(--cloth-noise),
+      linear-gradient(
+        to bottom,
+        rgba(255, 235, 180, 0.1) 0%,
+        rgba(90, 60, 10, 0.06) 35%,
+        rgba(255, 235, 180, 0.08) 70%,
+        rgba(90, 60, 10, 0.07) 100%
+      ),
+      linear-gradient(to right, #b8903a, #c9a54a 40%, #bf9840);
+    background-size: 160px 160px, 100% 100%, 100% 100%;
+    background-repeat: repeat, no-repeat, no-repeat;
+    clip-path: polygon(0 0.3%, 100% 0, 99.6% 100%, 0.4% 99.6%);
+  }
+  .stick {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: linear-gradient(to right, #142040, #2b3f6b 50%, #16224a);
+    box-shadow: 0 0 3px rgba(0, 0, 0, 0.3);
+  }
+
+  /* 紐（八双から右へ真っ直ぐ。組紐の編み目） */
+  .cord {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+    opacity: 0;
+  }
+  .cord-shadow {
+    fill: none;
+    stroke: #3a0c13;
+    stroke-width: 1.35vh;
+    stroke-linecap: round;
+    opacity: 0.35;
+    transform: translateY(2px);
+  }
+  .cord-braid {
+    fill: none;
+    stroke: url(#opening-braid);
+    stroke-width: 1vh;
+    stroke-linecap: round;
+  }
+
+  /* 「左へスクロールして読み進めます」は再生が終わってから出す（案内側の transition でフェードイン） */
+  :global(html.emaki-opening #scroll-guide) {
+    opacity: 0 !important;
+  }
+
+  @media print {
+    #opening-scroll,
+    :global(html.emaki-opening) #opening-scroll {
+      display: none !important;
+    }
+  }
+</style>
+
+<script>
+  const SEEN_KEY = "emaki-opening-seen";
+  const SKIP_MS = 350;
+
+  // geometry-begin
+  // 各段階の終わり（ms）。順に、紐がほどける → 左に寄せる → 引き出す（表紙が右へ完全に出る）
+  // → 軸が左へ完全に出る → 元の大きさに戻す（同時にフェード）。段階は重ならない。
+  const T_HOLD = 600;
+  const T_UNTIE = 1300;
+  const T_SHIFT = 1850;
+  const T_PULL = 4000;
+  const T_LEFT = 4550;
+  const T_END = 5050;
+
+  const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const seg = (t: number, a: number, b: number) => clamp((t - a) / (b - a));
+  const easeInOut = (p: number) => -(Math.cos(Math.PI * p) - 1) / 2;
+  const easeOut = (p: number) => 1 - Math.pow(1 - p, 3);
+
+  interface Layout {
+    W: number;
+    H: number;
+    rw: number;
+    clothW: number;
+    stickW: number;
+    rollL0: number;
+    rollTarget: number;
+    shiftDx: number;
+    pullS: number;
+    leftTravel: number;
+    tieY: number;
+    cordEnd: number;
+  }
+
+  function layout(W: number, H: number): Layout {
+    const rw = Math.min(H / 7.5, W / 4); // 円筒の幅（回転しても一定）
+    const clothW = rw * 1.5; // 表紙の幅
+    const stickW = 3; // 八双
+    const rollL0 = (W - (rw + clothW + stickW)) / 2; // 最初は中央
+    const rollTarget = W * 0.05; // 左に寄せた後の円筒の左端
+    return {
+      W,
+      H,
+      rw,
+      clothW,
+      stickW,
+      rollL0,
+      rollTarget,
+      shiftDx: rollTarget - rollL0,
+      // 八双が右の外へ出きる量。表紙の左端が画面右端に来るまで動かす（表紙は八双の左）
+      pullS: W + clothW + 3 - (rollTarget + rw + 1.5),
+      leftTravel: rollTarget + rw * 1.2, // 円筒が左の外へ出きる量
+      tieY: H * 0.5, // 紐を八双に結ぶ高さ
+      cordEnd: W + 60, // 紐は右端の外まで続く
+    };
+  }
+
+  // 時刻 t での配置。描画（render）と検証は、この関数だけを使う
+  function geom(t: number, L: Layout) {
+    const { W, H, rw, clothW, rollL0, shiftDx, pullS, leftTravel } = L;
+    // 紐のほどけ: 5 本の巻きが外側（上下）から順に緩む（1 本 200ms）
+    const order = [4, 0, 3, 1, 2];
+    const turnP = [0, 1, 2, 3, 4].map((i) => {
+      const s = T_HOLD + order.indexOf(i) * 120;
+      return seg(t, s, s + 200);
+    });
+    const grow = turnP.reduce((a, b) => a + b, 0) / turnP.length;
+
+    const sh = easeInOut(seg(t, T_UNTIE, T_SHIFT)); // 左に寄せる
+    const m = easeInOut(seg(t, T_SHIFT, T_PULL)); // 引き出す（表紙と八双が右へ）
+    const m2 = easeInOut(seg(t, T_PULL, T_LEFT)); // 軸の退場（左へ）
+    const pe = easeInOut(seg(t, T_SHIFT, T_SHIFT + 450)); // 回転（表面の流れ）
+    const r = easeOut(seg(t, T_LEFT, T_END)); // 元の大きさに戻す
+
+    const baseX = rollL0 + shiftDx * sh;
+    const rollX = baseX - leftTravel * m2;
+    const stickX = baseX + rw + 1.5 + pullS * m;
+    const cw = clamp(stickX - (baseX + rw) - 1.5, 0, clothW); // 表紙は引き出されてから最大幅まで現れる
+    const clothLeft = stickX - cw;
+
+    return {
+      rollX,
+      stickX,
+      cw,
+      clothLeft,
+      grow,
+      turnP,
+      m,
+      m2,
+      pe,
+      xb: rw * (1 - pe), // 藍（左）と白い紙（右）の境目
+      texX: -(rw * 0.9 * pe + rw * 0.5 * m2), // 表面の流れ（左向き）
+      daisenX: -(rw / 2) * Math.sin((Math.PI / 2) * pe),
+      daisenSX: Math.cos((Math.PI / 2) * pe),
+      sc: 0.94 + 0.06 * r,
+      tx: (clothLeft - 0.94 * W) * (1 - r), // サイトの右端を表紙の左端に合わせる
+      ty: 0.03 * H * (1 - r),
+      r,
+    };
+  }
+  // geometry-end
+
+  const markSeen = () => {
+    try {
+      sessionStorage.setItem(SEEN_KEY, "1");
+    } catch {
+      /* 保存できなくても表示は進める */
+    }
+  };
+
+  const html = document.documentElement;
+  const root = document.getElementById("opening-scroll") as HTMLElement | null;
+
+  if (html.classList.contains("emaki-opening")) {
+    if (!root) {
+      html.classList.remove("emaki-opening");
+    } else {
+      init(root);
+    }
+  }
+
+  function init(root: HTMLElement) {
+    const veilL = root.querySelector<HTMLElement>(".veil-l")!;
+    const veilR = root.querySelector<HTMLElement>(".veil-r")!;
+    const roll = root.querySelector<HTMLElement>(".roll")!;
+    const texture = root.querySelector<HTMLElement>(".texture")!;
+    const indigo = root.querySelector<HTMLElement>(".indigo")!;
+    const cloth = root.querySelector<HTMLElement>(".cloth")!;
+    const daisen = root.querySelector<HTMLElement>(".daisen")!;
+    const strip = root.querySelector<HTMLElement>(".strip")!;
+    const cord = root.querySelector<SVGSVGElement>(".cord")!;
+    const cordPaths = Array.from(root.querySelectorAll<SVGPathElement>(".cord-shadow, .cord-braid"));
+    const turns = Array.from(root.querySelectorAll<HTMLElement>(".turn"));
+
+    // 画面の大きさは再生中にも変わる（モバイルのアドレスバーの出入り、回転、ウィンドウの変更）。
+    // 最初の大きさのままだと、広がった分（主に下）から覆いの外のサイト本体が見えてしまうので、変わるたびに測り直す
+    let L = layout(root.clientWidth, root.clientHeight);
+    const applyLayout = () => {
+      roll.style.width = `${L.rw}px`;
+      strip.style.width = `${L.clothW + L.stickW}px`;
+      cord.setAttribute("viewBox", `0 0 ${L.W} ${L.H}`);
+    };
+    applyLayout();
+
+    // サイト本体を 1 つの箱にまとめて縮める（各要素ごとに変形すると基準点がずれるため）
+    let stage: HTMLElement | null = null;
+    let stageOx = 0;
+    let stageOy = 0;
+    // 変形前のサイトの右上を測る（縮めて引き出すときの基準）
+    const measureStage = () => {
+      const s = stage;
+      if (!s) return;
+      const prev = s.style.transform;
+      s.style.transform = "";
+      const rect = s.getBoundingClientRect();
+      stageOx = rect.right;
+      stageOy = rect.top;
+      s.style.transform = prev;
+    };
+    const wrapSite = () => {
+      const keep = (el: Element) => el === root || el.id === "scroll-guide" || el.tagName === "SCRIPT";
+      const kids = Array.from(document.body.children).filter((el) => !keep(el));
+      if (kids.length === 0) return;
+      const s = document.createElement("div");
+      s.id = "opening-stage";
+      // 縦書きなのでサイトの箱は画面より横に長く、右端が先頭。右上を基点にする
+      s.style.transformOrigin = "100% 0";
+      document.body.insertBefore(s, kids[0]);
+      kids.forEach((k) => s.appendChild(k));
+      stage = s;
+      // 変形前の右上の位置を覚え、サイトの先頭（右端）を表紙の左端に合わせる
+      measureStage();
+    };
+    const unwrapSite = () => {
+      const s = stage;
+      if (!s) return;
+      while (s.firstChild) s.parentNode?.insertBefore(s.firstChild, s);
+      s.remove();
+      stage = null;
+    };
+
+    const render = (t: number) => {
+      const g = geom(t, L);
+      const { W, clothW, stickW, cordEnd, tieY } = L;
+
+      turns.forEach((el, i) => {
+        el.style.opacity = String(1 - g.turnP[i]);
+        el.style.transform = `translateX(${(g.turnP[i] * 1.2).toFixed(2)}%)`;
+      });
+
+      roll.style.transform = `translate3d(${g.rollX.toFixed(2)}px,0,0)`;
+      strip.style.transform = `translate3d(${(g.stickX - clothW).toFixed(2)}px,0,0)`;
+      cloth.style.left = `${(clothW - g.cw).toFixed(2)}px`;
+      cloth.style.width = `${g.cw.toFixed(2)}px`;
+
+      // 藍の布（左）と白い紙（右）。境目は回転と同じ速さで左へ動く
+      indigo.style.width = `${g.xb.toFixed(2)}px`;
+      indigo.style.backgroundPosition = `${g.texX.toFixed(2)}px 0, 0 0, 0 0`;
+      texture.style.backgroundPositionX = `${g.texX.toFixed(2)}px`;
+      daisen.style.transform = `translateX(${g.daisenX.toFixed(2)}px) scaleX(${g.daisenSX.toFixed(4)})`;
+
+      // サイト本体: 右端を表紙の左端に合わせて本紙の範囲（94%）に縮めて引き出し、最後に元へ戻す
+      if (stage) {
+        (stage as HTMLElement).style.transform =
+          `translate(${(g.tx + g.sc * W - stageOx).toFixed(2)}px, ${(g.ty - stageOy).toFixed(2)}px) scale(${g.sc.toFixed(4)})`;
+      }
+
+      // 覆い: 円筒の左と、八双の右だけ。その間と、サイトが出た左の余白は覆う
+      veilL.style.width = `${clamp(g.rollX, 0, W).toFixed(2)}px`;
+      veilR.style.left = `${clamp(g.stickX + stickW, 0, W).toFixed(2)}px`;
+
+      // 紐: 八双の中ほどに結ばれ、ほどけた分だけ右へ伸びる
+      const bx = g.stickX + stickW / 2;
+      const endX = bx + (cordEnd - bx) * g.grow;
+      const d = `M${bx.toFixed(2)} ${tieY.toFixed(2)} L${endX.toFixed(2)} ${tieY.toFixed(2)}`;
+      cordPaths.forEach((p) => p.setAttribute("d", d));
+      cord.style.opacity = String(seg(t, T_HOLD, T_HOLD + 100));
+
+      // 軸が出きってから、元の大きさに戻すのと同時にフェード
+      root.style.opacity = String(1 - g.r);
+    };
+
+    let done = false;
+    let raf = 0;
+    let t0 = 0;
+    let ready = false;
+    let skipAt: number | null = null;
+
+    const onSkip = () => {
+      if (skipAt !== null) return;
+      skipAt = performance.now();
+      // スキップしたらサイトはすぐ元の位置・大きさに戻し、覆いだけをフェードさせる
+      if (stage) (stage as HTMLElement).style.transform = "";
+    };
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      onSkip();
+    };
+    const onTouchMove = (e: TouchEvent) => e.preventDefault();
+    const opts: AddEventListenerOptions = { passive: false };
+
+    // 大きさが変わったら測り直す（次のフレームの描画から反映）
+    const onResize = () => {
+      const w = root.clientWidth;
+      const h = root.clientHeight;
+      if (w === L.W && h === L.H) return;
+      L = layout(w, h);
+      applyLayout();
+      // スキップ後はサイトを元の位置に戻してあるので、基準だけ測り直す
+      measureStage();
+    };
+    const resizeObserver = new ResizeObserver(onResize);
+
+    const detach = () => {
+      resizeObserver.disconnect();
+      window.removeEventListener("wheel", onWheel, opts);
+      window.removeEventListener("touchmove", onTouchMove, opts);
+      window.removeEventListener("pointerdown", onSkip);
+      window.removeEventListener("keydown", onSkip);
+    };
+
+    const finish = () => {
+      if (done) return;
+      done = true;
+      cancelAnimationFrame(raf);
+      detach();
+      markSeen();
+      unwrapSite();
+      html.classList.remove("emaki-opening");
+      root.remove();
+    };
+
+    const loop = (now: number) => {
+      if (skipAt !== null) {
+        const f = clamp((now - skipAt) / SKIP_MS);
+        root.style.opacity = String(1 - f);
+        if (f >= 1) return finish();
+      } else if (!ready) {
+        render(0);
+      } else {
+        const t = now - t0;
+        if (t >= T_END) return finish();
+        render(Math.max(0, t));
+      }
+      raf = requestAnimationFrame(loop);
+    };
+
+    // 再生を始めた時点で記録する（途中で再読み込みしても二度目は出ない）
+    markSeen();
+
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      finish();
+      return;
+    }
+
+    resizeObserver.observe(root);
+    window.addEventListener("wheel", onWheel, opts);
+    window.addEventListener("touchmove", onTouchMove, opts);
+    window.addEventListener("pointerdown", onSkip);
+    window.addEventListener("keydown", onSkip);
+
+    wrapSite();
+    render(0);
+    raf = requestAnimationFrame(loop);
+
+    // 題簽の毛筆が読み込まれてから文字を出して再生を始める（遅いときは 2 秒で諦めて進める）
+    const label = daisen.querySelector<HTMLElement>("span")!;
+    const start = () => {
+      if (ready) return;
+      ready = true;
+      root.classList.add("ready");
+      // フェードインの分（0.3 秒）だけ待ってから時間を進める
+      t0 = performance.now() + 300;
+    };
+    // 代わりのフォントで解決してしまわないよう、先頭の毛筆の名前だけで読み込みを待つ
+    const family = getComputedStyle(label).fontFamily.split(",")[0].trim().replace(/^["']|["']$/g, "");
+    Promise.race([
+      document.fonts.load(`16px "${family}"`, label.textContent ?? ""),
+      new Promise((r) => setTimeout(r, 2000)),
+    ]).then(start, start);
+  }
+</script>

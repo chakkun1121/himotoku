@@ -1,0 +1,98 @@
+@import "tailwindcss" source("..");
+/*
+ * サイト全体は縦書き（右から左）が土台。ここには全言語で使うものを書き、
+ * 言語ごとの違い（文字の向き・フォント・日本語の組版）は ja.css / en.css に書く。
+ */
+@import "./ja.css";
+
+@theme {
+  --font-serif: var(--font-page);
+  --color-washi: #fcfaf2;
+  --color-washi-border: #d1c8b4;
+  --color-sumi: #2b2b2b;
+  --color-sumi-light: #555555;
+  --color-sumi-lighter: #666666;
+  --color-ink-dark: #3b2f2f;
+  --color-enji: #8c3a3a;
+  --color-enji-dark: #6b2c2c;
+  --color-shu: #e94709;
+  --color-gohun: #fffffc;
+  --color-emaki-bg: #d5c5a6;
+}
+
+html,
+body {
+  margin: 0;
+  width: 100%;
+  writing-mode: vertical-rl;
+  height: 100dvh;
+  overflow-y: hidden;
+  overflow-x: auto;
+  background-color: var(--color-emaki-bg);
+  object-fit: contain;
+}
+
+/* リンク色は縦横に関係ないので共通（ビューワーのリンクアイコンの色もこれ） */
+main a {
+  @apply text-enji hover:text-enji-dark underline transition-colors;
+}
+
+.horizontal-tb {
+  writing-mode: horizontal-tb;
+}
+
+/* ビューワーの題名パネルはどの言語でも縦書き。英字は横倒し、日本語は正立 */
+#title-panel {
+  writing-mode: vertical-rl;
+  text-orientation: upright; /* 開閉ボタンの「>」を回転させない */
+
+  [lang="en"] {
+    text-orientation: mixed;
+  }
+  [lang="ja"] {
+    text-orientation: upright;
+  }
+}
+
+@media print {
+  html,
+  body,
+  main {
+    height: auto !important;
+    width: auto !important;
+    overflow: visible !important;
+  }
+}
+
+@custom-variant h-md (@media (min-height: 768px));
+@custom-variant h-lg (@media (min-height: 1024px));
+
+@media print {
+  /* 印刷に不要なUI（ナビゲーション、ボタン、固定ヘッダーなど）を消す */
+  nav,
+  header,
+  footer,
+  .no-print,
+  button,
+  .ui-controls {
+    display: none !important;
+  }
+
+  /* 背景色を白、文字色を黒に固定して印刷を綺麗にする */
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  a {
+    text-decoration: none !important;
+    color: inherit !important;
+  }
+}
+
+caption,
+figcaption {
+  font-size: 80%;
+  text-align: center;
+  text-wrap: balance; /* 折り返すとき、末尾の数文字だけが離れて落ちないように行の長さをそろえる */
+}

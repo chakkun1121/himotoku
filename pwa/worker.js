@@ -28,6 +28,12 @@ const pages = new Map(beta ? [[base,base+'index.html'],[base+'index.html',base+'
   ['/download/index.html', '/download/index.html'],
   ['/app', '/app/index.html'], ['/app/', '/app/index.html'], ['/app/index.html', '/app/index.html']
 ])
+for (const [path] of assets) {
+  if (!path.startsWith('/help/') || !path.endsWith('/index.html')) continue
+  const route = path.slice(0, -'index.html'.length)
+  pages.set(route, path)
+  pages.set(route.slice(0,-1), path)
+}
 self.addEventListener('fetch', event => {
   const request = event.request
   const url = new URL(request.url)

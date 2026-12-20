@@ -9,7 +9,7 @@ import { createServer } from 'node:http'
 import { extname } from 'node:path'
 import { chromium } from 'playwright-core'
 
-const types = {'.wasm':'application/wasm', '.html':'text/html', '.js':'text/javascript', '.css':'text/css',
+const types = {'.jpg':'image/jpeg','.wasm':'application/wasm', '.html':'text/html', '.js':'text/javascript', '.css':'text/css',
   '.webmanifest':'application/manifest+json', '.png':'image/png', '.json':'application/json',
   '.ttf':'font/ttf', '.woff2':'font/woff2'}
 const dist = new Map(readdirSync('dist', {recursive:true, withFileTypes:true})
@@ -56,6 +56,18 @@ async function run() {
   await page.route('https://api.github.com/**',route=>route.fulfill({json:beta}))
   await page.goto(origin)
   await page.waitForFunction(()=>navigator.serviceWorker.controller !== null)
+  await page.waitForFunction(()=>!document.documentElement.classList.contains('emaki-opening'))
+  for(const [w,h] of [[1366,768],[375,812],[844,390]]) {
+    await size(w,h)
+    await page.waitForFunction(([w,h])=>innerWidth===w && innerHeight===h,[w,h])
+    await page.evaluate(()=>document.fonts.ready)
+    const header=await find('header').boundingBox()
+    assert(Math.abs(header.x+header.width-w)<1,JSON.stringify({w,h,header}))
+    assert(await find('.example img').evaluateAll(images=>images.length===2 && images.every(img=>img.naturalWidth>0)))
+    assert.equal(await find('.example').first().evaluate(el=>getComputedStyle(el).float),'right')
+  }
+  assert.deepEqual(await find('figure figcaption a').evaluateAll(links=>links.map(a=>a.pathname)),
+    ['/collection_items/tnm/A-1530','/collection_items/tnm/A-11871'])
   await click('.start a[href="/download/"]')
   await shown('#beta-status')
   await page.waitForFunction(()=>document.querySelector('#beta-status').textContent.includes('ありません'))
@@ -75,9 +87,23 @@ async function run() {
   assert.equal(await find('#beta-links a').count(),3)
   assert.equal(await find('#beta-status').textContent(),'v1.2.3~beta.1')
   assert.match(await find('#beta-links a').first().getAttribute('href'),/download\/v1\.2\.3-beta\.1\//)
+  const ua = await page.evaluate(()=>navigator.userAgent)
+  for (const [userAgent,suffix] of [['Android Linux','.apk'],['Windows NT 10.0','x64-setup.exe'],
+    ['Windows ARM64','arm64-setup.exe'],['Macintosh','universal.zip'],['Linux','install.sh'],
+    ['iPad','/app/'],['CrOS','/app/'],['Unknown','/app/']]) {
+    await session.send('Network.setUserAgentOverride',{userAgent})
+    await page.reload()
+    assert((await find('#recommended').getAttribute('href')).endsWith(suffix),userAgent)
+  }
+  await session.send('Network.setUserAgentOverride',{userAgent:ua})
   console.log('OK  通常版の配布リンクとベータ版の有無')
 
   await page.goto(origin+'/app/')
+  await shown('nav .help')
+  await page.evaluate(()=>{window.helpUrls=[];window.open=url=>window.helpUrls.push(url)})
+  await click('nav .help')
+  await page.keyboard.press('F1')
+  assert.deepEqual(await page.evaluate(()=>window.helpUrls),['/help/','/help/'])
   async function checkRail(inset=0) {
     const toggle = await find('.toggle').boundingBox()
     const rail = await find('nav').boundingBox()
@@ -159,6 +185,26 @@ async function run() {
     {x:320,y:300,scaleFactor:1.6,gestureSourceType:'mouse'})
   assert.equal(await page.evaluate(()=>visualViewport.scale),1)
   assert.notEqual(await find('output').textContent(),'0.0%')
+  const shifts=await page.evaluate(async()=>{
+    const canvas=document.querySelector('main > canvas')
+    const ctx=canvas.getContext('2d')
+    const translate=ctx.translate
+    const positions=[]
+    ctx.translate=function(x,y){
+      if(positions.at(-1)===null) positions[positions.length-1]=[x,y]
+      translate.call(this,x,y)
+    }
+    try {
+      for(const delta of [{deltaY:20},{deltaX:-20}]){
+        positions.push(null)
+        canvas.dispatchEvent(new WheelEvent('wheel',{...delta,shiftKey:true,cancelable:true}))
+        await new Promise(requestAnimationFrame)
+      }
+    } finally {ctx.translate=translate}
+    return positions
+  })
+  assert.equal(shifts[0][0],shifts[1][0])
+  assert.equal(shifts[1][1]-shifts[0][1],20)
   await page.keyboard.press('Home')
   console.log('OK  デスクトップ Chrome で 1366×768、半幅、矢印キー、ピンチ操作')
   await size(844,390)
@@ -311,7 +357,23 @@ async function run() {
   console.log('OK  Android のウィンドウとシステムバーのサイズ変更後の表示範囲')
   await click('.editing')
   assert(!await find('nav .remote').isVisible())
+  assert(!await find('.degrees').isVisible())
+  assert(!await find('.ratio').isVisible())
+  assert(!await find('.measureTools').isVisible())
+  const verticalSlider = async selector=>{
+    const slider=find(selector)
+    await slider.scrollIntoViewIfNeeded()
+    const rect=await slider.boundingBox()
+    assert(rect.height>2*rect.width)
+    const at=async fraction=>{
+      await page.mouse.click(rect.x+rect.width/2,rect.y+rect.height*fraction)
+      return Number(await slider.inputValue())
+    }
+    assert(await at(.2)>await at(.8))
+  }
   const rotate = async degrees=>{
+    await click('.level')
+    await verticalSlider('.angle')
     await find('.degrees').fill(String(degrees))
     await find('.degrees').blur()
   }
@@ -402,7 +464,8 @@ async function run() {
   await click('.useScale')
   await mark()
   assert.match(await find('.lengthResult').textContent(),/1\.00㎝/)
-  await click('.measure')
+  await click('.crop')
+  assert(!await find('.measureTools').isVisible())
   await find('.ratio').selectOption('4:5')
   const box=await find('main > canvas').first().boundingBox()
   await page.mouse.move(box.x+box.width*.25,box.y+box.height*.2)
@@ -417,6 +480,12 @@ async function run() {
       image.close()
     }
   })
+  assert(!await find('.scene').isVisible())
+  await click('.saveEdit')
+  await verticalSlider('.quality')
+  await click('.backEdit')
+  assert(await find('.cut').isEnabled())
+  await click('.saveEdit')
   await click('.scene')
   await page.waitForFunction(()=>!!window.exported)
   const [width,height]=await page.evaluate(()=>window.exported)
@@ -482,9 +551,13 @@ async function run() {
     console.log('OK  /app-beta/ の専用キャッシュとオフライン起動')
   }
   revision = 'offline'
-  for (const [path,selector] of [['/','.intro'],['/download/','#linux'],['/app','.cover'],['/app/','.cover']]) {
+  for (const [path,selector] of [['/','.intro'],['/download/','#linux'],['/help','ol a[href="/help/view/"]'],['/help/edit/','article h1'],['/app','.cover'],['/app/','.cover']]) {
     await page.goto(origin+path)
     await shown(selector)
+    if(path==='/help/edit/') {
+      await find('article img').evaluate(img=>img.decode())
+      assert.equal(await find('article figcaption a').getAttribute('href'),'https://colbase.nich.go.jp/collection_items/tnm/A-11871')
+    }
   }
   await open()
   console.log('OK  不完全な更新の拒否・編集中の更新・オフライン起動')
@@ -543,6 +616,7 @@ async function run() {
   }
   await promptFor('.combine.pc-only','連結・重なり補正')
   await click('.editing')
+  await click('.crop')
   await promptFor('.trim.pc-only','自動余白除去')
   await click('.cancelEdit')
   await click('.saving')

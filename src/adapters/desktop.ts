@@ -17,6 +17,7 @@ export class TauriDesktopAdapter extends BrowserFallbackAdapter {
   private active?: number
   private listening?: Promise<() => void>
 
+  openHelp() { return invoke<void>('open_help') }
   tileBudget() { return invoke<number>('tile_budget') }
   async metadataHeader(source:Source) {
     return new Uint8Array(await invoke<ArrayBuffer>('metadata_header',{source}))

@@ -1,0 +1,14 @@
+---
+import Example from '../components/Example.astro'
+import Page from './Page.astro'
+const {title, description, screenshot, alt} = Astro.props.frontmatter
+---
+<Page kind="article" title={title} description={description}>
+  <article>
+    <a href="/help/">手引きの目次</a>
+    <h1>{title}</h1>
+    {screenshot && <Example name={screenshot} alt={alt} />}
+    <slot />
+    <a href="/app/">アプリを開く</a>
+  </article>
+</Page>

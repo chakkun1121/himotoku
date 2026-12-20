@@ -1,0 +1,10 @@
+---
+const {name,alt} = Astro.props
+const [title,id] = name==='viewer'
+  ? ['鳥獣戯画（模本）','A-1530']
+  : ['伴大納言絵巻（模本）','A-11871']
+---
+<figure class="example">
+  <img src={`/screenshots/${name}.jpg`} alt={alt} width="1120" height="600" />
+  <figcaption>『{title}』東京国立博物館蔵（<a href={`https://colbase.nich.go.jp/collection_items/tnm/${id}`}>ColBase</a> の画像を一部表示）</figcaption>
+</figure>

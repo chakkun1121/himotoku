@@ -105,3 +105,9 @@ JDK、Android SDK・NDK、Python 3.9 以降、Rustup を用意し、`JAVA_HOME`�
 `dev` への push で[ベータ版のワークフロー](../.github/workflows/beta.yml) が動きます。テストと全環境のビルドが成功すると、GitHub Releases のプレリリースと APT の `himotoku-beta` を更新します。連続した push は順番に処理し、各 push の最終コミットごとに1版を公開します。
 
 次の通常版が `0.4.0` の場合、ベータ版の表示と APT の番号は `0.4.0~beta.1`、`0.4.0~beta.2` の順です。Git タグとファイル名は `v0.4.0-beta.1` の形式です。GitHub では Linux amd64・arm64 の AppImage、Windows x64・ARM64 のインストーラーとポータブル版、macOS Universal 版、Android ARM64 のデバッグ APK を配布します。通常版の公開と GitHub Pages の更新は `main` で行います。
+
+## 案内サイトとヘルプ
+
+`bun run build:pwa` はビューワーを Vite で、トップ・ダウンロード・手引きを Astro で生成し、配信用の `dist/` にまとめます。手引きは `site/pages/help/` に Markdown を追加します。`view.md` をひな形にし、ファイル名を記事の URL、`title` を見出し、`description` を目次の説明、`order` を表示順に使います。目次とオフライン用のキャッシュには自動で加わります。
+
+日本語の組版は姉妹サイト「紐解く絵巻物」の `global.css` と `ja.css`、初回の演出は `OpeningScroll.astro` を移植しています。移植元は `0f56f4c0` です。両リポジトリは独立してビルドできます。作例は `docs/screenshots/` で README と共用し、`site/components/Example.astro` と README に所蔵先と画像の出典を明記します。

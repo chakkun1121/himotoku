@@ -51,6 +51,17 @@ fn open_release(tag: String) -> Result<(), String> {
     if base.split('.').count() != 3 || !base.split('.').all(valid) {
         return Err("Invalid tag".into());
     }
+    open_external(&format!("https://github.com/chakkun1121/himotoku/releases/tag/{tag}"))
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+fn open_help() -> Result<(), String> {
+    open_external("https://himotoku.chakkun1121.com/help/")
+}
+
+#[cfg(desktop)]
+fn open_external(url: &str) -> Result<(), String> {
     #[cfg(target_os = "windows")]
     let opener = "explorer.exe";
     #[cfg(target_os = "macos")]
@@ -58,7 +69,7 @@ fn open_release(tag: String) -> Result<(), String> {
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     let opener = "xdg-open";
     let mut child = std::process::Command::new(opener)
-        .arg(format!("https://github.com/chakkun1121/himotoku/releases/tag/{tag}"))
+        .arg(url)
         .spawn()
         .map_err(|e| e.to_string())?;
     std::thread::spawn(move || { let _ = child.wait(); });
@@ -125,6 +136,7 @@ pub fn run() {
             gallery::forget_source,
             launch_url,
             open_release,
+            open_help,
             download::begin_download,
             download::write_chunk,
             download::finish_download,

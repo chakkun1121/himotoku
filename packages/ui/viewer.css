@@ -244,7 +244,7 @@ html.android .himotoku:not(.touch-fullscreen) .tools {
   src: local("Noto Sans CJK JP"), url("../../assets/fonts/noto-ui.woff2") format("woff2");
   unicode-range: U+0021-007E, U+00B0, U+FF01-FF5E;
 }
-.himotoku :is(output, input, .options, .guide, .drawer, .drawer *) {
+.himotoku :is(output, input, .options, .drawer, .drawer *) {
   font-family: NotoUI, Kouzan, serif;
   font-variant-numeric: tabular-nums;
 }
@@ -259,7 +259,8 @@ html.android .himotoku:not(.touch-fullscreen) .tools {
 .himotoku:not(.reading) nav :is(.combine,.editing,.saving) { display:none }
 .himotoku:not(.edit-mode) nav :is(.adjustments,.confirmEdit,.saveEdit,.cancelEdit),
 .himotoku.edit-mode .actions > button:not(.fullscreen,.reset,.adjustments,.confirmEdit,.saveEdit,.cancelEdit) { display:none }
-.himotoku .drawer:not([hidden]), .himotoku :is(.measureTools,.seams):not([hidden]) {
+.himotoku .adjustments-panel section:not([hidden]) { display:contents }
+.himotoku .drawer:not([hidden]) {
   display: flex;
   flex-wrap: wrap;
   gap: .6em;
@@ -275,7 +276,16 @@ html.android .himotoku:not(.touch-fullscreen) .tools {
 .himotoku .drawer button { height:auto; min-height:3em; padding: .45em 0 }
 .himotoku .drawer label { display:flex; align-items:center; gap:8px }
 .himotoku .drawer input { width:2em; height:5em }
-.himotoku .drawer input[type=range] { height:8em; accent-color:var(--red) }
+.himotoku .drawer input[type=range] {
+  writing-mode:vertical-lr;
+  direction:rtl;
+  touch-action:none;
+  height:clamp(96px,36dvh,240px);
+  width:40px;
+  margin:0;
+  accent-color:var(--red);
+  cursor:ns-resize;
+}
 .himotoku.selecting canvas { cursor:crosshair }
 .himotoku [role=alert] { pointer-events:none }
 .himotoku .loading {
@@ -321,7 +331,7 @@ html.android .himotoku:not(.touch-fullscreen) .tools {
   padding-bottom: var(--safe-bottom);
 }
 .himotoku.touch-fullscreen .navigation:has(~ .tools.collapsed) { padding-right: var(--safe-right) }
-.himotoku.touch-fullscreen aside:is(.guide,.drawer) {
+.himotoku.touch-fullscreen aside.drawer {
   --panel-bottom: calc(max(var(--dock-height, 0px), var(--safe-bottom)) + var(--status-space, 0px));
   --panel-space: calc(100% - var(--safe-top) - var(--panel-bottom) - 12px);
   top: calc((100% + var(--safe-top) - var(--panel-bottom)) / 2);
@@ -392,7 +402,7 @@ html.android .himotoku:not(.touch-fullscreen) .tools {
 @media (orientation: portrait) and (max-width: 600px) {
   .himotoku .cover { left: calc((100% - var(--tool-width, 42px)) / 2) }
   .himotoku:has(> output:not(:empty)) { --status-space: 48px }
-  .himotoku aside:is(.drawer,.guide) {
+  .himotoku aside.drawer {
     --panel-bottom: calc(var(--dock-height, 0px) + var(--status-space, 0px));
     --panel-space: calc(100% - var(--panel-bottom) - 16px);
     right: calc(var(--tool-width, 42px) + 6px);
@@ -413,10 +423,6 @@ html.android .himotoku:not(.touch-fullscreen) .tools {
     gap: 5px;
   }
   .himotoku aside button { margin: 0 }
-  .himotoku aside.guide:not([hidden]) {
-    height: min(26em, var(--panel-space));
-    line-height: 1.4;
-  }
   .himotoku .drawer input.address { height: min(40dvh, 320px) }
   .himotoku .tool-hint { display: none }
 }
@@ -516,7 +522,7 @@ html.android .himotoku:not(.touch-fullscreen) .tools {
 .himotoku .alignStart:hover { color: var(--paper); text-decoration: underline }
 
 /* Reserve space for editing controls even on a narrow portrait display. */
-.himotoku.edit-mode aside.drawer.adjustments-panel {
+.himotoku.edit-mode aside.drawer:is(.adjustments-panel,.saving-panel) {
   right: var(--tool-width,42px);
   top:0;
   transform:none;
@@ -533,7 +539,9 @@ html.android .himotoku:not(.touch-fullscreen) .tools {
   align-content:flex-start;
   gap:6px;
 }
-.himotoku .adjustments-panel button { margin:0 }
+.himotoku.edit-mode .drawer button { margin:0; min-width:38px }
+.himotoku.edit-mode .drawer { font-size:16px }
+.himotoku .scene { color:var(--red); border-color:currentColor }
 .himotoku .adjustments-panel button:disabled { opacity:.4; cursor:default }
 .himotoku .adjustments-panel button[aria-pressed=true] { background:var(--red); color:var(--paper) }
 .himotoku .adjustments-panel select {

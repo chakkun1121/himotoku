@@ -1,86 +1,20 @@
-/* 「紐解く絵巻物」の global.css、ja.css、SiteHeader と Layout から移植。
-   Tailwind の指定を静的ページ用の CSS に展開する。 */
 @font-face {
   font-family: NotoUI; src: local("Noto Sans CJK JP"), url("/assets/__NOTO__") format("woff2");
   unicode-range: U+0021-007E, U+FF01-FF5E; font-display: swap;
 }
 @font-face { font-family: Kouzan; src: url("/assets/__FONT__") format("truetype"); font-display: swap }
-:root {
-  --color-washi: #fcfaf2;
-  --color-washi-border: #d1c8b4;
-  --color-sumi: #2b2b2b;
-  --color-ink-dark: #3b2f2f;
-  --color-enji: #8c3a3a;
-  --color-enji-dark: #6b2c2c;
-  --color-emaki-bg: #d5c5a6;
+:root { --font-mouhitsu: Kouzan, NotoUI, serif }
+.download nav { display:flex; gap:1.25em; flex-wrap:wrap; align-content:flex-start; margin:.75rem }
+.download :is(button,.open) { display:inline-block; border:1px solid #8c3a3a; color:#8c3a3a; padding:1em .4em; cursor:pointer; text-decoration:none; writing-mode:inherit }
+.download :is(button,.open):hover, .download #recommended { background:#8c3a3a; color:#fcfaf2 }
+.download #recommended:hover { background:#6b2c2c }
+.download code { font-family:NotoUI, Kouzan, serif; text-orientation:mixed }
+.download section { scroll-margin-right:2em }
+main figure.example img { height:min(37dvh,39vw,21rem); width:auto; max-width:74vw; border:1px solid #d1c8b4 }
+main figure.example figcaption { margin-right:.4em }
+#scroll-guide { width:max-content; max-width:94vw }
+@media (max-width:420px) {
+  #scroll-guide { padding:.6rem .8rem }
+  #scroll-guide p { font-size:3.9vw }
 }
-* { margin: 0; box-sizing: border-box }
-html, body {
-  width: 100%; height: 100dvh; writing-mode: vertical-rl; text-orientation: upright;
-  overflow-y: hidden; overflow-x: auto; background-color: var(--color-emaki-bg);
-  color: var(--color-sumi); font: 110% NotoUI, Kouzan, serif;
-}
-body, header, main, section { display: flex; flex-direction: column; flex: none }
-header {
-  flex-direction: row; align-items: center; justify-content: space-between;
-  padding: clamp(12px, 3vh, 32px) clamp(12px, 2vw, 24px);
-  border-left: 2px solid #3b2a1e; color: #3b2a1e; gap: 1em;
-}
-h1 { font-size: clamp(21px, 5vh, 34px); letter-spacing: .18em }
-a { color: var(--color-enji); text-underline-offset: .23em }
-a:hover { color: var(--color-enji-dark) }
-header a { font-size: clamp(14px, 2.6vh, 19px) }
-main {
-  min-width: calc(100vw - 50px); background: var(--color-washi);
-  padding: clamp(16px, 6dvh, 60px) clamp(20px, 4vw, 60px);
-  gap: clamp(42px, 6vw, 110px); justify-content: space-evenly;
-  line-height: 2; letter-spacing: .05em; font-size: clamp(17px, 2.7dvh, 22px);
-}
-section { gap: 1em; max-height: 33em; align-self: center; height: 100% }
-h2 { border-right: 2px solid var(--color-enji); padding: .55em .18em; font-size: 1.28em; color: var(--color-ink-dark); letter-spacing: .1em }
-p { text-indent: 1em }
-.intro { justify-content: center; gap: clamp(14px, 2vw, 32px) }
-.intro h2 { font-size: clamp(32px, min(5.7dvh, 10vw), 58px); line-height: 1.38; border: 0; padding: 0 }
-.open {
-  align-self: flex-start; padding: 1.1em .34em; white-space: nowrap; margin-top: 1em;
-  color: var(--color-washi); background: var(--color-enji); font-size: 1.22em;
-  text-decoration: none; letter-spacing: .14em; outline: 1px solid #fcfaf299; outline-offset: -5px;
-  box-shadow: 0 3px 10px #39231122; border-radius: 3px;
-}
-.open:hover { background: var(--color-enji-dark); color: white }
-.open:focus-visible { box-shadow: 0 0 0 3px var(--color-ink-dark) }
-@media (max-height: 500px) {
-  .intro p { display: none }
-  .intro h2 { font-size: min(9dvh, 38px) }
-  header { padding: 10px; gap: 0 }
-}
-@media (max-width: 420px) {
-  .intro p { font-size: min(5vw, 19px) }
-  .intro .open { font-size: min(6vw, 23px) }
-  main { padding-right: 14px }
-}
-.start { display: flex; align-items: center; gap: 1.4em }
-.start .open { align-self: center }
-.download header h1 a { color: inherit; text-decoration: none }
-.download section { scroll-margin-right: 2em }
-.download nav { display: flex; flex-wrap: wrap; gap: .65em; align-content: flex-start }
-.download nav a {
-  white-space: nowrap; padding: .6em .18em; border: 1px solid var(--color-washi-border);
-  text-decoration: none; border-radius: 3px; background: #fffffc; line-height: 2;
-}
-.download nav a:hover, .download nav a:focus-visible { background: var(--color-enji); color: #fff }
-@media (max-height: 520px) {
-  .start { flex-direction: column; align-items: flex-start; justify-content: flex-start }
-  .start a { margin: 0; align-self: flex-start }
-  .download nav { font-size: 16px }
-}
-@media (max-width: 360px) {
-  .intro p { display: none }
-}
-.download code, .download button { font: inherit; writing-mode: inherit }
-.download button { border: 1px solid var(--color-enji); background: var(--color-washi); color: var(--color-enji); padding: .6em .3em; cursor: pointer }
-
-@media (orientation: portrait) and (max-width: 500px) {
-  .download main { font-size: 17px; padding-right: 12px }
-  .download nav { font-size: 16px }
-}
+.download section:first-child:has(#recommended[href="/app/"]) > .open:not(#recommended) { display:none }

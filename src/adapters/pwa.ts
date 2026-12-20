@@ -12,6 +12,15 @@ export class FileAdapter extends BrowserFallbackAdapter {
   }
 
   get browserHistory() { return this.platform === 'web' }
+  openHelp() {
+    if (this.platform==='web') {
+      this.host.open('/help/', '_blank', 'noopener')
+      return
+    }
+    const port=(this.host as Window & {imagePicker?:MessagePort}).imagePicker
+    if (!port) throw Error()
+    port.postMessage('help')
+  }
   settingsPage(show: boolean) {
     if (this.platform === 'android')
       (this.host as Window & {imagePicker?:MessagePort}).imagePicker?.postMessage(show?'settings':'viewer')

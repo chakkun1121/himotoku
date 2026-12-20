@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdir } from 'node:fs/promises'
+import { cp, mkdir } from 'node:fs/promises'
 
 const beta=process.argv.includes('--beta')
 const base=beta?'/app-beta/':'/'
@@ -20,16 +20,13 @@ if(beta){
     '<head>\n  <base href="/">\n  <script defer src="/register.js"></script>')
   await mkdir('dist/app', {recursive:true})
   await Bun.write('dist/app/index.html', app)
-  const {version} = await Bun.file('public/version.json').json()
-  const release = 'https://github.com/chakkun1121/himotoku/releases/download/v'+version
-  await mkdir('dist/download', {recursive:true})
-  await Bun.write('dist/download/index.html', (await Bun.file('pwa/download.html').text())
-    .replaceAll('__RELEASE__', release).replaceAll('__VERSION__', version))
+  await cp('.astro/guide', 'dist', {recursive:true})
+  await cp('docs/screenshots', 'dist/screenshots', {recursive:true})
   const font = Array.from(new Bun.Glob('*.ttf').scanSync('dist/assets')).find(name=>name.includes('衡山'))
   const [noto] = new Bun.Glob('noto-ui-*.woff2').scanSync('dist/assets')
   if (!font || !noto) throw Error('フォントが見つかりません')
   await Bun.write('dist/guide.css', (await Bun.file('pwa/guide.css').text()).replace('__FONT__', font).replace('__NOTO__', noto))
-  for (const name of ['index.html','register.js','downloads.js']) await Bun.write('dist/'+name, Bun.file('pwa/'+name))
+  for (const name of ['register.js','downloads.js']) await Bun.write('dist/'+name, Bun.file('pwa/'+name))
 }
 const files = (await Array.fromAsync(new Bun.Glob('**/*').scan({cwd:out,onlyFiles:true})))
   .filter(file => !file.startsWith('app-beta/') && file !== 'sw.js' && !file.endsWith('.sources')).sort()

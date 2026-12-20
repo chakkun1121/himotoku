@@ -44,21 +44,28 @@ export const editDrawers = `
   ${button('alignStart','開始')}${button('alignCancel','キャンセル')}
 </dialog>
 <aside class="drawer adjustments-panel" hidden>
-  ${button('level','二点水平')}${number('degrees','角度')}
+  ${button('crop','切り取り')}${button('level','傾き補正')}${button('measure','長さ測定')}
+  <section class="levelTools" hidden>
+  <small>水平にする二点を選択</small>
+  ${number('degrees','角度')}
   <input type="range" class="angle" min="-5" max="5" step="0.01" value="0" aria-label="微調整">
-  ${button('grid','方眼')}${button('trim','自動余白除去')}<label>縦横比<select class="ratio" aria-label="選択範囲の縦横比">
+  ${button('grid','方眼')}
+  </section>
+  <section class="cropTools" hidden>
+  ${button('trim','自動余白除去')}<label>縦横比<select class="ratio" aria-label="選択範囲の縦横比">
     <option value="">自由</option>
     ${['1:1','4:5','9:16','16:9','4:3','3:4','3:2','2:3'].map(r=>`<option>${r}</option>`).join('')}
   </select></label>
-  ${button('crop','範囲指定')}${button('cut','切り抜く')}${button('scene','選択範囲を書き出す')}
-  ${button('measure','長さ測定')}
+  ${button('cut','切り抜く')}
+  </section>
   <section class="measureTools" hidden>
     <small class="scaleStatus"></small>
     ${number('calibration','１㎝の画素数')}
     ${button('useScale','この二点を１㎝に設定')}
     <strong class="lengthResult" role="status"></strong>
   </section>
-  ${button('undo','元に戻す')}
+  <button class="undo" hidden><span>元に戻す</span></button>
+  <button class="seamToggle" hidden><span>継ぎ目</span></button>
   <section class="seams" hidden>
     ${number('pair','継ぎ目')}${number('overlap','重なり幅')}${number('offset','上下差')}
     ${button('adjust','補正適用')}
@@ -66,7 +73,8 @@ export const editDrawers = `
 </aside>
 <aside class="drawer saving-panel" hidden>
   ${button('format','PNG')}<button class="pc-only tiff-save" hidden><span>TIFF 保存</span></button><label>品質<input class="quality" type="range" min="1" max="100" value="92"></label>
-  ${button('all','全体保存')}${button('visible','表示範囲')}
+  <button class="scene" hidden><span>選択範囲を書き出す</span></button>
+  ${button('all','全体保存')}${button('visible','表示範囲')}${button('backEdit','編集に戻る')}
 </aside>`
 
 export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: () => void,
@@ -88,8 +96,13 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
       catch { /* An empty drag has no exportable area. */ }
     }
     for(const name of ['cut','scene'])(el(name) as HTMLButtonElement).disabled=!selected
-    el('crop').setAttribute('aria-pressed',String(mode==='crop'))
-    el('crop').querySelector('span')!.textContent=mode==='crop'?'選択を解除':'範囲指定'
+    el('scene').hidden=!selected
+    for(const name of ['crop','level','measure']) {
+      el(name).setAttribute('aria-pressed',String(mode===name))
+      el(name+'Tools').hidden=mode!==name
+    }
+    el('seams').hidden=mode!=='seamToggle'
+    el('seamToggle').setAttribute('aria-pressed',String(mode==='seamToggle'))
   }
   updateArea()
   let first: Point | undefined, last: Point | undefined
@@ -131,8 +144,8 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
   function cancel() {
     scan++
     measured=undefined
-    el('measureTools').hidden=true
-    el('measure').setAttribute('aria-pressed','false')
+    grid=false
+    el('grid').setAttribute('aria-pressed','false')
     mode = ''
     corners=undefined
     updateArea()
@@ -143,7 +156,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
   function setEditing(active: boolean) {
     root.classList.toggle('edit-mode', active)
     el('editing').setAttribute('aria-pressed', String(active))
-    if (!active) grid = false
+    el('backEdit').hidden=!active
   }
   function bind(name: string, run: () => void | Promise<void>) {
     el(name).onclick = async () => {
@@ -154,7 +167,6 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
   let before: { image: Raster, edit: Edit, zoom: number, offset: number, top: number } | undefined
   let committing = false
   el('confirmEdit').hidden = !!backend.saveOnApply
-  el('saveEdit').hidden = !backend.saveOnApply
   setEditing(false)
   bind('editing', () => {
     const v = viewport()
@@ -194,13 +206,21 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
   function discard() { if (!committing) finish(true) }
   bind('cancelEdit', discard)
   bind('confirmEdit', () => finish(false))
-  bind('saveEdit', async () => {
+  function showEditorSave(show:boolean) {
+    if (!before || committing) return
+    el('adjustments-panel').hidden=show
+    el('saving-panel').hidden=!show
+    message.textContent=''
+  }
+  bind('saveEdit', () => showEditorSave(!!el('saving-panel').hidden))
+  bind('backEdit', () => showEditorSave(false))
+  bind('all', async () => {
+    if (!before || !backend.saveOnApply) { await save(edit); return }
     if (committing || !before) return
     const session = before
     committing = true
-    const controls = ['saveEdit','cancelEdit','adjustments'].map(name => el(name) as HTMLButtonElement)
+    const controls = ['saveEdit','cancelEdit','adjustments','all','scene','visible','backEdit'].map(name => el(name) as HTMLButtonElement)
     for (const button of controls) button.disabled = true
-    cancel()
     try {
       if (await save({...edit}) && before === session) {
         finish(false)
@@ -212,6 +232,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     }
   })
   for (const name of panels) bind(name, () => {
+    if (name==='adjustments' && before && !el('saving-panel').hidden) return showEditorSave(false)
     const panel = el(name+'-panel')
     const show = panel.hidden
     cancel()
@@ -226,6 +247,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     el('open-panel').hidden=false
   })
   function sync() {
+    el('undo').hidden=!edit.angle && !edit.x && !edit.y && edit.w===image.naturalWidth && edit.h===image.naturalHeight
     input('degrees').value = String(+edit.angle.toFixed(2))
     input('angle').value = String(edit.angle)
   }
@@ -247,7 +269,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
       el('format').querySelector('span')!.textContent='PNG'
     }
     el('separate').hidden = !image.layers
-    el('seams').hidden = !image.seams?.length
+    el('seamToggle').hidden = !image.seams?.length
     input('pair').value = '1'
     if (image.seams?.length) updatePair()
     close()
@@ -358,7 +380,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     centerPair()
   })
   function rotate(value: number) {
-    cancel()
+    first=last=undefined
     edit.angle = Math.round(value*100)/100
     sync()
     draw()
@@ -367,7 +389,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     try { rotate(read('degrees')) } catch(e) { message.textContent = String(e) }
   }
   input('angle').oninput = () => rotate(read('angle'))
-  bind('grid', () => { grid = !grid; draw() })
+  bind('grid', () => { grid = !grid; el('grid').setAttribute('aria-pressed',String(grid)); draw() })
   bind('undo', () => { cancel(); edit = original(image); grid = false; sync(); reset() })
   function crop(value: Edit) { cancel(); edit = value; sync(); reset() }
   bind('trim', async () => {
@@ -408,7 +430,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
   bind('cut', () => { if(selected) crop(selected) })
   bind('scene',async()=>{
     if(!selected) return
-    await save(selected)
+    if(await save(selected)) { showEditorSave(false); message.textContent='保存しました' }
   })
   ratio.onchange=()=>{
     if(mode!=='crop')startSelection('crop')
@@ -468,7 +490,6 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     if (id === version) message.textContent = done ? '保存しました' : ''
     return done && id === version
   }
-  bind('all', async () => { await save(edit) })
   function point(p: Point) {
     const v = viewport()!
     return { x:(p.x-v.x)*edit.w/v.w, y:(p.y-v.y)*edit.h/v.h }
@@ -482,19 +503,17 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     cancel()
     if(!active) {
       mode=name
-      root.classList.add('selecting')
-      message.textContent=name==='level'?'水平にする二点を選択':'範囲をドラッグ'
+      root.classList.toggle('selecting',name!=='seamToggle')
+      if(name==='crop')message.textContent='範囲をドラッグ'
     }
     updateArea()
     draw()
   }
-  for(const name of ['crop','level']) bind(name,()=>startSelection(name))
+  for(const name of ['crop','level','seamToggle']) bind(name,()=>startSelection(name))
   bind('measure',async()=>{
     startSelection('measure')
     if(mode!=='measure')return
     message.textContent=''
-    el('measure').setAttribute('aria-pressed','true')
-    el('measureTools').hidden=false
     report()
     if(calibration.value)return
     const request=++scan
@@ -506,7 +525,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     report()
   })
   function pointer(e: PointerEvent) {
-    if (!mode) return false
+    if (!mode || mode==='seamToggle' || !el('saving-panel').hidden) return false
     const p={x:e.offsetX,y:e.offsetY}
     if (e.type==='pointercancel') { cancel(); draw(); return true }
     if(mode==='measure'){
@@ -545,7 +564,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     const remote=image.remote || image.layers?.[0].image.remote
     // Unedited IIIF pages can be drawn directly into the visible canvas.
     // Avoid a full-surface copy for each decoded tile on HiDPI WebKit.
-    const direct=remote && !overview && !first && !grid && !edit.angle && !edit.x && !edit.y &&
+    const direct=remote && !overview && !first && !selected && !grid && !edit.angle && !edit.x && !edit.y &&
       edit.w===image.naturalWidth && edit.h===image.naturalHeight
     if (!direct) ctx.clearRect(0,0,v.width,v.height)
     ctx.save()
