@@ -12,6 +12,7 @@ import { BrowserFallbackAdapter } from './browser'
 type Listing = { id: number, names: string[] }
 
 export class TauriDesktopAdapter extends BrowserFallbackAdapter {
+  clearImageCache(){return invoke<void>("clear_image_cache")}
   readonly saveOnApply = true
   readonly windowControls = getCurrentWindow()
   private active?: number
@@ -123,14 +124,18 @@ export class TauriDesktopAdapter extends BrowserFallbackAdapter {
 
 }
 
-export async function nativeRaster(source:Source,adapter:Pick<BackendAdapter,"preview"|"progress">):Promise<Raster>{
+export async function nativeRaster(source:Source,adapter:Pick<BackendAdapter,"preview"|"progress"|"cached">):Promise<Raster>{
       const progress = new Channel<number>()
       progress.onmessage = adapter.progress ?? (() => {})
       const preview = new Channel<ArrayBuffer | number[]>()
       const show=adapter.preview
       preview.onmessage = packet => show?.(packet instanceof ArrayBuffer ? packet : new Uint8Array(packet).buffer)
+      const cached=adapter.cached
+      const digest=await invoke<string|null>("image_digest",{source}).catch(()=>null)
+      if(cached!==adapter.cached)throw new Error('画像の読み込みを中止しました')
+      if(digest)cached?.(digest)
       const [naturalWidth, naturalHeight] = await invoke<[number, number]>('dimensions', { source, progress, preview })
-      return raster(source, naturalWidth, naturalHeight)
+      return {...raster(source, naturalWidth, naturalHeight),digest:digest??undefined}
 }
 
 function raster(source: Source, naturalWidth: number, naturalHeight: number): Raster {

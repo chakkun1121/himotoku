@@ -13,7 +13,7 @@ pub static CACHE_DIR: OnceLock<PathBuf> = OnceLock::new();
 pub struct Gallery(Mutex<Vec<PathBuf>>);
 
 fn import(token: &str) -> Result<PathBuf, String> {
-    if token.len() != 32 || !token.bytes().all(|c| c.is_ascii_hexdigit()) {
+    if !matches!(token.len(), 32 | 128) || !token.bytes().all(|c| c.is_ascii_hexdigit()) {
         return Err("無効な画像です".into());
     }
     let dir = CACHE_DIR
@@ -60,4 +60,45 @@ pub fn path(state: &Gallery, id: u64, index: usize) -> Result<PathBuf, String> {
         .get(id as usize)
         .cloned()
         .ok_or("画像がありません".into())
+}
+
+#[tauri::command]
+pub async fn mobile_history(
+    state: State<'_, Gallery>,
+    cache: State<'_, crate::raster::Cache>,
+    key: String,
+    retain: bool,
+) -> Result<(), String> {
+    let key = key.replace('-', "");
+    if key.len() != 32 || !key.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Ok(());
+    }
+    if !retain {
+        crate::blocks::history::forget(&key);
+        return Ok(());
+    }
+    let item = state
+        .0
+        .lock()
+        .map_err(|_| "読込エラー")?
+        .iter()
+        .enumerate()
+        .rev()
+        .find(|(_, path)| {
+            path.file_name()
+                .and_then(|f| f.to_str())
+                .and_then(|f| f.get(32..64))
+                == Some(key.as_str())
+        })
+        .map(|(id, path)| (id, path.clone()));
+    if let Some((id, path)) = item {
+        cache.retain(
+            Source {
+                id: id as u64,
+                index: 0,
+            },
+            &path,
+        );
+    }
+    Ok(())
 }

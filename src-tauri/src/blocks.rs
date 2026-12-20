@@ -1,5 +1,6 @@
 // A bounded producer/consumer pipeline. Decoding the next PNG rows overlaps
 // compression and disk writes. No full-size allocation or mapping is required.
+pub mod history;
 use crate::raster::STORAGE_ERROR;
 use std::{
     collections::HashMap,
@@ -38,6 +39,7 @@ pub struct Writer {
     store: Bands,
     band: Vec<u8>,
     worker: Option<Worker>,
+    pub entry: Option<history::Entry>,
 }
 
 impl Writer {
@@ -59,6 +61,7 @@ impl Writer {
             store,
             band: Vec::with_capacity(rows * stride),
             worker: None,
+            entry: None,
         })
     }
 
@@ -85,9 +88,15 @@ impl Writer {
         }
         if self.worker.is_none() {
             let mut blocks = Blocks::new(store.width, store.channels, store.rows)?;
+            if let Some((file, pending)) = self.entry.take().and_then(history::Entry::stage) {
+                blocks.file = file;
+                blocks.dir = pending.directory();
+                blocks.pending = Some(pending);
+            }
             let (tx, rx) = sync_channel::<Vec<u8>>(0);
             let worker = spawn(move || {
                 let mut encoder = zstd::bulk::Compressor::new(1).map_err(|e| e.to_string())?;
+                encoder.include_checksum(true).map_err(|e| e.to_string())?;
                 for band in rx {
                     blocks.append(&band, &mut encoder)?;
                 }
@@ -110,14 +119,35 @@ impl Writer {
             self.flush(budget)?;
         }
         if let Some((tx, worker)) = self.worker {
+            // Finish just the tail when a scan already had to spill. Do not
+            // turn an all-RAM load into disk writes for the sake of caching.
             drop(tx);
             self.store.disk = Some(worker.join().map_err(|_| STORAGE_ERROR)??);
+            if self
+                .store
+                .disk
+                .as_ref()
+                .is_some_and(|d| d.pending.is_some())
+            {
+                while !self.store.ram.is_empty() {
+                    if self.store.spill_one().is_err() {
+                        break;
+                    }
+                }
+            }
         }
         Ok(self.store)
     }
 }
 
 impl Bands {
+    pub fn invalidate_restored(&mut self) -> bool {
+        let Some(path) = self.disk.as_mut().and_then(|b| b.restored.take()) else {
+            return false;
+        };
+        let _ = std::fs::remove_file(path);
+        true
+    }
     pub fn resident(&self) -> usize {
         self.ram.len() * self.rows * self.width * self.channels
     }
@@ -137,6 +167,7 @@ impl Bands {
         }
         let blocks = self.disk.as_mut().ok_or(STORAGE_ERROR)?;
         let mut encoder = zstd::bulk::Compressor::new(1).map_err(|e| e.to_string())?;
+        encoder.include_checksum(true).map_err(|e| e.to_string())?;
         let start = blocks.offsets.len();
         if let Err(e) = blocks.append(band, &mut encoder) {
             blocks.offsets.truncate(start);
@@ -164,6 +195,8 @@ impl Bands {
 
 pub struct Blocks {
     file: File,
+    pending: Option<history::Pending>,
+    restored: Option<std::path::PathBuf>,
     dir: std::path::PathBuf,
     offsets: Vec<u64>,
     width: usize,
@@ -235,6 +268,8 @@ impl Blocks {
         };
         Ok(Self {
             file,
+            pending: None,
+            restored: None,
             dir,
             offsets: vec![0],
             width,
@@ -275,10 +310,12 @@ impl Blocks {
             }
             let packed = encoder.compress(&block).map_err(|e| e.to_string())?;
             if remaining < packed.len() as u64 {
-                remaining = fs2::available_space(&self.dir)
-                    .map_err(|_| STORAGE_ERROR)?
-                    .saturating_sub(RESERVE)
-                    .min(32 << 20);
+                let mut free = fs2::available_space(&self.dir).map_err(|_| STORAGE_ERROR)?;
+                if free < RESERVE + (32 << 20) {
+                    history::maintain();
+                    free = fs2::available_space(&self.dir).map_err(|_| STORAGE_ERROR)?;
+                }
+                remaining = free.saturating_sub(RESERVE).min(32 << 20);
                 if remaining < packed.len() as u64 {
                     return Err(STORAGE_ERROR.into());
                 }
@@ -339,7 +376,10 @@ impl Blocks {
         }
         let width = (self.width - x / WIDTH * WIDTH).min(WIDTH);
         let i = ((y % self.rows) * width + x % WIDTH) * self.channels;
-        let p = &self.slots[self.last].1[i..i + self.channels];
+        let p = self.slots[self.last]
+            .1
+            .get(i..i + self.channels)
+            .ok_or(STORAGE_ERROR)?;
         Ok(image::Rgba([
             p[0],
             p[1],

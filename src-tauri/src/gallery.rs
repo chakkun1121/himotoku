@@ -103,7 +103,7 @@ fn siblings(selected: PathBuf) -> Vec<PathBuf> {
 
 // Keep paths on the native side. The WebView can only reopen a file
 // previously selected through a trusted picker, CLI or gallery listing.
-fn path_key(path: &Path) -> String {
+pub(crate) fn path_key(path: &Path) -> String {
     use std::hash::{Hash, Hasher};
     let mut hash = std::collections::hash_map::DefaultHasher::new();
     path.hash(&mut hash);
@@ -186,14 +186,16 @@ pub async fn image_info(
 }
 
 #[tauri::command]
-pub fn remember_source(
+pub async fn remember_source(
     window: tauri::Window,
     state: State<'_, Gallery>,
     source: crate::raster::Source,
 ) -> Result<String, String> {
     let file = path(&state, source.id, source.index)?;
     let _guard = state.recents.lock().map_err(|_| "履歴が使用中です")?;
-    store_path(&recent_dir(&window)?, &file)
+    let key = store_path(&recent_dir(&window)?, &file)?;
+    window.state::<crate::raster::Cache>().retain(source, &file);
+    Ok(key)
 }
 
 #[tauri::command]
@@ -204,6 +206,7 @@ pub fn forget_source(
 ) -> Result<(), String> {
     let _guard = state.recents.lock().map_err(|_| "履歴が使用中です")?;
     let entry = recent_entry(&recent_dir(&window)?, &key)?;
+    crate::blocks::history::forget(&key);
     if entry.is_file() {
         fs::remove_file(entry).map_err(|e| e.to_string())?;
     }

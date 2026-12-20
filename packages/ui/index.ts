@@ -1,3 +1,4 @@
+import {readTiles, clearTiles, type Preview} from './preview-cache'
 import { shortcutGuide, shortcutKey } from './shortcuts'
 import { fullscreenMenu } from './fullscreen-menu'
 import { imageDetails } from './image-details'
@@ -70,6 +71,11 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
           <button class="apply"><span>適用</span></button></div>
         </section>
         <section><h3>操作</h3><button class="shortcuts" aria-keyshortcuts="?"><span>ショートカット一覧</span></button></section>
+        <section>
+          <h3>画像キャッシュ</h3>
+          <button class="clear-cache"><span>画像キャッシュを消去</span></button>
+          <small class="cache-status" role="status">履歴とサムネイルは残ります。</small>
+        </section>
         <section class="reading-options">
           <h3>鑑賞</h3>
           <button class="fit"><span>全体表示</span></button>
@@ -105,6 +111,16 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   const { signal } = events
   const toolbar = setupToolbar(nav, backend.windowControls, signal)
   let view: Viewport | undefined
+  let cachedView:{tiles:Preview, previous?:Viewport, loaded:boolean}|undefined
+  function releasePreview(){
+    if(!cachedView)return
+    if(!cachedView.loaded)view=cachedView.previous
+    cachedView.tiles.close()
+    cachedView=undefined
+    root.classList.remove('cached-loading')
+    loading.hidden=true
+  }
+  signal.addEventListener('abort',releasePreview)
   let current: OpenedImage | undefined
   const details = imageDetails(root, backend)
   const infoButton = get<HTMLButtonElement>('.imageInfo')
@@ -155,8 +171,14 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   window.addEventListener('himotoku-iiif-trim',trim,{signal})
   document.addEventListener('visibilitychange',()=>{if(document.hidden) trim(); else resize()},{signal})
   function draw() {
-    if (!view || !current || document.hidden) return
+    if (!view || document.hidden) return
+    if(cachedView && !cachedView.loaded)return cachedView.tiles.draw(ctx,view)
+    if(!current)return
     editor.paint(ctx,view,painter)
+    if(cachedView){
+      if(!painter.ready && !message.textContent)return cachedView.tiles.draw(ctx,view)
+      releasePreview()
+    }
     recents.painted()
     navigatorUI.draw(view)
     const count = current.gallery?.names.length ?? 0
@@ -200,10 +222,15 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   observer.observe(get('.navigation'), { box: 'border-box' })
   function stop() { cancelAnimationFrame(animation) }
   function reset() {
+    if(cachedView && !cachedView.loaded){
+      view=new Viewport(root.clientWidth,root.clientHeight,cachedView.tiles.width/cachedView.tiles.height,Number(threshold.value)||8)
+      resize()
+      return
+    }
     if (!current) return
     const picture = editor.image
     stop()
-    view = new Viewport(root.clientWidth, root.clientHeight, editor.edit.w / editor.edit.h, picture.layers || picture.remote ? 0 : Number(localStorage.getItem('himotoku:threshold')) || 8)
+    if(!cachedView || !view) view = new Viewport(root.clientWidth, root.clientHeight, editor.edit.w / editor.edit.h, picture.layers || picture.remote ? 0 : Number(localStorage.getItem('himotoku:threshold')) || 8)
     const count = current.gallery?.names.length ?? 0
     status.classList.toggle('scroll-progress', view.isScroll)
     next.hidden = prev.hidden = view.isScroll || count < 2
@@ -211,6 +238,17 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     prev.disabled = current.position === 0
     toolbar.picture(current.name, view.isScroll)
     resize()
+  }
+  const clear=get<HTMLButtonElement>('.clear-cache')
+  clear.onclick=async()=>{
+    clear.disabled=true
+    const note=get('.cache-status')
+    note.textContent='消去中'
+    try {
+      await Promise.all([clearTiles(),backend.clearImageCache?.()])
+      note.textContent='消去しました。履歴とサムネイルは残ります。'
+    }catch{note.textContent='一部のキャッシュを消去できませんでした。'}
+    finally{clear.disabled=false}
   }
   const settings = get('.settings')
   const back = get('.options .back')
@@ -338,11 +376,39 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   let opening:AbortController|undefined
   async function open(load: (signal:AbortSignal) => Promise<OpenedImage | undefined>) {
     opening?.abort()
+    if(cachedView){releasePreview();resize()}
     opening=new AbortController()
     const request = ++serial
-    let accepting=true
+    let accepting=true, completed=false
     preview.hidden=true
+    backend.cached=digest=>{
+      void readTiles(digest).then(tiles=>{
+        if(!tiles)return
+        if(request!==serial || signal.aborted || cachedView || root.classList.contains('edit-mode'))return tiles.close()
+        // TIFF and warm native opens can return dimensions before the first
+        // viewport has rendered. Keep the user's existing view in that case.
+        if(!accepting){
+          if(!completed || current?.image.digest!==digest || painter.ready || message.textContent)return tiles.close()
+          cachedView={tiles,loaded:true}
+          root.classList.add('cached-loading')
+          loading.hidden=false
+          loading.textContent='読み込み中'
+          draw()
+          return
+        }
+        stop()
+        closeOptions()
+        preview.hidden=true
+        get('.cover').hidden=true
+        cachedView={tiles,previous:view,loaded:false}
+        root.classList.add('cached-loading')
+        loading.hidden=false
+        loading.textContent='読み込み中'
+        reset()
+      }).catch(console.warn)
+    }
     backend.preview=packet=>{
+      if(cachedView)return
       if(!accepting || request!==serial || signal.aborted)return
       const [width,height,y]=new Uint32Array(packet,0,3)
       if(!y) {
@@ -357,13 +423,14 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     message.textContent = ''
     loading.textContent = '読み込み中'
     backend.progress = percent => {
-      if (request === serial) loading.textContent = percent === 100 ? '描画中' : '読み込み中　'+percent+'％'
+      if (request === serial) loading.textContent = percent === 100 ? (cachedView?'読み込み中':'描画中') : '読み込み中　'+percent+'％'
     }
     const busy = window.setTimeout(() => { if (request === serial) loading.hidden = false }, 160)
     try {
       const result = await load(opening.signal)
       if (request === serial) message.textContent = ''
       if (!result || signal.aborted || serial !== request) { result?.image.dispose?.(); return }
+      accepting=false
       details.close()
       const navigating = result.gallery !== undefined && result.gallery === current?.gallery
       recents.discardPending()
@@ -373,6 +440,8 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       current = result
       root.dispatchEvent(new Event('picture-loaded'))
       editor.load(result)
+      completed=true
+      finishPreview(result)
       requested = result.position ?? 0
       get('.cover').hidden = true
       closeOptions()
@@ -390,11 +459,19 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       accepting=false
       clearTimeout(busy)
       if (request === serial) {
-        loading.hidden = preview.hidden = true
+        finishPreview()
+        loading.hidden = !cachedView
+        preview.hidden = true
         preview.width=1
         if (!current) get('.cover').hidden=false
       }
     }
+  }
+  function finishPreview(result?:OpenedImage){
+    if(!cachedView || cachedView.loaded)return
+    const {width,height}=cachedView.tiles
+    if(result && result.image.naturalWidth===width && result.image.naturalHeight===height)cachedView.loaded=true
+    else {releasePreview();resize()}
   }
   function step(direction: 1 | -1) {
     if (!view) return
@@ -404,7 +481,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       draw()
       return
     }
-    if (root.classList.contains('edit-mode')) return
+    if (cachedView || root.classList.contains('edit-mode')) return
     const gallery = current?.gallery
     const target = requested + direction
     if (!gallery || target < 0 || target >= gallery.names.length) return
@@ -537,6 +614,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     const click=(name:string)=>get('.'+name).click()
     if(key==='F1')return once(openHelp)
     if(key==='?'||key==='Ctrl+/')return once(showKeys)
+    if(cachedView && key==='Ctrl+,'){e.preventDefault();return}
     if(!options.hidden){
       if(key==='Escape'||key==='Ctrl+,')once(closeOptions)
       return
@@ -560,6 +638,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       if(key==='Ctrl+,')return once(()=>settings.click())
     }
     if(!view)return
+    if(cachedView && ['Ctrl+s','Ctrl+p','i','e','b','Shift+b'].includes(key))return
     if(key==='Ctrl+s')return once(()=>{
       if(get('.saving-panel').hidden)click(editing?'saveEdit':'saving')
     })

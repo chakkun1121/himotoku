@@ -1,3 +1,4 @@
+import { testCache } from './cache-browser.mjs'
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 
@@ -8,6 +9,7 @@ export async function testAlignment(page) {
   try {
     const url=server.resolvedUrls.local[0]
     await page.route(url,route=>route.fulfill({contentType:'text/html',body:'<main></main>'}))
+    await testCache(page,url)
     await page.goto(url)
     await page.evaluate(async()=>{
       const {mount}=await import('/packages/ui/index.ts')

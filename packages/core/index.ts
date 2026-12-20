@@ -54,6 +54,8 @@ export interface BackendAdapter {
   }
   download(ext: string, data: AsyncIterable<Uint8Array>): Promise<boolean>
   progress?: (percent: number) => void
+  cached?: (digest:string)=>void
+  clearImageCache?: ()=>Promise<void>
   preview?: (packet: ArrayBuffer) => void
   join?(image: OpenedImage, alignment?: AlignmentOptions): Promise<Raster | undefined>
   trim?(image: Raster): Promise<Edit>

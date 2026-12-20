@@ -280,10 +280,9 @@ html.android .himotoku:not(.touch-fullscreen) .tools {
 .himotoku .loading {
   position: absolute;
   z-index: 4;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  padding: 20px 12px;
+  top: max(8px,var(--safe-top,0px));
+  left: max(8px,var(--safe-left,0px));
+  padding: 10px 6px;
   border: 1px solid var(--edge);
   background: var(--paper);
   box-shadow: 0 4px 18px #0002;
@@ -759,3 +758,7 @@ html.android .himotoku:not(.touch-fullscreen) .tools {
 .himotoku nav .cut span { display:block }
 .himotoku nav .cut:not(:disabled):hover { background:var(--ink); color:var(--paper) }
 .himotoku .quality-value { margin-inline: .4em; letter-spacing:0; font-variant-numeric:tabular-nums }
+
+.himotoku.cached-loading :is(.navigation,output,.actions > button:not(.open,.fullscreen,.theme,.help,.reset)) {
+  visibility: hidden;
+}

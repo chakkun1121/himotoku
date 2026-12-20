@@ -3,11 +3,31 @@ import { Gallery, type BackendAdapter, type OpenedImage } from '../../packages/c
 import { pngHeader } from '../../packages/core/scanlines'
 import type { Raster } from '../../packages/core/raster'
 
+async function fileDigest(file:File) {
+  const {sha256}=await import('@noble/hashes/sha2.js')
+  const hash=sha256.create()
+  const chunk=1024*1024
+  for(let start=0;start<file.size;start+=chunk)
+    hash.update(new Uint8Array(await file.slice(start,start+chunk).arrayBuffer()))
+  return Array.from(hash.digest(),b=>b.toString(16).padStart(2,'0')).join('')
+}
+
 export class BrowserFallbackAdapter implements BackendAdapter {
+  cached?: BackendAdapter["cached"]
   preview?: (packet: ArrayBuffer) => void
   progress?: (percent: number) => void
 
   protected async image(file:File):Promise<Raster> {
+    const cached=this.cached
+    const digest=await fileDigest(file).catch(()=>undefined)
+    if(cached!==this.cached)throw new Error('画像の読み込みを中止しました')
+    if(digest)cached?.(digest)
+    const image=await this.decodeFile(file)
+    image.digest=digest
+    return image
+  }
+
+  private async decodeFile(file:File):Promise<Raster> {
     if(file.type==='image/tiff' || /\.tiff?$/i.test(file.name)) {
       const {openTiff}=await import('./tiff')
       return openTiff(file)

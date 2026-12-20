@@ -94,6 +94,9 @@ pub fn run() {
     let app = app
         .manage(raster::Cache::default())
         .setup(|app| {
+            if let Ok(dir) = app.path().app_cache_dir() {
+                blocks::history::init(dir);
+            }
             #[cfg(target_os = "android")]
             gallery::CACHE_DIR.set(app.path().app_cache_dir()?).ok();
             #[cfg(target_os = "linux")]
@@ -115,8 +118,11 @@ pub fn run() {
     let app = app.invoke_handler(tauri::generate_handler![
         gallery::mobile_source,
         gallery::mobile_release,
+        gallery::mobile_history,
         memory::mobile_memory,
         raster::metadata_header,
+        blocks::history::image_digest,
+        blocks::history::clear_image_cache,
         raster::dimensions,
         raster::tile
     ]);
@@ -142,6 +148,8 @@ pub fn run() {
             download::finish_download,
             gallery::open_gallery,
             raster::metadata_header,
+            blocks::history::image_digest,
+            blocks::history::clear_image_cache,
             raster::dimensions,
             edit::sizes,
             align::align,

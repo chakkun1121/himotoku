@@ -11,6 +11,7 @@ export class FileAdapter extends BrowserFallbackAdapter {
     super()
   }
 
+  async clearImageCache(){if(this.platform==="android")await invoke("clear_image_cache")}
   get browserHistory() { return this.platform === 'web' }
   openHelp() {
     if (this.platform==='web') {
@@ -42,8 +43,10 @@ export class FileAdapter extends BrowserFallbackAdapter {
   retain(key:string) {
     const port=(this.host as Window & {imagePicker?:MessagePort}).imagePicker
     port?.postMessage('retain:'+key)
+    if(this.platform==='android')void invoke('mobile_history',{key,retain:true}).catch(console.warn)
   }
   async forget(key:string) {
+    if(this.platform==='android')await invoke('mobile_history',{key,retain:false}).catch(console.warn)
     ;(this.host as Window & {imagePicker?:MessagePort}).imagePicker?.postMessage('forget:'+key)
   }
 

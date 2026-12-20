@@ -16,7 +16,7 @@ pub struct Source {
 }
 
 use crate::{
-    blocks::{Bands, Writer},
+    blocks::{Bands, Writer, history},
     memory::Memory,
     tiff_view::{self, TiffView},
 };
@@ -123,7 +123,7 @@ impl GenericImageView for View<'_> {
 
 #[derive(Default)]
 pub struct Cache(
-    Mutex<VecDeque<(Source, Arc<Pixels>)>>,
+    Mutex<VecDeque<(Source, Arc<Pixels>, Option<history::Entry>)>>,
     AtomicU64,
     std::sync::atomic::AtomicBool,
     std::sync::OnceLock<std::thread::Thread>,
@@ -141,7 +141,7 @@ impl Cache {
     fn reclaim(&self, spill: bool) -> Option<bool> {
         let mut items = self.0.try_lock().ok()?;
         items.truncate(1);
-        if let Some((_, pixels)) = items.front() {
+        if let Some((_, pixels, _)) = items.front() {
             if let Pixels::Tiff { data, .. } = pixels.as_ref() {
                 data.try_lock().ok()?.trim();
             }
@@ -158,7 +158,12 @@ impl Cache {
     pub fn watch(&self, notify_pressure: impl Fn()) {
         let _ = self.3.set(std::thread::current());
         let mut trimmed = false;
+        let mut maintenance = std::time::Instant::now();
         loop {
+            if maintenance.elapsed().as_secs() >= 300 {
+                history::maintain();
+                maintenance = std::time::Instant::now();
+            }
             let low = Memory::current().low();
             if low && !trimmed {
                 notify_pressure();
@@ -257,6 +262,24 @@ fn scanlines(
         }
     {
         step = step.checked_mul(2).ok_or(STORAGE_ERROR)?;
+    }
+    if let Some(out) = &mut writer {
+        let entry = history::Entry::source(path);
+        if let Some((bands, small)) = entry
+            .as_ref()
+            .and_then(|item| item.restore(w, h, channels, step))
+        {
+            return Ok(Some(Pixels::Large {
+                w,
+                h,
+                bands: Mutex::new(bands),
+                small,
+                step,
+            }));
+        }
+        if progress.is_some() {
+            out.entry = entry;
+        }
     }
     let mut small = if writer.is_some() {
         image::RgbaImage::new(w.div_ceil(step), h.div_ceil(step))
@@ -392,6 +415,19 @@ pub fn decode(path: &Path, progress: Option<&Progress>) -> Result<Pixels, String
 }
 
 impl Cache {
+    pub fn retain(&self, source: Source, path: &Path) {
+        let image = self.0.lock().ok().and_then(|items| {
+            items
+                .iter()
+                .find(|(s, _, _)| *s == source)
+                .map(|(_, v, _)| v.clone())
+        });
+        if let Some(Pixels::Large { bands, small, .. }) = image.as_deref() {
+            if let Ok(mut store) = bands.lock() {
+                store.retain(path, small)
+            }
+        }
+    }
     pub fn load(&self, gallery: &Gallery, source: Source) -> Result<Arc<Pixels>, String> {
         self.with_progress(gallery, source, None)
     }
@@ -403,21 +439,36 @@ impl Cache {
     ) -> Result<Arc<Pixels>, String> {
         // Serialize misses so concurrent tile requests don't decode the same scroll twice.
         let mut items = self.0.lock().map_err(|_| "画像を取得できません")?;
-        if let Some(i) = items.iter().position(|(key, _)| key == &source) {
+        if let Some(i) = items
+            .iter()
+            .position(|(key, _, _)| key == &source && progress.is_none())
+        {
             let entry = items.remove(i).ok_or("画像がありません")?;
             let result = entry.1.clone();
             items.push_front(entry);
             return Ok(result);
         }
         let path = gallery::path(gallery, source.id, source.index)?;
+        // Gallery IDs change on each open. Reuse a warm decode only after
+        // validating the original, including when reopening the same ID.
+        let identity = history::Entry::source(&path);
+        if identity.is_some() {
+            if let Some(i) = items.iter().position(|(_, _, id)| *id == identity) {
+                let (_, image, id) = items.remove(i).ok_or("画像がありません")?;
+                items.retain(|(s, _, _)| *s != source);
+                items.push_front((source, image.clone(), id));
+                return Ok(image);
+            }
+        }
+        items.retain(|(s, _, _)| *s != source);
         // Limit only retained, inactive buffers. The active image has no pixel ceiling.
-        while items.iter().map(|(_, v)| v.len()).sum::<usize>() > 192 * 1024 * 1024
+        while items.iter().map(|(_, v, _)| v.len()).sum::<usize>() > 192 * 1024 * 1024
             || items.len() >= 8
         {
             items.pop_back();
         }
         let image = Arc::new(decode(&path, progress)?);
-        items.push_front((source, image.clone()));
+        items.push_front((source, image.clone(), identity));
         Ok(image)
     }
 }
@@ -442,7 +493,7 @@ pub async fn dimensions(
         .dimensions())
 }
 
-#[derive(serde::Deserialize)]
+#[derive(Clone, Copy, serde::Deserialize)]
 pub struct Region {
     x: u32,
     y: u32,
@@ -521,7 +572,21 @@ pub async fn tile(
     region: Region,
 ) -> Result<Response, String> {
     let image = cache.load(&gallery, source)?;
-    image.tile(region).map(Response::new)
+    match image.tile(region) {
+        Err(_) if matches!(image.as_ref(),Pixels::Large{bands,..} if bands.lock().is_ok_and(|mut b|b.invalidate_restored())) =>
+        {
+            cache
+                .0
+                .lock()
+                .map_err(|_| STORAGE_ERROR)?
+                .retain(|(_, v, _)| !Arc::ptr_eq(v, &image));
+            cache
+                .load(&gallery, source)?
+                .tile(region)
+                .map(Response::new)
+        }
+        result => result.map(Response::new),
+    }
 }
 
 #[cfg(test)]
@@ -566,6 +631,56 @@ mod tests {
         Ok(())
     }
 
+    // Invoke separately with a real scan on a disk-backed filesystem.
+    #[test]
+    #[ignore = "requires HIMOTOKU_SCAN_FIXTURE and space for the compressed scan"]
+    fn reopen_scan() -> Result<(), String> {
+        let file = std::path::PathBuf::from(std::env::var_os("HIMOTOKU_SCAN_FIXTURE").unwrap());
+        let dir = tempfile::tempdir_in(".").unwrap();
+        history::init(dir.path().to_path_buf());
+        let active = AtomicU64::new(1);
+        let p = Progress {
+            generation: 1,
+            active: &active,
+            percent: tauri::ipc::Channel::new(|_| Ok(())),
+            preview: tauri::ipc::Channel::new(|_| Ok(())),
+        };
+        let start = std::time::Instant::now();
+        history::identify(&dir.path().join("decoded-v1"), &file).unwrap();
+        let original = scanlines(&file, Some(&p), 64 << 20)?.unwrap();
+        let (w, h) = original.dimensions();
+        let region = Region {
+            x: w - 140,
+            y: h - 140,
+            w: 128,
+            h: 128,
+            step: 1,
+        };
+        let expected = original.tile(region)?;
+        if let Pixels::Large { bands, small, .. } = &original {
+            bands.lock().unwrap().retain(&file, small);
+        }
+        drop(original);
+        let snapshot = std::fs::read_dir(dir.path().join("decoded-v1"))
+            .unwrap()
+            .flatten()
+            .find(|f| f.path().extension().unwrap() == "scan")
+            .unwrap();
+        eprintln!(
+            "cold {:?} cache bytes {}",
+            start.elapsed(),
+            snapshot.metadata().unwrap().len()
+        );
+        let start = std::time::Instant::now();
+        // A cache hit does not enter the PNG scanline loop.
+        active.store(2, Ordering::Relaxed);
+        let restored = scanlines(&file, Some(&p), 64 << 20)?.unwrap();
+        assert_eq!(expected, restored.tile(region)?);
+        eprintln!("warm {:?}", start.elapsed());
+        history::forget(&crate::gallery::path_key(&file));
+        assert!(!snapshot.path().exists());
+        Ok(())
+    }
     #[test]
     fn trim_keeps_the_displayed_image() {
         let cache = Cache::default();
@@ -573,6 +688,7 @@ mod tests {
             cache.0.lock().unwrap().push_back((
                 Source { id, index: 0 },
                 Arc::new(Pixels::Memory(DynamicImage::new_rgb8(2, 2))),
+                None,
             ));
         }
         cache.request_trim();

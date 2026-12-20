@@ -2,6 +2,7 @@ import type { Layer } from './edit'
 export type Region = { x: number, y: number, w: number, h: number, step: number }
 export type Source = { id: number, index: number }
 export type Raster = {
+  digest?: string
   naturalWidth: number
   naturalHeight: number
   tileWidth?: number

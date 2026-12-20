@@ -1,26 +1,12 @@
+import {database, maintainTiles, cacheEpoch} from './preview-cache'
 import type { BackendAdapter, OpenedImage, Viewport } from '../core'
 import { fileHandles } from '../file-launch'
 import { nativeDocuments, nativeFiles } from '../file-launch/android'
 import { openIIIF } from './iiif'
 
-type Entry = { id:string, name:string, thumb:string, url?:string, key?:string, file?:File, handle?:FileSystemFileHandle, time:number }
+type Entry = { digest?:string, id:string, name:string, thumb:string, url?:string, key?:string, file?:File, handle?:FileSystemFileHandle, time:number }
 type Open = (load:(signal:AbortSignal)=>Promise<OpenedImage|undefined>)=>Promise<void>
 const pageSize=24
-
-// The database is local to this installation. History stores opaque native keys, never filesystem paths.
-function database() {
-  return new Promise<IDBDatabase>((resolve,reject)=>{
-    const request=indexedDB.open(location.pathname.startsWith('/app-beta/')?'himotoku-recent-beta':'himotoku-recent',2)
-    request.onupgradeneeded=e=>{
-      const store=e.oldVersion===0 ? request.result.createObjectStore('images',{keyPath:'id'})
-        : request.transaction!.objectStore('images')
-      store.createIndex('opened',['time','id'])
-      store.createIndex('native','key')
-    }
-    request.onerror=()=>reject(request.error)
-    request.onsuccess=()=>resolve(request.result)
-  })
-}
 
 // Read one page without materializing the other thumbnails or file copies.
 async function page(offset:number,count:number) {
@@ -112,6 +98,7 @@ export function recent(root:HTMLElement,backend:BackendAdapter,open:Open,close:(
       }
     })
     for(const key of keys)await backend.forget?.(key).catch(console.warn)
+    await maintainTiles().catch(console.warn)
     if(!item)offset=0
     await reload()
   }
@@ -214,7 +201,7 @@ export function recent(root:HTMLElement,backend:BackendAdapter,open:Open,close:(
       if(crypto.subtle)id='blob:'+name+':'+new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)).join('.')
       copy=new File([bytes],name,{type:file.type,lastModified:file.lastModified})
     }
-    const item:Entry={id,url,key,name,time,thumb:'',file:copy,handle}
+    const item:Entry={digest:image.digest,id,url,key,name,time,thumb:'',file:copy,handle}
     await write(store=>{
       const request=store.get(id)
       request.onsuccess=()=>{
@@ -228,7 +215,9 @@ export function recent(root:HTMLElement,backend:BackendAdapter,open:Open,close:(
     return item
   }
   function remember(result:OpenedImage) {
+    const epoch=cacheEpoch(), active=generation
     const saved=save(result,Date.now())
+    void saved.then(item=>item && maintainTiles(result.image,()=>active===generation && epoch===cacheEpoch() && !signal.aborted)).catch(console.warn)
     void saved.then(()=>reload()).catch(error)
     pending=thumb=>{
       void Promise.all([saved,thumb]).then(async([item,data])=>{

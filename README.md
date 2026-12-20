@@ -31,7 +31,7 @@
 
 画面内の作品は東京国立博物館蔵『伴大納言絵巻（模本）』です。[ColBase の公開画像](https://colbase.nich.go.jp/collection_items/tnm/A-11871)の一部を表示しています。
 
-[詳しい操作と履歴](docs/USAGE.md) ・ [画像情報](docs/USAGE.md#画像情報) ・ [長さ測定](docs/USAGE.md#長さを測る) ・ [連結と編集](docs/USAGE.md#連結と編集) ・ [IIIF と印刷](docs/USAGE.md#iiif-と印刷) ・ [コマンドライン](docs/USAGE.md#コマンドライン)
+[詳しい操作と履歴](docs/USAGE.md) ・ [画像キャッシュの消去](docs/USAGE.md#再表示用の画像キャッシュ) ・ [画像情報](docs/USAGE.md#画像情報) ・ [長さ測定](docs/USAGE.md#長さを測る) ・ [連結と編集](docs/USAGE.md#連結と編集) ・ [IIIF と印刷](docs/USAGE.md#iiif-と印刷) ・ [コマンドライン](docs/USAGE.md#コマンドライン)
 
 ## 端末による機能の違い
 

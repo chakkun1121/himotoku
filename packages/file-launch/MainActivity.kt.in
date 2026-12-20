@@ -237,7 +237,7 @@ class MainActivity : TauriActivity() {
         ViewCompat.requestApplyInsets(content)
         // Remove incomplete imports from a previous process.
         File(cacheDir, "himotoku-import").listFiles()?.forEach {
-            if (it.isFile && it.name.matches(Regex("[0-9a-f]{32}"))) it.delete()
+            if (it.isFile && it.name.matches(Regex("[0-9a-f]{32}([0-9a-f]{96})?"))) it.delete()
         }
         receive(intent)
     }
@@ -373,9 +373,18 @@ class MainActivity : TauriActivity() {
                             if (type == "image/png" || type == "image/tiff") {
                                 val dir = File(cacheDir, "himotoku-import")
                                 dir.mkdirs()
-                                val target = File(dir, UUID.randomUUID().toString().replace("-", ""))
+                                var target = File(dir, UUID.randomUUID().toString().replace("-", ""))
                                 try {
-                                    target.outputStream().use { output -> input.copyTo(output, buffer.size) }
+                                    // The URI is stable across imports but its bytes may change.
+                                    // Hash while copying so a cache hit never needs another pass.
+                                    val digest = java.security.MessageDigest.getInstance("SHA-256")
+                                    val stream = java.security.DigestInputStream(input, digest)
+                                    target.outputStream().use { output -> stream.copyTo(output, buffer.size) }
+                                    run {
+                                        val fingerprint = digest.digest().joinToString("") { "%02x".format(it) }
+                                        val tagged = File(dir, target.name + historyKey(uri).replace("-", "") + fingerprint)
+                                        if (target.renameTo(tagged)) target = tagged
+                                    }
                                     send(meta.put("native", target.name).put("size", target.length()).toString())
                                     send("file-end")
                                 } catch (e: Exception) {
