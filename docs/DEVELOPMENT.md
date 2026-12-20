@@ -36,6 +36,8 @@ Web 版だけを確認する場合は `bun run dev` で起動します。
 `bun install --frozen-lockfile` で依存関係を用意してから実行します。
 
 - `bun test` で画像の操作や配布処理などの共通ロジックを確認します。
+- `bun run components` で部品見本を開きます。Vite でアプリと同じ TypeScript と CSS を直接読み込みます。縦横比、スライダー、数値欄、URL 欄、ボタンを個別に選び、夜間配色でも確認できます。`tests/components/gallery.ts` の `stories` に表示用 HTML と必要な初期化関数を追加できます。
+- `bun run test:components` で部品単位の Chrome 操作テストを実行します。縦横比のダイアログはスマホ縦・横と PC の画面サイズで確認します。
 - `bun run test:browser` で PWA をビルドし、一時的なローカルサーバーと画面付きの Google Chrome で操作を確認します。Node.js 22 以降と Chrome が必要です。起動済みのテスト用 Chrome に接続する場合は、環境変数 `HIMOTOKU_CDP_URL` に接続先を指定します。
 - `cargo test --release --locked --lib --manifest-path src-tauri/Cargo.toml` で Rust の画像処理やメモリ管理を確認します。
 - `python3 tests/android_manifest.py` で Android の設定生成を確認します。
@@ -116,11 +118,16 @@ JDK、Android SDK・NDK、Python 3.9 以降、Rustup を用意し、`JAVA_HOME`�
 
 ## WinGet 公式カタログへの提出
 
-正式版の公開が成功すると、`release.yml` が `winget-submit.yml` を呼び出します。公開された通常版の ZIP から YAML を3つ取り出し、x64 と ARM64 のセットアップ版の URL と SHA-256 を検査します。フォークの `himotoku-<版番号>` ブランチに追加し、Microsoft の `winget-pkgs` に PR を作ります。ベータ版と旧ポータブル版は提出しません。
+正式版は `release.yml`、ベータ版は `beta.yml` が公開のたびに `winget-submit.yml` を呼び出します。対象版の ZIP から YAML を3つ取り出し、x64 と ARM64 のセットアップ版の URL と SHA-256 を検査します。フォークの `himotoku-<版番号>` ブランチに追加し、Microsoft の `winget-pkgs` に PR を作ります。通常版の ID は `chakkun1121.himotoku`、ベータ版は `chakkun1121.himotoku.Beta` です。旧ポータブル版は提出しません。
 
 - `WINGET_DEPLOY_KEY` はフォークに書き込める SSH 秘密鍵です。
 - `WINGET_PR_TOKEN` は PR 確認・作成用の GitHub トークンです。有効期限前に更新します。
 
-どちらも `chakkun1121/himotoku` の Actions Secrets に置きます。期限切れなどで失敗した場合は、Actions の「Submit stable WinGet manifest」を `main` で選び、最新正式版の番号を先頭の v を除いて指定します。既存ブランチの内容が異なる場合は処理が止まります。閉じた PR も含め、同じブランチの PR を重複作成しません。提出後は Microsoft の検証結果を確認してください。初回の CLA 同意を求められた場合は本人が行います。
+どちらも `chakkun1121/himotoku` の Actions Secrets に置きます。期限切れなどで失敗した場合は、Actions で失敗したジョブを再実行します。「Submit WinGet manifest」から手動で提出する場合は、最新正式版なら `main`、ベータ版なら `dev` を選び、公開済みの版番号を先頭の v を除いて指定します。既存ブランチの内容が異なる場合は処理が止まります。閉じた PR も含め、同じブランチの PR を重複作成しません。提出後は Microsoft の検証結果を確認してください。初回の CLA 同意を求められた場合は本人が行います。
 
 `python3 tests/winget-submit.py` で外部へ送信せずに模擬リポジトリと模擬 API を使って確認できます。
+
+
+### macOS のビルド時間
+
+ベータ版の macOS ジョブは `CARGO_PROFILE_RELEASE_LTO=off` でリンク時最適化を省きます。正式版は ThinLTO を維持し、キャッシュを分けます。どちらも Apple Silicon と Intel の実行ファイルを含む Universal 版を作り、Rust テスト、両アーキテクチャの確認、署名検証を実行します。

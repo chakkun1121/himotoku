@@ -1,4 +1,4 @@
-name: Submit stable WinGet manifest
+name: Submit WinGet manifest
 on:
   workflow_call:
     inputs:
@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Published stable version without v
+        description: Published version without v
         type: string
         required: true
 permissions:
@@ -23,7 +23,10 @@ concurrency:
   queue: max
 jobs:
   submit:
-    if: github.repository == 'chakkun1121/himotoku' && github.ref == 'refs/heads/main'
+    if: >-
+      github.repository == 'chakkun1121/himotoku' &&
+      ((github.ref == 'refs/heads/main' && !contains(inputs.version, '-beta.')) ||
+       (github.ref == 'refs/heads/dev' && contains(inputs.version, '-beta.')))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:

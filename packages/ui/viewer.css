@@ -275,17 +275,6 @@ html.android .himotoku:not(.touch-fullscreen) .tools {
 }
 .himotoku .drawer button { height:auto; min-height:3em; padding: .45em 0 }
 .himotoku .drawer label { display:flex; align-items:center; gap:8px }
-.himotoku .drawer input { width:2em; height:5em }
-.himotoku .drawer input[type=range] {
-  writing-mode:vertical-lr;
-  direction:rtl;
-  touch-action:none;
-  height:clamp(96px,36dvh,240px);
-  width:40px;
-  margin:0;
-  accent-color:var(--red);
-  cursor:ns-resize;
-}
 .himotoku.selecting canvas { cursor:crosshair }
 .himotoku [role=alert] { pointer-events:none }
 .himotoku .loading {
@@ -315,7 +304,6 @@ html.android .himotoku:not(.touch-fullscreen) .tools {
 }
 @keyframes spin { to { transform: rotate(360deg) } }
 .himotoku:not(.reading) nav .printing { display:none }
-.himotoku .drawer input.address { height: min(44dvh,360px); text-orientation:mixed }
 
 
 /* Android reports physical insets separately from the WebView. In a PWA the
@@ -423,7 +411,6 @@ html.android .himotoku:not(.touch-fullscreen) .tools {
     gap: 5px;
   }
   .himotoku aside button { margin: 0 }
-  .himotoku .drawer input.address { height: min(40dvh, 320px) }
   .himotoku .tool-hint { display: none }
 }
 
@@ -486,7 +473,6 @@ html.android .himotoku:not(.touch-fullscreen) .tools {
   min-width: 42px;
   cursor: pointer;
 }
-.himotoku .options .threshold { height: 4em; width: 2.3em }
 .himotoku .options input[type=checkbox] {
   width: 1.15em; height: 1.15em; margin: 0; accent-color: var(--red); cursor: pointer;
 }

@@ -3,7 +3,9 @@ import { imageDetails } from './image-details'
 import { recent } from './recent'
 import { sizeCanvas } from './canvas'
 import { navigation } from './navigation'
-import { createEditor, editTools, editDrawers } from './editor'
+import { createEditor } from './editor'
+import { editTools, editDrawers } from './editor-view'
+import { textBox } from './controls'
 import { TilePainter } from './tiles'
 import { inertia, Viewport, type BackendAdapter, type OpenedImage } from '../core'
 import { setupToolbar } from './toolbar'
@@ -63,7 +65,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
         </section>
         <section>
           <h3>絵巻の判定</h3>
-          <div><label>横幅と高さの比<input class="threshold" type="text" inputmode="decimal" value="8"></label>
+          <div>${textBox('threshold','横幅と高さの比','decimal',8)}
           <button class="apply"><span>適用</span></button></div>
         </section>
         <section class="reading-options">
@@ -531,6 +533,11 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       if (e.key === 'Escape') { e.preventDefault(); closeOptions() }
       return
     }
+    if (e.key==='Escape' && !fullscreen && !e.defaultPrevented && root.classList.contains('edit-mode')) {
+      e.preventDefault()
+      if (!e.repeat) editor.escape()
+      return
+    }
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
     if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return
     if(e.key==='F11' || (fullscreen && e.key==='Escape')) {
@@ -539,7 +546,6 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       return
     }
     if (e.key === 'Escape') {
-      editor.exitEditing()
       draw()
       closeOptions()
       message.textContent = ''

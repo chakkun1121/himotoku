@@ -1,3 +1,5 @@
+import { mountRatioPicker } from './ratio-picker'
+import { drawFrame, handleAt, handleCursor, resizeArea, type Handle } from './crop-frame'
 import { detectRuler } from './ruler'
 import { openIIIF } from './iiif'
 import { fullPNG, printPDF, region } from './render'
@@ -5,77 +7,6 @@ import { join, level, original, selection, selectedArea, type Edit, type Point, 
 import type { BackendAdapter, OpenedImage, Viewport } from '../core'
 import type { Raster } from '../core/raster'
 import type { TilePainter } from './tiles'
-
-const button = (key: string, label: string) => `<button class="${key}"><span>${label}</span></button>`
-const number = (key: string, label: string) => `<label>${label}<input class="${key}" inputmode="decimal" value="0"></label>`
-
-export const editTools = button('combine','連結')+button('editing','編集モード')+button('adjustments','編集道具')+button('confirmEdit','適用')+button('saveEdit','保存')+button('cancelEdit','キャンセル')+button('saving','保存')+button('printing','印刷')
-export const editDrawers = `
-<aside class="drawer open-panel" aria-label="開く" hidden>
-  ${button('local-file','ローカルファイル')}
-  <button class="remote"><img src="${import.meta.env.BASE_URL}iiif-logo.png" alt="" width="22" height="19"><span>IIIF</span></button>
-  ${button('history','履歴から開く')}
-  ${button('close-open','閉じる')}
-</aside>
-<aside class="drawer history-panel" aria-label="履歴から開く" hidden>
-  ${button('back-open','戻る')}
-  <span class="empty-history">履歴はありません</span>
-  <button class="newer-history" hidden><span>新しい履歴</span></button>
-  <div class="recent-list"></div>
-  <button class="older-history" hidden><span>古い履歴</span></button>
-  ${button('clear-history','履歴を全て削除')}
-</aside>
-<aside class="drawer remote-panel" hidden>
-  ${button('back-remote','戻る')}<label>画像情報・目録<input type="url" class="address" placeholder="https://…" spellcheck="false"></label>
-  ${button('connect','開く')}${button('full','原寸保存')}
-</aside>
-<aside class="drawer printing-panel" hidden>
-  ${button('paper','A4')}${button('direction','横長')}
-  ${number('rows','段数')}${number('over','のりしろ㎜')}${number('printheight','絵の高さ㎜・零で自動')}
-  ${button('pdf','PDF保存')}
-</aside>
-<aside class="drawer combine-panel" hidden>
-  ${button('plain','並べる')}${button('align','重なり補正')}${button('separate','解除')}
-</aside>
-<dialog class="alignDialog" aria-label="重なり補正">
-  <strong>重なり補正</strong>
-  <section class="alignInfo">処理に時間がかかります。上下の目盛りは自動で照合から外し、画像には残します。</section>
-  <section class="alignStatus" role="status"></section>
-  ${button('alignStart','開始')}${button('alignCancel','キャンセル')}
-</dialog>
-<aside class="drawer adjustments-panel" hidden>
-  ${button('crop','切り取り')}${button('level','傾き補正')}${button('measure','長さ測定')}
-  <section class="levelTools" hidden>
-  <small>水平にする二点を選択</small>
-  ${number('degrees','角度')}
-  <input type="range" class="angle" min="-5" max="5" step="0.01" value="0" aria-label="微調整">
-  ${button('grid','方眼')}
-  </section>
-  <section class="cropTools" hidden>
-  ${button('trim','自動余白除去')}<label>縦横比<select class="ratio" aria-label="選択範囲の縦横比">
-    <option value="">自由</option>
-    ${['1:1','4:5','9:16','16:9','4:3','3:4','3:2','2:3'].map(r=>`<option>${r}</option>`).join('')}
-  </select></label>
-  ${button('cut','切り抜く')}
-  </section>
-  <section class="measureTools" hidden>
-    <small class="scaleStatus"></small>
-    ${number('calibration','１㎝の画素数')}
-    ${button('useScale','この二点を１㎝に設定')}
-    <strong class="lengthResult" role="status"></strong>
-  </section>
-  <button class="undo" hidden><span>元に戻す</span></button>
-  <button class="seamToggle" hidden><span>継ぎ目</span></button>
-  <section class="seams" hidden>
-    ${number('pair','継ぎ目')}${number('overlap','重なり幅')}${number('offset','上下差')}
-    ${button('adjust','補正適用')}
-  </section>
-</aside>
-<aside class="drawer saving-panel" hidden>
-  ${button('format','PNG')}<button class="pc-only tiff-save" hidden><span>TIFF 保存</span></button><label>品質<input class="quality" type="range" min="1" max="100" value="92"></label>
-  <button class="scene" hidden><span>選択範囲を書き出す</span></button>
-  ${button('all','全体保存')}${button('visible','表示範囲')}${button('backEdit','編集に戻る')}
-</aside>`
 
 export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: () => void,
   reset: () => void, viewport: () => Viewport | undefined, closeOthers: () => void, open: (load: (signal:AbortSignal) => Promise<OpenedImage>) => Promise<void>) {
@@ -86,7 +17,17 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
   let image: Raster
   let edit: Edit
   let mode = ''
-  const ratio=el('ratio') as HTMLSelectElement
+  const ratio=mountRatioPicker(root)
+  const canvas=root.querySelector('canvas')!
+  let resizing:{handle:Handle, start:Edit}|undefined
+  function frame(v:Viewport, area:Edit) {
+    return {x:v.x+(area.x-edit.x)*v.w/edit.w, y:v.y+(area.y-edit.y)*v.h/edit.h,
+      w:area.w*v.w/edit.w, h:area.h*v.h/edit.h}
+  }
+  function endResize() {
+    resizing=undefined
+    canvas.style.cursor=''
+  }
   let selected:Edit|undefined
   let corners:[Point,Point]|undefined
   function updateArea() {
@@ -142,6 +83,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     draw()
   })
   function cancel() {
+    endResize()
     scan++
     measured=undefined
     grid=false
@@ -542,21 +484,27 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
         report()
       } else if(first && !measured && e.type==='pointermove')last=point(p)
     }else if(mode==='crop'){
-      if(e.type==='pointerdown'){
+      if(!first) {
+        const handle=selected && handleAt(frame(viewport()!,selected),p,e.pointerType==='touch'?22:10)
+        canvas.style.cursor=handleCursor(handle)
+        if(e.type!=='pointerdown') return true
         first=point(p)
-        corners=undefined
+        if(handle && selected) resizing={handle,start:selected}
+        else corners=undefined
         message.textContent=''
-      }else if(first && (e.type==='pointermove'||e.type==='pointerup')){
-        corners=[first,point(p)]
-        if(e.type==='pointerup')first=undefined
+      }else if(e.type==='pointermove'||e.type==='pointerup'){
+        const q=point(p)
+        corners=resizing ? resizeArea(edit,resizing.start,resizing.handle,{x:q.x-first.x,y:q.y-first.y},ratio.value) : [first,q]
+        if(e.type==='pointerup') { first=undefined; endResize() }
       }
       updateArea()
       if(e.type==='pointerup'&&!selected)message.textContent='選択範囲を広げてください'
     }else if(e.type==='pointerup'){
+      const q=point(p)
       if(first){
-        try { rotate(edit.angle+level(first,p)) } catch(e) { message.textContent = String(e) }
-      }else first=p
-    }else if(first && e.type==='pointermove')last=p
+        try { rotate(edit.angle+level(first,q)) } catch(e) { message.textContent = String(e) }
+      }else first=q
+    }else if(first && e.type==='pointermove')last=point(p)
     draw()
     return true
   }
@@ -617,23 +565,9 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
       for (let y=0;y<v.height;y+=48){ctx.moveTo(0,y);ctx.lineTo(v.width,y)}
       ctx.stroke()
     }
-    if(selected){
-      const x=v.x+(selected.x-edit.x)*v.w/edit.w,y=v.y+(selected.y-edit.y)*v.h/edit.h
-      const w=selected.w*v.w/edit.w,h=selected.h*v.h/edit.h
-      ctx.beginPath()
-      ctx.rect(0,0,v.width,v.height)
-      ctx.rect(x,y,w,h)
-      ctx.fillStyle='#0005'
-      ctx.fill('evenodd')
-      ctx.strokeStyle='white'
-      ctx.lineWidth=3
-      ctx.strokeRect(x,y,w,h)
-      ctx.strokeStyle='#ac352a'
-      ctx.lineWidth=1.5
-      ctx.strokeRect(x,y,w,h)
-    }
+    if(selected) drawFrame(ctx,frame(v,selected),v.width,v.height)
+    const pos=(p:Point)=>({x:v.x+p.x*v.w/edit.w,y:v.y+p.y*v.h/edit.h})
     if (first && mode==='measure') {
-      const pos=(p:Point)=>({x:v.x+p.x*v.w/edit.w,y:v.y+p.y*v.h/edit.h})
       const a=pos(first),b=pos(last??first)
       ctx.beginPath()
       ctx.moveTo(a.x,a.y)
@@ -649,20 +583,42 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     if (first && mode==='level') {
       ctx.strokeStyle='#cc3f1b'
       ctx.lineWidth=2
-      ctx.strokeRect(first.x-3,first.y-3,6,6)
-      if (last && mode==='level') {
-        ctx.beginPath(); ctx.moveTo(first.x,first.y);ctx.lineTo(last.x,last.y);ctx.stroke()
-      } else if (last) ctx.strokeRect(first.x,first.y,last.x-first.x,last.y-first.y)
+      const a=pos(first)
+      ctx.strokeRect(a.x-3,a.y-3,6,6)
+      if (last) {
+        const b=pos(last)
+        ctx.beginPath()
+        ctx.moveTo(a.x,a.y)
+        ctx.lineTo(b.x,b.y)
+        ctx.stroke()
+      }
     }
     ctx.restore()
   }
   function interruptSelection() {
     if(mode==='measure')return
-    first = last = undefined
+    endResize()
+    if(mode==='level') last=undefined
+    else first = last = undefined
     draw()
+  }
+  function escape() {
+    if (!before) return false
+    if (committing) return true
+    if (!el('saving-panel').hidden) showEditorSave(false)
+    else if (first || corners || measured) {
+      endResize()
+      first=last=measured=corners=undefined
+      updateArea()
+      if(mode==='measure') report()
+      message.textContent=''
+    } else if (mode) cancel()
+    else discard()
+    draw()
+    return true
   }
   return { close() {
     close()
     if (mode) { cancel(); draw() }
-  }, exitEditing: discard, load, pointer, paint, interruptSelection, get image(){return image}, get edit(){return edit} }
+  }, escape, load, pointer, paint, interruptSelection, get image(){return image}, get edit(){return edit} }
 }

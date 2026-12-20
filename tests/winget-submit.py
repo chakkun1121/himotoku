@@ -7,12 +7,14 @@ import tempfile
 import zipfile
 
 script = Path(__file__).resolve().parents[1] / "scripts/winget-submit.sh"
-package = "chakkun1121.himotoku"
-version = "0.6.0"
-directory = f"manifests/c/chakkun1121/himotoku/{version}"
-branch = f"himotoku-{version}"
 
-with tempfile.TemporaryDirectory() as tmp:
+
+def exercise(tmp, beta):
+    package = "chakkun1121.himotoku" + (".Beta" if beta else "")
+    version = "0.6.0-beta.1" if beta else "0.6.0"
+    prefix = f"himotoku-beta-v{version}" if beta else "himotoku"
+    directory = f"manifests/c/{package.replace('.', '/')}/{version}"
+    branch = f"himotoku-{version}"
     root = Path(tmp)
     os.chdir(root)
     env = dict(os.environ, VERSION=version, RUNNER_TEMP=tmp, GITHUB_OUTPUT=str(root / "output"),
@@ -38,6 +40,8 @@ with tempfile.TemporaryDirectory() as tmp:
 set -eu
 case "$*" in
   'api repos/chakkun1121/himotoku/releases/latest '*) echo v0.6.0 ;;
+  'release view v0.6.0-beta.1 '*) echo true ;;
+  'release view '*) echo false ;;
   'release download '*) cp "$RUNNER_TEMP"/*.{zip,exe} "$RUNNER_TEMP/winget-submit/" ;;
   'api --method GET repos/microsoft/winget-pkgs/pulls '*) if [[ -f "$RUNNER_TEMP/pr" ]]; then echo existing; fi ;;
   'api --method POST repos/microsoft/winget-pkgs/pulls '*) echo "$*" >> "$RUNNER_TEMP/pr" ;;
@@ -45,13 +49,13 @@ case "$*" in
 esac
 """)
     fake.chmod(0o700)
-    with zipfile.ZipFile("himotoku-winget.zip", "w") as archive:
+    with zipfile.ZipFile(f"{prefix}-winget.zip", "w") as archive:
         header = f"PackageIdentifier: {package}\nPackageVersion: {version}\n"
         archive.writestr(package + ".yaml", header)
         archive.writestr(package + ".locale.ja-JP.yaml", header)
         manifest = header + "InstallerType: nullsoft\nInstallers:\n"
         for arch in ["x64", "arm64"]:
-            name = f"himotoku-windows-{arch}-setup.exe"
+            name = f"{prefix}-windows-{arch}-setup.exe"
             Path(name).write_bytes(arch.encode())
             digest = hashlib.sha256(arch.encode()).hexdigest().upper()
             manifest += (f"  - Architecture: {arch}\n"
@@ -59,7 +63,8 @@ esac
                          f"    InstallerSha256: {digest}\n")
         archive.writestr(package + ".installer.yaml", manifest)
 
-    run(script, "prepare", VERSION="0.6.0-beta.1", fail=True)
+    run(script, "prepare", VERSION="0.6.0-beta.0", fail=True)
+    run(script, "prepare", VERSION="0.6.0-beta.2", fail=True)
     run(script, "prepare", VERSION="0.5.0")
     assert not Path("output").exists()
     Path(name).write_bytes(b"mismatch")
@@ -76,4 +81,13 @@ esac
     run(script, "submit")
     pr = Path("pr").read_text()
     assert pr.count("POST") == 1 and "head=chakkun1121:" + branch in pr
-    print("PASS: stable versions, hashes, fork-only changes and repeat submission")
+    assert package + " " + version in pr
+    print(f"PASS: {package} versions, hashes, fork-only changes and repeat submission")
+
+
+for beta in (False, True):
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            exercise(tmp, beta)
+        finally:
+            os.chdir(script.parents[1])

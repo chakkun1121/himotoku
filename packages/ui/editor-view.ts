@@ -1,0 +1,67 @@
+import { ratioPicker } from './ratio-picker'
+import { button, slider, textBox } from './controls'
+
+export const editTools = button('combine','連結')+button('editing','編集モード')+button('adjustments','編集道具')+button('confirmEdit','適用')+button('saveEdit','保存')+button('cancelEdit','キャンセル')+button('saving','保存')+button('printing','印刷')
+export const editDrawers = `
+<aside class="drawer open-panel" aria-label="開く" hidden>
+  ${button('local-file','ローカルファイル')}
+  <button class="remote"><img src="${import.meta.env.BASE_URL}iiif-logo.png" alt="" width="22" height="19"><span>IIIF</span></button>
+  ${button('history','履歴から開く')}
+  ${button('close-open','閉じる')}
+</aside>
+<aside class="drawer history-panel" aria-label="履歴から開く" hidden>
+  ${button('back-open','戻る')}
+  <span class="empty-history">履歴はありません</span>
+  <button class="newer-history" hidden><span>新しい履歴</span></button>
+  <div class="recent-list"></div>
+  <button class="older-history" hidden><span>古い履歴</span></button>
+  ${button('clear-history','履歴を全て削除')}
+</aside>
+<aside class="drawer remote-panel" hidden>
+  ${button('back-remote','戻る')}${textBox('address','画像情報・目録','url')}
+  ${button('connect','開く')}${button('full','原寸保存')}
+</aside>
+<aside class="drawer printing-panel" hidden>
+  ${button('paper','A4')}${button('direction','横長')}
+  ${textBox('rows','段数')}${textBox('over','のりしろ㎜')}${textBox('printheight','絵の高さ㎜・零で自動')}
+  ${button('pdf','PDF保存')}
+</aside>
+<aside class="drawer combine-panel" hidden>
+  ${button('plain','並べる')}${button('align','重なり補正')}${button('separate','解除')}
+</aside>
+<dialog class="alignDialog" aria-label="重なり補正">
+  <strong>重なり補正</strong>
+  <section class="alignInfo">処理に時間がかかります。上下の目盛りは自動で照合から外し、画像には残します。</section>
+  <section class="alignStatus" role="status"></section>
+  ${button('alignStart','開始')}${button('alignCancel','キャンセル')}
+</dialog>
+<aside class="drawer adjustments-panel" hidden>
+  ${button('crop','切り取り')}${button('level','傾き補正')}${button('measure','長さ測定')}
+  <section class="levelTools" hidden>
+  <small>水平にする二点を選択</small>
+  ${textBox('degrees','角度')}
+  ${slider('angle','微調整',-5,5,0.01,0)}
+  ${button('grid','方眼')}
+  </section>
+  <section class="cropTools" hidden>
+  ${button('trim','自動余白除去')}${ratioPicker}
+  ${button('cut','切り抜く')}
+  </section>
+  <section class="measureTools" hidden>
+    <small class="scaleStatus"></small>
+    ${textBox('calibration','１㎝の画素数')}
+    ${button('useScale','この二点を１㎝に設定')}
+    <strong class="lengthResult" role="status"></strong>
+  </section>
+  <button class="undo" hidden><span>元に戻す</span></button>
+  <button class="seamToggle" hidden><span>継ぎ目</span></button>
+  <section class="seams" hidden>
+    ${textBox('pair','継ぎ目')}${textBox('overlap','重なり幅')}${textBox('offset','上下差')}
+    ${button('adjust','補正適用')}
+  </section>
+</aside>
+<aside class="drawer saving-panel" hidden>
+  ${button('format','PNG')}<button class="pc-only tiff-save" hidden><span>TIFF 保存</span></button><label>品質${slider('quality','品質',1,100,1,92)}</label>
+  <button class="scene" hidden><span>選択範囲を書き出す</span></button>
+  ${button('all','全体保存')}${button('visible','表示範囲')}${button('backEdit','編集に戻る')}
+</aside>`

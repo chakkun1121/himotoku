@@ -1,5 +1,9 @@
 name: macOS Universal Rust cache
 description: Cache Cargo host tools and both target dependency trees before stamping the version
+inputs:
+  profile:
+    description: Keep beta builds without LTO separate from optimized releases
+    default: universal-v1
 runs:
   using: composite
   steps:
@@ -21,5 +25,5 @@ runs:
           !src-tauri/target/**/release/libhimotoku_lib.*
           !src-tauri/target/**/release/deps/himotoku*
           !src-tauri/target/**/release/deps/libhimotoku_lib*
-        key: cargo-macos-universal-v1-${{ steps.toolchain.outputs.rust }}-${{ hashFiles('src-tauri/Cargo.lock', 'src-tauri/Cargo.toml') }}
-        restore-keys: cargo-macos-universal-v1-${{ steps.toolchain.outputs.rust }}-
+        key: cargo-macos-${{ inputs.profile }}-${{ steps.toolchain.outputs.rust }}-${{ hashFiles('src-tauri/Cargo.lock', 'src-tauri/Cargo.toml') }}
+        restore-keys: cargo-macos-${{ inputs.profile }}-${{ steps.toolchain.outputs.rust }}-

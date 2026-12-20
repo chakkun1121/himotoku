@@ -371,8 +371,41 @@ async function run() {
     }
     assert(await at(.2)>await at(.8))
   }
+  await click('.level')
+  await page.keyboard.press('Home')
+  const firstPoint=await page.evaluate(()=>{
+    const canvas=document.querySelector('main > canvas')
+    const ctx=canvas.getContext('2d')
+    const stroke=ctx.strokeRect
+    const points=[]
+    ctx.strokeRect=function(x,y,w,h) {
+      if(w===6 && h===6) points.push([x+3,y+3])
+      stroke.call(this,x,y,w,h)
+    }
+    const r=canvas.getBoundingClientRect()
+    const point=(x,y)=>canvas.dispatchEvent(new PointerEvent('pointerup',{clientX:r.left+x,clientY:r.top+y,pointerType:'mouse'}))
+    point(180,120)
+    window.dispatchEvent(new CustomEvent('himotoku-pinch',{detail:[2,r.left+130,r.top+80]}))
+    const last=points.at(-1)
+    ctx.strokeRect=stroke
+    point(300,last[1])
+    return [points[0],last]
+  })
+  assert(Math.abs(firstPoint[1][0]-firstPoint[0][0]-50)<1)
+  assert(Math.abs(firstPoint[1][1]-firstPoint[0][1]-40)<1)
+  assert.equal(await find('.degrees').inputValue(),'0')
+  await page.mouse.click(120,100)
+  await page.keyboard.press('Escape')
+  assert.equal(await find('.level').getAttribute('aria-pressed'),'true')
+  await page.keyboard.press('Escape')
+  assert(!await find('.degrees').isVisible())
+  assert(await find('.crop').isVisible())
+  await page.keyboard.press('Home')
+  console.log('OK  傾き補正の始点が拡大に追従し、Esc で一点ずつ戻る')
   const rotate = async degrees=>{
     await click('.level')
+    const text=await find('.degrees').boundingBox()
+    assert(text.height>text.width*2)
     await verticalSlider('.angle')
     await find('.degrees').fill(String(degrees))
     await find('.degrees').blur()
@@ -466,7 +499,34 @@ async function run() {
   assert.match(await find('.lengthResult').textContent(),/1\.00㎝/)
   await click('.crop')
   assert(!await find('.measureTools').isVisible())
-  await find('.ratio').selectOption('4:5')
+  const canvasBox=await find('main > canvas').first().boundingBox()
+  const frameRect=async()=>page.evaluate(()=>window.cropFrame)
+  await page.evaluate(()=>{
+    const ctx=document.querySelector('main > canvas').getContext('2d')
+    const stroke=ctx.strokeRect
+    ctx.strokeRect=function(x,y,w,h){
+      if(this.strokeStyle==='#ac352a' && w>10) window.cropFrame={x,y,w,h}
+      stroke.call(this,x,y,w,h)
+    }
+  })
+  const dragFrame=async(x,y,dx,dy)=>{
+    await page.mouse.move(canvasBox.x+x,canvasBox.y+y)
+    await page.mouse.down()
+    await page.mouse.move(canvasBox.x+x+dx,canvasBox.y+y+dy,{steps:3})
+    await page.mouse.up()
+  }
+  await dragFrame(canvasBox.width*.35,canvasBox.height*.35,110,90)
+  const initialFrame=await frameRect()
+  await dragFrame(initialFrame.x+initialFrame.w,initialFrame.y+initialFrame.h/2,24,0)
+  const resizedFrame=await frameRect()
+  assert(resizedFrame.w>initialFrame.w+18 && resizedFrame.h===initialFrame.h)
+  await page.keyboard.press('Escape')
+  assert(await find('.cut').isDisabled())
+  await click('.ratio')
+  await page.keyboard.press('Escape')
+  assert(await find('.ratio').isVisible())
+  await click('.ratio')
+  await click('.ratio-picker button[value="4:5"]')
   const box=await find('main > canvas').first().boundingBox()
   await page.mouse.move(box.x+box.width*.25,box.y+box.height*.2)
   await page.mouse.down()

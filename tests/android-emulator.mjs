@@ -246,6 +246,45 @@ async function test() {
       adb('shell','am','start','-a','android.intent.action.VIEW','-t','image/tiff','-d',base+'/'+id,'--grant-read-uri-permission','-p',app)
       await wait(()=>evaluate(`document.title.includes('${name}')`))
       await wait(()=>evaluate(`(()=>{const c=document.querySelector('canvas');return c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data[1]===180})()`))
+      if(await evaluate("!!document.querySelector('.vertical-control')")){
+        await evaluate(`(()=>{
+          const q=s=>document.querySelector(s)
+          if(q('nav').hidden) q('.toggle').click()
+          q('.editing').click()
+          q('.level').click()
+          q('.angle').scrollIntoView({block:'center'})
+        })()`)
+        await delay(550)
+        const slider=await evaluate(`(()=>{
+          const a=document.querySelector('.angle').getBoundingClientRect()
+          const d=document.querySelector('.degrees').getBoundingClientRect()
+          return {x:a.x+a.width/2,y:a.y,h:a.height,w:a.width,dh:d.height,dw:d.width,scale:devicePixelRatio}
+        })()`)
+        assert(slider.h>slider.w*2 && slider.dh>slider.dw*2)
+        const tapAngle=async fraction=>{
+          adb('shell','input','tap',String(Math.round(slider.x*slider.scale)),String(Math.round((slider.y+slider.h*fraction)*slider.scale)))
+          await delay(450)
+          return evaluate("Number(document.querySelector('.degrees').value)")
+        }
+        assert(await tapAngle(.2)>0)
+        assert(await tapAngle(.8)<0)
+        shot('editor-level')
+        if(await evaluate("!!document.querySelector('.ratio-picker')")){
+          await evaluate("document.querySelector('.crop').click(); document.querySelector('.ratio').click()")
+          const choice=await evaluate(`(()=>{
+            const item=document.querySelector('.ratio-picker[open] button[value="4:5"] span')
+            const r=item.getBoundingClientRect()
+            return {x:r.x+r.width/2,y:r.y+r.height/2,h:r.height,w:r.width,scale:devicePixelRatio}
+          })()`)
+          assert(choice.h>choice.w)
+          shot('editor-ratio')
+          adb('shell','input','tap',String(Math.round(choice.x*choice.scale)),String(Math.round(choice.y*choice.scale)))
+          await wait(()=>evaluate("document.querySelector('.ratio').value==='4:5' && !document.querySelector('.ratio-picker').open"))
+          console.log('PASS: vertical crop ratio dialog and touch selection')
+        }
+        await evaluate("document.querySelector('.cancelEdit').click()")
+        console.log('PASS: vertical text input and touch control of the angle slider')
+      }
       await evaluate("document.querySelector('.combine').click()")
       assert(await evaluate("!!document.querySelector('.install-prompt[open]')"))
       console.log('PASS: Android TIFF intent, LZW pixels and desktop install prompt')

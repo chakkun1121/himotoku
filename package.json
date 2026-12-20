@@ -9,6 +9,8 @@
     "beta": "node scripts/beta.mjs",
     "build:pwa-beta": "tsc && vite build --outDir dist/app-beta --emptyOutDir && bun scripts/pwa.ts --beta",
     "build:pwa": "bun run build && astro build && bun scripts/pwa.ts",
+    "components": "vite --open /tests/components/",
+    "test:components": "node tests/components/run.mjs",
     "test:browser": "bun run build:pwa && bun run build:pwa-beta && node tests/browser.mjs",
     "build:deb": "tauri build --bundles deb",
     "build:windows": "tauri build --bundles nsis",

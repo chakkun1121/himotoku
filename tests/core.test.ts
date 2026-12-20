@@ -172,3 +172,20 @@ test('タイル境界をまたぐ移動で表示解像度が往復しない',()=
   const steps=[0,1,511,512].map(x=>displayTiles(image,.75,x,0,x+4096,4096)[0].step)
   expect(new Set(steps).size).toBe(1)
 })
+
+import {handleAt, resizeArea} from '../packages/ui/crop-frame'
+
+test('切り取り枠の辺と角をつかみ、切り抜き後の原寸座標で調節する',()=>{
+  const edit={x:30,y:20,w:500,h:400,angle:2}
+  const box={x:130,y:120,w:160,h:200,angle:2}
+  expect(handleAt(box,{x:290,y:220},10)).toEqual({x:1,y:0})
+  expect(handleAt(box,{x:290,y:120},10)).toEqual({x:1,y:-1})
+  expect(handleAt(box,{x:200,y:200},10)).toBeUndefined()
+  const resize=(x:-1|0|1,y:-1|0|1,dx:number,dy:number,r='')=>
+    selectedArea(edit,...resizeArea(edit,box,{x,y},{x:dx,y:dy},r),r)
+  expect(resize(1,0,20,15)).toEqual({...box,w:180})
+  expect(resize(-1,-1,-300,-400)).toEqual({...box,x:30,y:20,w:260,h:300})
+  expect(resize(0,1,20,50,'4:5')).toEqual({...box,x:110,w:200,h:250})
+  expect(resize(-1,0,-800,0,'4:5')).toEqual({...box,x:30,y:58,w:260,h:325})
+  expect(resize(1,1,-800,-800,'4:5')).toEqual({...box,w:4,h:5})
+})

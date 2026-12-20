@@ -139,7 +139,7 @@ test('通常版とベータ版で署名専用ステップを配布ファイル�
 })
 
 test('macOS は版番号の書き換え前にホストと両 CPU の依存物を保存・復元する', () => {
-  type Step = { uses?:string, if?:string, run?:string, with?:Record<string,string> }
+  type Step = { uses?:string, if?:string, run?:string, with?:Record<string,string>, env?:Record<string,string> }
   const yaml = (path:string) => Bun.YAML.parse(readFileSync('.github/'+path+'.yml','utf8'))
   const action = yaml('actions/macos-cache/action') as {runs:{steps:Step[]}}
   const cache = action.runs.steps.find(step=>step.uses==='actions/cache@v6')?.with
@@ -155,6 +155,9 @@ test('macOS は版番号の書き換え前にホストと両 CPU の依存物を
     const index = steps.findIndex(step=>step.uses==='./.github/actions/macos-cache')
     expect(index).toBeGreaterThanOrEqual(0)
     expect(index).toBeLessThan(steps.findIndex(step=>step.run?.includes('bun run build:macos')))
+    const mac = steps.find(step=>step.run?.includes('bun run build:macos'))
+    expect(mac?.env?.CARGO_PROFILE_RELEASE_LTO).toBe(name==='beta'?'off':undefined)
+    expect(steps[index].with?.profile).toBe(name==='beta'?'beta-no-lto-v1':undefined)
     if(name==='check-macos') {
       expect(workflow.on.push).toBeUndefined()
       continue
@@ -165,16 +168,19 @@ test('macOS は版番号の書き換え前にホストと両 CPU の依存物を
   }
 })
 
-test('WinGet 公式カタログへの提出は正式版公開後に限り、鍵とトークンを別ステップに分ける', () => {
+test('WinGet 公式カタログへの提出は各版の公開後に行い、鍵とトークンを別ステップに分ける', () => {
   const read = (name:string) => readFileSync('.github/workflows/'+name+'.yml','utf8')
   const release = Bun.YAML.parse(read('release')) as {jobs:Record<string,{needs:string[],uses:string}>}
   const submit = release.jobs['submit-winget']
   expect(submit.needs).toContain('release')
   expect(submit.uses).toBe('./.github/workflows/winget-submit.yml')
-  expect(read('beta')).not.toContain('winget-submit.yml')
+  const beta = Bun.YAML.parse(read('beta')) as typeof release
+  expect(beta.jobs['submit-winget'].needs).toContain('publish')
+  expect(beta.jobs['submit-winget'].uses).toBe(submit.uses)
   const config = Bun.YAML.parse(read('winget-submit')) as { jobs:{submit:{if:string, steps:{env?:Record<string,string>,run?:string}[]}} }
   const job = config.jobs.submit
   expect(job.if).toContain("github.ref == 'refs/heads/main'")
+  expect(job.if).toContain("github.ref == 'refs/heads/dev' && contains(inputs.version, '-beta.')")
   for (const [secret, stage] of [['WINGET_DEPLOY_KEY','push'], ['WINGET_PR_TOKEN','submit']]) {
     expect(job.steps.filter(step=>JSON.stringify(step.env??{}).includes(secret)).map(step=>step.run))
       .toEqual(['scripts/winget-submit.sh '+stage])

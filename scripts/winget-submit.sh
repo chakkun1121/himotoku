@@ -1,26 +1,39 @@
 #!/usr/bin/env bash
 set -euo pipefail
-[[ ${VERSION:-} =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Expected a stable version without v' >&2; exit 1; }
+[[ ${VERSION:-} =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[1-9][0-9]*)?$ ]] || { echo 'Expected a stable or beta version without v' >&2; exit 1; }
 id=chakkun1121.himotoku
 repo=chakkun1121/himotoku
 upstream=microsoft/winget-pkgs
 fork=chakkun1121/winget-pkgs
 branch=himotoku-$VERSION
 base=manifests/c/chakkun1121/himotoku
+prefix=himotoku
+if [[ $VERSION == *-beta.* ]]; then
+  id+=.Beta
+  base+=/Beta
+  prefix=himotoku-beta-v$VERSION
+fi
 dir=$base/$VERSION
 work="${RUNNER_TEMP:?}/winget-submit"
 catalog=$work/catalog
 
 prepare() {
-  local tag=v$VERSION
-  [[ $(gh api "repos/$repo/releases/latest" --jq .tag_name) == "$tag" ]] ||
-    { echo "Skipping $tag because it is no longer the latest stable release"; return; }
+  local tag=v$VERSION latest
+  if [[ $VERSION == *-beta.* ]]; then
+    [[ $(gh release view "$tag" -R "$repo" --json isPrerelease,isDraft --jq '.isPrerelease and (.isDraft | not)') == true ]]
+  else
+    latest=$(gh api "repos/$repo/releases/latest" --jq .tag_name)
+    if [[ $latest != "$tag" ]]; then
+      echo "Skipping $tag because it is no longer the latest stable release"
+      return
+    fi
+  fi
   mkdir -p "$work"
-  gh release download "$tag" -R "$repo" -D "$work" -p himotoku-winget.zip -p 'himotoku-windows-*-setup.exe'
+  gh release download "$tag" -R "$repo" -D "$work" -p "$prefix-winget.zip" -p "$prefix-windows-*-setup.exe"
   cd "$work"
   for suffix in '' .installer .locale.ja-JP; do
     file="$id$suffix.yaml"
-    unzip -p himotoku-winget.zip "$file" > "$file"
+    unzip -p "$prefix-winget.zip" "$file" > "$file"
     grep -Fxq "PackageIdentifier: $id" "$file"
     grep -Fxq "PackageVersion: $VERSION" "$file"
   done
@@ -28,7 +41,7 @@ prepare() {
   grep -Fxq 'InstallerType: nullsoft' "$manifest"
   [[ $(grep -c 'InstallerUrl:' "$manifest") == 2 ]]
   for arch in x64 arm64; do
-    installer="himotoku-windows-$arch-setup.exe"
+    installer="$prefix-windows-$arch-setup.exe"
     digest=$(sha256sum "$installer" | cut -d' ' -f1)
     entry=$(grep -A2 -Fx "  - Architecture: $arch" "$manifest")
     grep -Fxq "    InstallerUrl: https://github.com/$repo/releases/download/$tag/$installer" <<< "$entry"
@@ -42,7 +55,7 @@ prepare() {
     echo "Already published: $dir"
     return
   fi
-  if git cat-file -e "HEAD:$base" 2>/dev/null; then
+  if git ls-tree --name-only HEAD "$base/" | grep -E "^$base/[0-9]" >/dev/null; then
     title="Update: $id to $VERSION"
   else
     title="New package: $id version $VERSION"
@@ -77,7 +90,7 @@ push_branch() {
       { echo 'Existing submission differs. Inspect the fork before retrying.' >&2; exit 1; }
     return
   fi
-  git push "$remote" "HEAD:refs/heads/$branch"
+  GIT_NO_LAZY_FETCH=1 git -c push.negotiate=true push "$remote" "HEAD:refs/heads/$branch"
 }
 
 submit() {

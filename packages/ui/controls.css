@@ -1,0 +1,40 @@
+/* Give the rotated native controls a vertical layout box. WebKitGTK can
+   otherwise paint a horizontal track inside a vertical input. */
+.himotoku .vertical-control {
+  --length:5em;
+  --thickness:2em;
+  display:inline-block;
+  position:relative;
+  flex:none;
+  width:var(--thickness);
+  height:var(--length);
+  vertical-align:middle;
+  overflow:hidden;
+}
+.himotoku .vertical-control.url { --length:min(40dvh,360px) }
+.himotoku .vertical-control.slider {
+  --length:clamp(96px,36dvh,240px);
+  --thickness:40px;
+}
+.himotoku .vertical-control > input {
+  position:absolute;
+  left:50%;
+  top:50%;
+  margin:0;
+  writing-mode:horizontal-tb;
+  direction:ltr;
+  width:var(--length);
+  height:var(--thickness);
+  transform:translate(-50%,-50%) rotate(90deg);
+  outline-offset:-2px;
+  user-select:text;
+  -webkit-user-select:text;
+}
+.himotoku .slider > input[type=range] {
+  transform:translate(-50%,-50%) rotate(-90deg);
+  touch-action:none;
+  accent-color:var(--red);
+  cursor:ns-resize;
+  padding:0;
+  border:0;
+}

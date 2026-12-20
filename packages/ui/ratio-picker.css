@@ -1,0 +1,37 @@
+.himotoku .ratio-picker {
+  max-width:92vw;
+  max-height:86dvh;
+  padding:12px;
+  background:var(--paper);
+  color:var(--ink);
+  border:1px solid var(--edge);
+  font-size:18px;
+}
+.himotoku .ratio-picker::backdrop { background:#0006 }
+.himotoku .ratio-picker[open] {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:12px;
+}
+.himotoku .ratio-picker div {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(66px,1fr));
+  gap:6px;
+}
+.himotoku .ratio-picker button {
+  border:1px solid var(--edge);
+  margin:0;
+  min-width:44px;
+  min-height:66px;
+  height:auto;
+  padding:6px;
+  font-size:inherit;
+}
+.himotoku .ratio-picker button[aria-pressed=true] { background:var(--red); color:var(--paper) }
+.himotoku .ratio b { margin-inline-start:.6em; color:var(--red) }
+.himotoku .ratio-picker button[value]:not([value=""]) span, .himotoku .ratio b {
+  font-family:"Noto Sans CJK JP",Kouzan,sans-serif;
+  font-weight:400;
+  font-variant-numeric:tabular-nums;
+}
