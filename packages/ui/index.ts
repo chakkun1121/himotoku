@@ -1,3 +1,4 @@
+import { LargeWebImage, showWebLimit } from '../file-launch/web-limit'
 import {readTiles, clearTiles, type Preview} from './preview-cache'
 import { shortcutGuide, shortcutKey } from './shortcuts'
 import { fullscreenMenu } from './fullscreen-menu'
@@ -481,6 +482,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       if (!navigating) void backend.fitWindow?.(result.image.naturalWidth, result.image.naturalHeight).catch(console.error)
     } catch (e) {
       if (request !== serial || signal.aborted) return
+      if(e instanceof LargeWebImage)return showWebLimit(root,e)
       console.error(e)
       message.textContent = typeof e === 'string' && (e.startsWith('画像の展開に必要な') || e.includes('メモリが足りません')) ? e : '画像を読み込めませんでした'
     }

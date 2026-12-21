@@ -1,3 +1,4 @@
+import { LargeWebImage, webLimitBytes } from '../../packages/file-launch/web-limit'
 import { invoke } from '@tauri-apps/api/core'
 import { nativeFiles, saveDocument } from '../../packages/file-launch/android'
 import { nativeRaster } from './desktop'
@@ -87,6 +88,8 @@ export class FileAdapter extends BrowserFallbackAdapter {
   }
 
   protected override async image(file: File) {
+    if(this.platform==='web' && file.size>webLimitBytes && this.host.location.protocol!=='himotoku:')
+      throw new LargeWebImage()
     const token=nativeFiles.get(file)
     if(!token) return super.image(file)
     const source=await invoke<Source>('mobile_source',{token})

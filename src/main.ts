@@ -45,7 +45,7 @@ mount(document.querySelector('main')!, backend, name => {
 async function startUpdates() {
   if(target === 'web' || build.channel === 'dev') return
   if(target === 'desktop' && !await needsUpdateCheck(getBundleType)) return showAptNotice()
-  setupUpdates(build, async tag=>{
+  setupUpdates({...build,platform:target==='android'?'android':import.meta.env.HIMOTOKU_PLATFORM}, async tag=>{
     if(target === 'desktop') return invoke<void>('open_release',{tag})
     const port = (window as Window & {imagePicker?:MessagePort}).imagePicker
     if(!port) throw Error()

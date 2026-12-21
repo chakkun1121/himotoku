@@ -1,0 +1,53 @@
+name: Build Windows
+on:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  setup:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: x64, runner: windows-2025}
+          - {arch: arm64, runner: windows-11-arm}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+          bun-download-url: ${{ matrix.arch == 'arm64' && 'https://github.com/oven-sh/bun/releases/download/bun-v1.4.5/bun-windows-aarch64.zip' || '' }}
+      - run: bun install --frozen-lockfile
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            src-tauri/target/release
+            !src-tauri/target/release/bundle/**
+          key: cargo-v2-windows-${{ matrix.arch }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: cargo-v2-windows-${{ matrix.arch }}-
+      - name: Stamp version and verify the installer and portable application
+        shell: pwsh
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          $channel = if ($env:VERSION -like '*-beta.*') { '--beta' } else { '--stable' }
+          node scripts/version.mjs $channel $env:VERSION
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./scripts/windows.ps1 -Arch ${{ matrix.arch }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ contains(inputs.version, '-beta.') && 'beta-' || '' }}windows-${{ matrix.arch }}
+          path: artifacts/*.exe
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 0

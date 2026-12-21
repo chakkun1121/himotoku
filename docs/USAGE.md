@@ -164,6 +164,16 @@ himotoku --edit 印刷.pdf 作品.png --paper A3 --rows 2 --height-mm 120 --over
 - `--info` は画像のパス、容量、寸法、形式を JSON で出力します。ExifTool があればタグも付加します。未導入の場合は `metadata` が null です。
 - PDF は右端から順に、最大300dpiで配置します。`--paper` は横向きの A4・A3、縦向きの A4P・A3P、`--rows` は1～32段です。高さとのりしろはmm単位です。既定は A4 横、1段、段の高さに合わせ、のりしろなしです。
 
+## スマホで巨大な画像を開く
+
+Web 版のローカル画像は１枚（共有時は合計）256 MiB までです。超える場合は[アプリ版](https://himotoku.chakkun1121.com/download/)を使用してください。IIIF はこの制限の対象外です。
+
+Android で巨大な PNG を繰り返し見るときは、PC で閲覧用のタイル TIFF を作ると、必要な範囲だけ展開できます。原本は残してください。ひもとくの BigTIFF 出力は横長の帯に分けて保存します。正方形のタイルで保存する場合は、Linux の libvips で次のように変換できます。Android へ転送するときはファイルの一時コピーを置ける空き容量も確保してください。
+
+```sh
+vips tiffsave 原本.png 閲覧用.tif --tile --tile-width 256 --tile-height 256 --compression deflate --bigtiff
+```
+
 ## アーカイブ画像の拡張子
 
 JPEG は `.jpg`、`.jpeg`、`.jpe`、`.jfif`、BMP は `.bmp` で開けます。CLI ではこれらを出力名にも指定できます。JPEG は非可逆です。BMP は無圧縮で保存するためファイルが大きくなります。

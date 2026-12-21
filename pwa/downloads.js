@@ -20,22 +20,26 @@ async function beta() {
   const repo = 'chakkun1121/himotoku'
   const result = await fetch('https://api.github.com/repos/'+repo+'/releases?per_page=100', {credentials:'omit'})
   if (!result.ok) throw Error()
-  const release = (await result.json()).find(r => r.prerelease && !r.draft &&
+  const releases = (await result.json()).filter(r => r.prerelease && !r.draft &&
     /^v\d+\.\d+\.\d+-beta\.\d+$/.test(r.tag_name))
-  if (!release) {
+  if (!releases.length) {
     statusText.textContent = '現在、配布中のベータ版はありません。'
     return
   }
+  const versions=new Set()
   for (const [suffix,label] of Object.entries(platforms)) {
+    const release=releases.find(r=>r.assets.some(a=>a.state==='uploaded' && a.name==='himotoku-beta-'+r.tag_name+'-'+suffix))
+    if(!release)continue
+    versions.add(release.tag_name)
     const file = 'himotoku-beta-'+release.tag_name+'-'+suffix
-    if (!release.assets.some(a => a.name === file && a.state === 'uploaded')) continue
     const a = document.createElement('a')
     a.href = 'https://github.com/'+repo+'/releases/download/'+release.tag_name+'/'+file
-    a.textContent = label
+    a.textContent = label+(release===releases[0]?'':' '+release.tag_name.replace('-beta.','~beta.'))
     links.append(a)
   }
   if (!links.childElementCount) throw Error()
-  statusText.textContent = release.tag_name.replace("-beta.", "~beta.")
+  statusText.textContent = releases[0].tag_name.replace("-beta.", "~beta.")+
+    (versions.size>1 || !versions.has(releases[0].tag_name)?'（順次公開中）':'')
 }
 beta().catch(() => {statusText.textContent = 'ベータ版の公開状況を確認できませんでした。'})
 

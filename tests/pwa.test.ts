@@ -117,3 +117,11 @@ test('Android の保存先選択をキャンセルした場合はデータを送
   port1.close()
   port2.close()
 })
+
+test('Web の大容量ファイルはハッシュ計算の前に止める', async()=>{
+  const viewer=new FileAdapter('web',{location:{protocol:'https:'}} as Window)
+  let read=false
+  const file={name:'巨大.png',size:256*1024*1024+1,slice(){read=true;throw Error()}} as unknown as File
+  await expect(viewer.open(file)).rejects.toThrow('256 MiB')
+  expect(read).toBe(false)
+})

@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 jobs:
-  check:
+  version:
     if: github.event.deleted == false
     outputs:
       tag: ${{ steps.version.outputs.tag }}
@@ -27,14 +27,35 @@ jobs:
         run: |
           tag=$(node scripts/beta.mjs)
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          node scripts/version.mjs --beta "$tag"
+
+  check:
+    needs: version
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: node scripts/version.mjs --beta "${{ needs.version.outputs.tag }}"
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
       - run: bun test
       - run: python3 tests/winget-submit.py
-      - run: python3 tests/android_manifest.py
+      - run: python3 tests/beta-assets.py
+
+  web:
+    needs: version
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - run: node scripts/version.mjs --beta "${{ needs.version.outputs.tag }}"
       - name: Build the isolated beta PWA
         run: |
           bun run build:pwa-beta
@@ -48,15 +69,21 @@ jobs:
           if-no-files-found: error
 
   ios:
-    needs: check
+    needs: version
     uses: ./.github/workflows/ios.yml
     with:
-      version: ${{ needs.check.outputs.tag }}
+      version: ${{ needs.version.outputs.tag }}
 
-  build:
-    needs: check
+  windows:
+    needs: version
+    uses: ./.github/workflows/windows.yml
+    with:
+      version: ${{ needs.version.outputs.tag }}
+
+  linux:
+    needs: version
     env:
-      BETA_TAG: ${{ needs.check.outputs.tag }}
+      BETA_TAG: ${{ needs.version.outputs.tag }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
@@ -65,10 +92,6 @@ jobs:
         include:
           - {platform: linux-amd64, runner: ubuntu-24.04}
           - {platform: linux-arm64, runner: ubuntu-24.04-arm}
-          - {platform: macos-universal, runner: macos-15}
-          - {platform: windows-x64, runner: windows-2025}
-          - {platform: windows-arm64, runner: windows-11-arm}
-          - {platform: android, runner: ubuntu-24.04}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -76,25 +99,14 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
-          bun-download-url: ${{ matrix.platform == 'windows-arm64' && 'https://github.com/oven-sh/bun/releases/download/bun-v1.4.5/bun-windows-aarch64.zip' || '' }}
       - run: bun install --frozen-lockfile
-      - uses: ./.github/actions/android-cache
-        if: matrix.platform == 'android'
-      - uses: ./.github/actions/macos-cache
-        if: matrix.platform == 'macos-universal'
-        with:
-          profile: beta-no-lto-v1
-      - uses: actions/cache/restore@v6
-        if: matrix.platform != 'android' && matrix.platform != 'macos-universal'
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-            src-tauri/target/${{ matrix.platform == 'android' && 'debug' || 'release' }}
+            src-tauri/target/release
             !src-tauri/target/release/bundle/**
-            src-tauri/target/aarch64-linux-android/debug
-            ~/.gradle/caches/modules-2
-            ~/.gradle/wrapper/dists
           key: cargo-v2-${{ matrix.platform }}-${{ hashFiles('src-tauri/Cargo.lock') }}
           restore-keys: cargo-v2-${{ matrix.platform }}-
       - name: Stamp the beta version
@@ -103,7 +115,6 @@ jobs:
           node scripts/version.mjs --beta "$BETA_TAG"
           mkdir -p artifacts
       - name: Build Linux AppImage
-        if: startsWith(matrix.platform, 'linux-')
         env:
           APPIMAGE_EXTRACT_AND_RUN: '1'
           NO_STRIP: 'true'
@@ -114,23 +125,72 @@ jobs:
           rm -rf src-tauri/target/release/bundle/appimage
           scripts/build-apt-beta.sh "$BETA_TAG"
           cp src-tauri/target/release/bundle/appimage/*.AppImage "artifacts/himotoku-beta-$BETA_TAG-${{ matrix.platform }}.AppImage"
-      - name: Build and test Windows installer and portable application
-        if: startsWith(matrix.platform, 'windows-')
-        shell: pwsh
-        env:
-          PLATFORM: ${{ matrix.platform }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: beta-${{ matrix.platform }}
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 0
+
+  macos:
+    needs: version
+    env:
+      BETA_TAG: ${{ needs.version.outputs.tag }}
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - uses: ./.github/actions/macos-cache
+        with:
+          profile: beta-no-lto-v1
+      - name: Stamp the beta version
+        shell: bash
         run: |
-          $arch = $env:PLATFORM.Split('-')[1]
-          ./scripts/windows.ps1 -Arch $arch
+          node scripts/version.mjs --beta "$BETA_TAG"
+          mkdir -p artifacts
       - name: Build macOS universal app
-        if: matrix.platform == 'macos-universal'
         env:
           CARGO_PROFILE_RELEASE_LTO: 'off'
         run: |
           bun run build:macos
           mv artifacts/himotoku-macos-universal.zip "artifacts/himotoku-beta-$BETA_TAG-macos-universal.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: beta-macos-universal
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 0
+
+  android:
+    needs: version
+    env:
+      BETA_TAG: ${{ needs.version.outputs.tag }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - run: python3 tests/android_manifest.py
+      - uses: ./.github/actions/android-cache
+      - name: Stamp the beta version
+        shell: bash
+        run: |
+          node scripts/version.mjs --beta "$BETA_TAG"
+          mkdir -p artifacts
       - name: Build Android ARM64
-        if: matrix.platform == 'android'
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export NDK_HOME="$ANDROID_NDK_HOME"
@@ -142,7 +202,6 @@ jobs:
           done
           mv artifacts/*.apk "artifacts/himotoku-beta-$BETA_TAG-android-arm64-debug.apk"
       - name: Sign and verify the Android distribution APK
-        if: matrix.platform == 'android'
         env:
           ANDROID_SIGNING_BUNDLE: ${{ secrets.ANDROID_SIGNING_BUNDLE }}
         run: |
@@ -150,14 +209,14 @@ jobs:
           scripts/sign-android.sh artifacts/*.apk
       - uses: actions/upload-artifact@v7
         with:
-          name: beta-${{ matrix.platform }}
+          name: beta-android
           path: artifacts/*
           if-no-files-found: error
           retention-days: 2
           compression-level: 0
 
   winget:
-    needs: [check, build]
+    needs: [version, windows]
     runs-on: windows-2025
     timeout-minutes: 8
     steps:
@@ -171,7 +230,7 @@ jobs:
           path: artifacts
       - name: Validate beta installers and WinGet manifest
         env:
-          BETA_TAG: ${{ needs.check.outputs.tag }}
+          BETA_TAG: ${{ needs.version.outputs.tag }}
         run: |
           node scripts/version.mjs --beta $env:BETA_TAG
           ./scripts/winget-package.ps1
@@ -182,8 +241,53 @@ jobs:
           if-no-files-found: error
           retention-days: 2
 
-  publish:
-    needs: [check, build, winget, ios]
+  publish-android:
+    needs: [version, check, android]
+    permissions:
+      contents: write
+    uses: ./.github/workflows/beta-assets.yml
+    with:
+      version: ${{ needs.version.outputs.tag }}
+      platform: android
+
+  publish-macos:
+    needs: [version, check, macos]
+    permissions:
+      contents: write
+    uses: ./.github/workflows/beta-assets.yml
+    with:
+      version: ${{ needs.version.outputs.tag }}
+      platform: macos
+
+  publish-ios:
+    needs: [version, check, ios]
+    permissions:
+      contents: write
+    uses: ./.github/workflows/beta-assets.yml
+    with:
+      version: ${{ needs.version.outputs.tag }}
+      platform: ios
+
+  publish-linux:
+    needs: [version, check, linux]
+    permissions:
+      contents: write
+    uses: ./.github/workflows/beta-assets.yml
+    with:
+      version: ${{ needs.version.outputs.tag }}
+      platform: linux
+
+  publish-windows:
+    needs: [version, check, winget]
+    permissions:
+      contents: write
+    uses: ./.github/workflows/beta-assets.yml
+    with:
+      version: ${{ needs.version.outputs.tag }}
+      platform: windows
+
+  apt:
+    needs: [version, publish-linux]
     concurrency:
       group: himotoku-apt-publish
       queue: max
@@ -191,7 +295,7 @@ jobs:
     permissions:
       contents: write
     env:
-      BETA_TAG: ${{ needs.check.outputs.tag }}
+      BETA_TAG: ${{ needs.version.outputs.tag }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
@@ -199,7 +303,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
-          pattern: beta-*
+          pattern: beta-linux-*
           merge-multiple: true
           path: packages
       - name: Verify beta artifacts and merge the signed stable channel
@@ -221,19 +325,5 @@ jobs:
         run: scripts/sign-apt.sh apt --refresh
       - name: Verify downloads for both architectures
         run: bash tests/apt-beta.sh apt
-      - name: Publish beta without moving Latest
-        working-directory: packages
-        run: |
-          tag="$BETA_TAG"
-          files=(himotoku-beta-"$tag"-{linux-amd64.AppImage,linux-arm64.AppImage,windows-x64.exe,windows-arm64.exe,windows-x64-setup.exe,windows-arm64-setup.exe,winget.zip,macos-universal.zip,android-arm64-debug.apk,ios-unsigned.ipa})
-          for file in "${files[@]}"; do test -s "$file"; done
-          sha256sum -- "${files[@]}" > SHA256SUMS
-          if gh release view "$tag" --json isPrerelease --jq .isPrerelease | grep -qx true; then
-            test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" = "$GITHUB_SHA"
-          else
-            gh release create "$tag" --target "$GITHUB_SHA" --title "${tag/-beta./\~beta.}" \
-              --prerelease --latest=false --notes "ベータ版。APT は himotoku-beta で更新できます。Windows はセットアップ版と WinGet 用 ZIP（chakkun1121.himotoku.Beta）を配布します。Android はデバッグ APK です。iPhone・iPad は利用者による署名が必要な未署名 IPA です。ビルド元 $GITHUB_SHA" \
-              "${files[@]}" SHA256SUMS
-          fi
       - name: Update the shared APT repository
         run: scripts/publish-apt-beta.sh apt previous

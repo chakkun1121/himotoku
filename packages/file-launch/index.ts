@@ -1,3 +1,4 @@
+import { LargeWebImage } from './web-limit'
 import { receiveFiles } from './android'
 
 export type Platform = 'desktop' | 'android' | 'web'
@@ -69,7 +70,7 @@ export function listenForFiles<T>(options: {
   if (share && worker) {
     url.searchParams.delete('share')
     host.history.replaceState(null, '', url)
-    deliver(() => sharedFiles(worker, share))
+    deliver(() => share==='oversize'?Promise.reject(new LargeWebImage()):sharedFiles(worker, share))
   }
   const queue = host.launchQueue
   queue?.setConsumer(({files}) => {

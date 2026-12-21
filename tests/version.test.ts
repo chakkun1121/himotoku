@@ -127,13 +127,14 @@ test('正式版タグが先に付いても同じコミットのベータ版は�
 test('通常版とベータ版で署名専用ステップを配布ファイルのアップロード前に実行する',()=>{
   for(const name of ['release','beta']){
     const workflow = Bun.YAML.parse(readFileSync('.github/workflows/'+name+'.yml','utf8')) as {
-      jobs:{build:{steps:{run?:string,uses?:string,if?:string,env?:Record<string,string>}[]}}
+      jobs:Record<string,{steps:{run?:string,uses?:string,if?:string,env?:Record<string,string>}[]}>
     }
-    const steps=workflow.jobs.build.steps
+    const steps=(workflow.jobs.android ?? workflow.jobs.build).steps
     const sign=steps.findIndex(s=>s.run?.includes('scripts/sign-android.sh'))
     expect(sign).toBeGreaterThan(steps.findIndex(s=>s.run?.includes('bun run build:android')))
     expect(sign).toBeLessThan(steps.findIndex(s=>s.uses?.startsWith('actions/upload-artifact')))
-    expect(steps[sign].if).toBe("matrix.platform == 'android'")
+    if(name==='release')expect(steps[sign].if).toBe("matrix.platform == 'android'")
+    else expect(workflow.jobs.android).toBeDefined()
     expect(steps[sign].env?.ANDROID_SIGNING_BUNDLE).toContain('secrets.ANDROID_SIGNING_BUNDLE')
   }
 })
@@ -163,6 +164,11 @@ test('macOS は版番号の書き換え前にホストと両 CPU の依存物を
       continue
     }
     expect(index).toBeLessThan(steps.findIndex(step=>step.run?.includes('scripts/version.mjs')))
+    if(name==='beta'){
+      expect(workflow.jobs.macos).toBeDefined()
+      expect(steps.some(s=>s.uses?.startsWith('actions/cache'))).toBe(false)
+      continue
+    }
     expect(steps[index].if).toBe("matrix.platform == 'macos-universal'")
     expect(steps.find(step=>step.uses?.startsWith('actions/cache'))?.if).toContain("matrix.platform != 'macos-universal'")
   }
@@ -191,4 +197,22 @@ test('WinGet 公式カタログへの提出は正式版のみ自動、ベータ�
     expect(job.steps.filter(step=>JSON.stringify(step.env??{}).includes(secret)).map(step=>step.run))
       .toEqual(['scripts/winget-submit.sh '+stage])
   }
+})
+
+test('WinGet は Windows 両 CPU のみを待ち、ベータ版は OS ごとに配布する',()=>{
+  const jobs=(name:string)=>Bun.YAML.parse(readFileSync('.github/workflows/'+name+'.yml','utf8')).jobs
+  const beta=jobs('beta'),stable=jobs('release')
+  for(const [workflow,start] of [[stable,'tag'],[beta,'version']] as const){
+    expect(workflow.windows.uses).toBe('./.github/workflows/windows.yml')
+    expect(workflow.winget.needs.sort()).toEqual([start,'windows'])
+  }
+  expect(jobs('windows').setup.strategy.matrix.include.map((m:{arch:string})=>m.arch).sort()).toEqual(['arm64','x64'])
+  for(const os of ['android','macos','linux','ios','windows']){
+    const job=beta['publish-'+os]
+    expect(job.needs).toEqual(['version','check',os==='windows'?'winget':os])
+    expect(job.with.platform).toBe(os)
+    expect(job.uses).toBe('./.github/workflows/beta-assets.yml')
+  }
+  expect(beta.apt.needs).toEqual(['version','publish-linux'])
+  expect(stable.release.needs.sort()).toEqual(['build','ios','signing','tag','web','winget'])
 })

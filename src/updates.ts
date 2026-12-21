@@ -1,5 +1,11 @@
-type Release = {tag_name?: unknown, prerelease?: unknown, draft?: unknown}
-type Build = {channel:string, version:string}
+type Release = {tag_name?: unknown, prerelease?: unknown, draft?: unknown, assets?:{name:string,state:string}[]}
+type Build = {channel:string, version:string, platform?:string}
+const downloads:Record<string,string[]>={
+  android:['android-arm64-debug.apk'],
+  macos:['macos-universal.zip'],
+  windows:['windows-x64-setup.exe','windows-arm64-setup.exe'],
+  linux:['linux-amd64.AppImage','linux-arm64.AppImage']
+}
 
 function parts(tag:unknown, beta:boolean) {
   if(typeof tag !== 'string') return
@@ -19,6 +25,9 @@ export function newerRelease(build:Build, releases:Release[]) {
     if(entry?.draft !== false || entry.prerelease !== beta) continue
     const candidate = parts(entry.tag_name,beta)
     if(!candidate) continue
+    const files=downloads[build.platform??'']
+    if(beta && files && !files.every(suffix=>entry.assets?.some(a=>
+      a.state==='uploaded' && a.name==='himotoku-beta-'+entry.tag_name+'-'+suffix)))continue
     const index = candidate.findIndex((value,i)=>value !== best![i])
     if(index >= 0 && candidate[index] > best[index]) {
       best = candidate

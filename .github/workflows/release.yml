@@ -22,7 +22,6 @@ jobs:
   tag:
     # Reserve the version while the commit still has the current workflow.
     # The actual release remains gated on all builds and signature verification.
-    needs: signing
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -44,6 +43,12 @@ jobs:
     with:
       version: ${{ needs.tag.outputs.version }}
 
+  windows:
+    needs: tag
+    uses: ./.github/workflows/windows.yml
+    with:
+      version: ${{ needs.tag.outputs.version }}
+
   build:
     needs: tag
     runs-on: ${{ matrix.runner }}
@@ -55,8 +60,6 @@ jobs:
           - {platform: linux-amd64, arch: amd64, runner: ubuntu-24.04}
           - {platform: linux-arm64, arch: arm64, runner: ubuntu-24.04-arm}
           - {platform: macos-universal, arch: universal, runner: macos-15}
-          - {platform: windows-x64, arch: x64, runner: windows-2025}
-          - {platform: windows-arm64, arch: arm64, runner: windows-11-arm}
           - {platform: android, arch: arm64, runner: ubuntu-24.04}
     steps:
       - uses: actions/checkout@v7
@@ -65,7 +68,6 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
-          bun-download-url: ${{ matrix.platform == 'windows-arm64' && 'https://github.com/oven-sh/bun/releases/download/bun-v1.4.5/bun-windows-aarch64.zip' || '' }}
       - run: bun install --frozen-lockfile
       # Hash the original lockfile before stamping the release version.
       - uses: ./.github/actions/android-cache
@@ -78,11 +80,8 @@ jobs:
           path: |
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-            src-tauri/target/${{ matrix.platform == 'android' && 'debug' || 'release' }}
+            src-tauri/target/release
             !src-tauri/target/release/bundle/**
-            src-tauri/target/aarch64-linux-android/debug
-            ~/.gradle/caches/modules-2
-            ~/.gradle/wrapper/dists
           key: cargo-v2-${{ matrix.platform }}-${{ hashFiles('src-tauri/Cargo.lock') }}
           restore-keys: cargo-v2-${{ matrix.platform }}-
       - run: node scripts/version.mjs --stable "${{ needs.tag.outputs.version }}"
@@ -110,10 +109,6 @@ jobs:
           "$app" --appimage-extract >/dev/null
           test -x squashfs-root/AppRun
           test -x squashfs-root/usr/bin/himotoku
-      - name: Test, package and install Windows
-        if: startsWith(matrix.platform, 'windows-')
-        shell: pwsh
-        run: ./scripts/windows.ps1 -Arch "${{ matrix.arch }}"
       - name: Build macOS universal app
         if: matrix.platform == 'macos-universal'
         run: |
@@ -232,7 +227,7 @@ jobs:
         id: deployment
 
   winget:
-    needs: [build, tag]
+    needs: [windows, tag]
     runs-on: windows-2025
     timeout-minutes: 8
     steps:
@@ -257,7 +252,7 @@ jobs:
     concurrency:
       group: himotoku-apt-publish
       queue: max
-    needs: [build, web, tag, winget, ios]
+    needs: [signing, build, web, tag, winget, ios]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

@@ -88,6 +88,12 @@ async function run() {
   assert.equal(await find('#beta-links a').count(),4)
   assert.equal(await find('#beta-status').textContent(),'v1.2.3~beta.1')
   assert.match(await find('#beta-links a').first().getAttribute('href'),/download\/v1\.2\.3-beta\.1\//)
+  beta.unshift({prerelease:true,tag_name:'v1.2.3-beta.2',assets:[
+    {name:'himotoku-beta-v1.2.3-beta.2-android-arm64-debug.apk',state:'uploaded'}]})
+  await page.reload()
+  await shown('#beta-links a[href$=".apk"]')
+  assert.equal(await find('#beta-links a').count(),5)
+  assert.match(await find('#beta-links a[href$="-winget.zip"]').textContent(),/v1\.2\.3~beta\.1/)
   const ua = await page.evaluate(()=>navigator.userAgent)
   for (const [userAgent,suffix] of [['Android Linux','.apk'],['Windows NT 10.0','x64-setup.exe'],
     ['Windows ARM64','arm64-setup.exe'],['Macintosh','universal.zip'],['Linux','install.sh'],
@@ -718,6 +724,10 @@ async function run() {
       assert.equal(await find('article figcaption a').getAttribute('href'),'https://colbase.nich.go.jp/collection_items/tnm/A-11871')
     }
   }
+  await page.goto(origin+'/app/?share=oversize')
+  await shown('dialog.install-prompt[open]')
+  assert.match(await find('dialog.install-prompt[open] p').textContent(),/256 MiB/)
+  await click('dialog.install-prompt[open] button')
   await open()
   console.log('OK  不完全な更新の拒否・編集中の更新・オフライン起動')
   await page.goto(origin+'/app/')

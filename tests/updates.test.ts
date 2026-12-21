@@ -30,3 +30,10 @@ test('deb は APT に任せ、AppImage と他の形式では更新を確認す�
     expect(await needsUpdateCheck(async()=>type)).toBe(true)
   }
 })
+
+test('順次公開中は端末用の配布物がそろった版を案内する',()=>{
+  const list=[{...release('v0.6.0-beta.11'),assets:[]},
+    {...release('v0.6.0-beta.10'),assets:[{name:'himotoku-beta-v0.6.0-beta.10-android-arm64-debug.apk',state:'uploaded'}]}]
+  expect(newerRelease({...beta,platform:'android'},list)).toBe('v0.6.0-beta.10')
+  expect(newerRelease({...beta,platform:'windows'},list)).toBeUndefined()
+})

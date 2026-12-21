@@ -1,0 +1,36 @@
+name: Publish beta assets
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+      platform:
+        type: string
+        required: true
+permissions:
+  contents: write
+jobs:
+  upload:
+    if: github.ref == 'refs/heads/dev' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # GitHub release creation and the shared checksum file are read-modify-write.
+    concurrency:
+      group: beta-assets-${{ inputs.version }}
+      queue: max
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: ${{ inputs.platform == 'windows' && 'beta-{windows-*,winget}' || format('beta-{0}*', inputs.platform) }}
+          merge-multiple: true
+          path: packages
+      - name: Publish verified files without replacing other platforms
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BETA_TAG: ${{ inputs.version }}
+          PLATFORM: ${{ inputs.platform }}
+        run: bash scripts/publish-beta-assets.sh

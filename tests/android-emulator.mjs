@@ -153,6 +153,7 @@ async function checkScanCache(){
 }
 
 async function test() {
+  await clearSystemPrompts()
   await wait(()=>evaluate("!!window.imagePicker && !!document.querySelector('.toggle')"))
   if (!desktop) await wait(()=>evaluate("innerWidth>innerHeight"))
   await delay(1200)
@@ -249,6 +250,7 @@ async function test() {
   await wait(async()=>Math.abs((await viewport()).width-original.width)<=1)
   await delay(1000)
   await checkSize('restored')
+  await clearSystemPrompts()
   adb('shell','input','keyevent','4')
   await wait(()=>evaluate("!document.querySelector('.touch-fullscreen') && document.querySelector('nav')?.hidden===false"))
   // Keep the same live WebView while entering a freeform desktop window.

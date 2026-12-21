@@ -1,3 +1,4 @@
+import { webLimitBytes } from '../packages/file-launch/web-limit'
 import { createHash } from 'node:crypto'
 import { cp, mkdir } from 'node:fs/promises'
 
@@ -39,6 +40,7 @@ for (const file of files) {
 const acceptedTypes = Object.keys(manifest.file_handlers[0].accept)
 const body = [
   'const beta = '+beta,
+  'const webLimitBytes = '+webLimitBytes,
   'const base = '+JSON.stringify(base),
   'const assets = '+JSON.stringify(assets),
   'const acceptedTypes = '+JSON.stringify(acceptedTypes),
