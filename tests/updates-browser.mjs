@@ -20,6 +20,14 @@ export async function testUpdates(browser,origin) {
       await page.evaluate(()=>window.Updates.setupUpdates({version:'0.6.0-beta.9',channel:'beta'},
         async tag=>{window.openedTag=tag}))
     }
+    await page.goto(origin+'/updates-test')
+    await page.addScriptTag({content:output[0].code})
+    await page.evaluate(async()=>{
+      if(!await window.Updates.needsUpdateCheck(async()=>'deb')) window.Updates.showAptNotice()
+    })
+    assert.match(await page.locator('.options section').textContent(), /更新APT でアップデートしてください/)
+    assert.equal(await page.locator('.options :is(input,button,a)').count(),0)
+    assert.equal(calls,0)
     await start()
     const link = page.locator('main > small a')
     await link.click({timeout:5000})

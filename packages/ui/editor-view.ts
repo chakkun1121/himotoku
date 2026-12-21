@@ -1,3 +1,4 @@
+import { excludeTools } from './exclude-tool'
 import { seamTools } from './seam-tool'
 import { ratioPicker } from './ratio-picker'
 import { button, slider, textBox } from './controls'
@@ -45,7 +46,7 @@ export const editDrawers = `
   ${button('grid','方眼')}
   </section>
   <section class="cropTools" hidden>
-  ${button('trim','自動余白除去')}${ratioPicker}
+  ${ratioPicker}${button('trim','自動余白除去')}${button('exportSelection','選択範囲を書き出す')}
   <section class="detected" hidden>
     <small>作品の傾きと選択枠を確認</small>
     ${textBox('cropDegrees','角度')}${slider('cropAngle','長方形の傾き補正',-45,45,.01,0)}
@@ -60,6 +61,7 @@ export const editDrawers = `
   </section>
   <button class="undo" hidden><span>元に戻す</span></button>
   ${seamTools}
+  ${excludeTools}
 </aside>
 <aside class="drawer saving-panel" hidden>
   ${button('format','PNG')}<button class="pc-only tiff-save" hidden><span>TIFF 保存</span></button><label class="quality-control" hidden>品質<span class="quality-value"></span>${slider('quality','品質',1,100,1,92)}</label>

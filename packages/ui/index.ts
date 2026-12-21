@@ -618,6 +618,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       return
     }
     const editing=root.classList.contains('edit-mode')
+    if(!fullscreen&&root.classList.contains('tool-active')&&(key==='F11'||key==='f'||key==='n')){e.preventDefault();return}
     if(key==='F11'||key==='f'||(fullscreen&&key==='Escape'))return once(switchFullscreen)
     if(key==='Escape')return once(()=>{
       if(editing){editor.escape();return}
@@ -638,7 +639,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     if(!view)return
     if(cachedView && ['Ctrl+s','Ctrl+p','i','e'].includes(key))return
     if(key==='Ctrl+s')return once(()=>{
-      if(get('.saving-panel').hidden)click(editing?'saveEdit':'saving')
+      if(get('.saving-panel').hidden)click(root.classList.contains('tool-active')?'exportSelection':editing?'saveEdit':'saving')
     })
     if(!editing){
       if(key==='Ctrl+p')return once(()=>click('printing'))
@@ -648,7 +649,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       if(editor.seamKey(key)){e.preventDefault();stop();return}
       if(key==='Enter'&&!get('.cut').hidden)return once(()=>click('cut'))
       if(key==='g'&&!get('.levelTools').hidden)return once(()=>click('grid'))
-      if(key==='c'||key==='r'||key==='m')return once(()=>click(key==='c'?'crop':key==='r'?'level':'measure'))
+      if(!root.classList.contains('tool-active') && (key==='c'||key==='r'||key==='m'))return once(()=>click(key==='c'?'crop':key==='r'?'level':'measure'))
     }
     switch(key){
       case 'ArrowLeft': case ' ': e.preventDefault(); step(1); return

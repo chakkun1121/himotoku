@@ -12,11 +12,11 @@
   display:flex;
   flex-direction:column;
   align-items:center;
-  gap:12px;
+  gap:6px;
 }
 .himotoku .ratio-picker div {
   display:grid;
-  grid-template-columns:repeat(3,minmax(66px,1fr));
+  grid-template-columns:repeat(3,clamp(66px,22dvh,88px));
   gap:6px;
 }
 .himotoku .ratio-picker button {
@@ -26,12 +26,22 @@
   min-height:66px;
   height:auto;
   padding:6px;
-  font-size:inherit;
+  font-size:16px;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  gap:6px;
+  border-radius:4px;
 }
+.himotoku .ratio-picker button i { border:1.5px solid; flex:none }
+.himotoku .ratio-picker button[value=""] i { border-style:dashed }
+.himotoku .ratio-picker button[value] { min-width:58px; padding:4px }
+.himotoku .ratio-picker button:hover { border-color:var(--red) }
 .himotoku .ratio-picker button[aria-pressed=true] { background:var(--red); color:var(--paper) }
 .himotoku .ratio b { margin-inline-start:.6em; color:var(--red) }
 .himotoku .ratio-picker button[value]:not([value=""]) span, .himotoku .ratio b {
-  font-family:"Noto Sans CJK JP",Kouzan,sans-serif;
+  font-family:NotoUI,"Noto Sans CJK JP",Kouzan,sans-serif;
   font-weight:400;
   font-variant-numeric:tabular-nums;
 }

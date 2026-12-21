@@ -22,6 +22,11 @@ try {
     const picker=page.getByRole('dialog')
     assert.equal(await picker.getByRole('button').count(),10)
     await vertical('.ratio-picker button[value="16:9"] span')
+    for(const value of ['16:9','9:16','1:1']){
+      const {width:w,height:h}=await picker.locator('button[value="'+value+'"] i').boundingBox()
+      const [x,y]=value.split(':').map(Number)
+      assert(Math.abs(w/h-x/y)<.01)
+    }
     assert(await picker.evaluate(d=>d.scrollHeight<=d.clientHeight+1 && d.scrollWidth<=d.clientWidth+1))
     await picker.locator('button[value="16:9"]').click()
     assert.equal(await trigger.getAttribute('value'),'16:9')

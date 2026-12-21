@@ -16,8 +16,7 @@ export function level(a: Point, b: Point) {
   return (degrees + 270) % 180 - 90
 }
 
-export function join(images: Raster[], seams: [number,number][] = []): Raster {
-  const h = images[0].naturalHeight
+export function join(images: Raster[], seams: [number,number][] = [], h = images[0].naturalHeight): Raster {
   let width = 0
   let y = 0, min = 0, max = h
   const layers = images.map((image, i) => {
@@ -31,6 +30,22 @@ export function join(images: Raster[], seams: [number,number][] = []): Raster {
   })
   for (const layer of layers) { layer.x += width; layer.y -= min }
   return { naturalWidth: width, naturalHeight: max-min, layers, seams: images.slice(1).map((_,i)=>seams[i]??[0,0]) }
+}
+
+// Preserve the original coordinate scale even when the first page is removed.
+export function excludePages(image:Raster, excluded:ReadonlySet<number>, edit:Edit) {
+  const layers=image.layers!
+  const keep=layers.map((_,i)=>i).filter(i=>!excluded.has(i))
+  if(!keep.length)throw Error('一枚以上残してください')
+  const seams=keep.slice(1).map((i,k):[number,number]=>
+    keep[k]===i-1 ? image.seams![i-1] : [0,0])
+  const next=join(keep.map(i=>layers[i].image),seams,layers[0].h)
+  const area={...edit}
+  // Keep the trimmed margins. Do not silently discard an incompatible crop.
+  area.w+=next.naturalWidth-image.naturalWidth
+  area.h+=next.naturalHeight-image.naturalHeight
+  if(area.w<=0||area.h<=0)throw Error('切り取りを元に戻してから画像を外してください')
+  return {image:next,edit:area}
 }
 
 export function selection(edit: Edit, a: Point, b: Point): Edit {

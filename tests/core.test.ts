@@ -68,7 +68,18 @@ test('巨大画像の右端では見えているタイルだけを列挙する',
   expect(tiles.some(t => t.x + t.w * t.step >= 222675)).toBe(true)
 })
 
-import { join, level, original, selection } from '../packages/core/edit'
+import { excludePages, join, level, original, selection } from '../packages/core/edit'
+
+test('連結からの除外は元の倍率と隣接区間を保ち、新しい境界だけ重なりを解除する',()=>{
+  const pages=[100,200,300,400,500].map(n=>({naturalWidth:n,naturalHeight:n}))
+  const originalImage=join(pages,[[1,0],[2,0],[3,0],[4,-6]])
+  const {image,edit}=excludePages(originalImage,new Set([0,2]),original(originalImage))
+  expect(image.layers!.map(l=>l.image)).toEqual([pages[1],pages[3],pages[4]])
+  expect(image.seams).toEqual([[0,0],[4,-6]])
+  expect(edit).toEqual({x:0,y:0,w:296,h:106,angle:0})
+  expect(originalImage.layers!.length).toBe(5)
+  expect(()=>excludePages(image,new Set([0,1,2]),edit)).toThrow('一枚以上')
+})
 test('連結の先頭は右端、重なりと上下差は各継ぎ目で調整', () => {
   const a = {naturalWidth:100,naturalHeight:50}
   const b = {naturalWidth:300,naturalHeight:100}

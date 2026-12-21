@@ -29,7 +29,7 @@ Web 版だけを確認する場合は `bun run dev` で起動します。
 - `packages/core` は座標と慣性の計算、バックエンドの型定義を持ちます。
 - `packages/ui` の `mount(root, backend)` は表示を組み立て、後片付け用の関数を返します。
 - `src/adapters` でブラウザーと Tauri の処理を切り替えます。
-- 衡山毛筆フォントは隣接プロジェクト `emakimono/src/assets/fonts` のものを使用しています。
+- 衡山毛筆フォントは隣接プロジェクト `emakimono/src/assets/fonts` のものを使用しています。WebKitGTK 用の長音符は同書体の縦書き字形です。元フォントを更新するときは `uv run --with fonttools python scripts/vertical-mark.py` で再生成します。
 
 ## テスト
 

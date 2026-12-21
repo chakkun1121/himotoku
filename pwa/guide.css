@@ -3,6 +3,7 @@
   unicode-range: U+0021-007E, U+FF01-FF5E; font-display: swap;
 }
 @font-face { font-family: Kouzan; src: url("/assets/__FONT__") format("truetype"); font-display: swap }
+@font-face { font-family: Kouzan; src: url("data:font/woff;base64,__MARK__") format("woff"); unicode-range: U+30FC }
 :root { --font-mouhitsu: Kouzan, NotoUI, serif }
 .download nav { display:flex; gap:1.25em; flex-wrap:wrap; align-content:flex-start; margin:.75rem }
 .download :is(button,.open) { display:inline-block; border:1px solid #8c3a3a; color:#8c3a3a; padding:1em .4em; cursor:pointer; text-decoration:none; writing-mode:inherit }

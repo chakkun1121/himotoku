@@ -1,4 +1,4 @@
-import { setupUpdates, needsUpdateCheck } from "./updates"
+import { setupUpdates, needsUpdateCheck, showAptNotice } from "./updates"
 import { getBundleType } from "@tauri-apps/api/app"
 import build from '../public/version.json'
 import { isTauri, invoke } from "@tauri-apps/api/core"
@@ -44,7 +44,7 @@ mount(document.querySelector('main')!, backend, name => {
 })
 async function startUpdates() {
   if(target === 'web' || build.channel === 'dev') return
-  if(target === 'desktop' && !await needsUpdateCheck(getBundleType)) return
+  if(target === 'desktop' && !await needsUpdateCheck(getBundleType)) return showAptNotice()
   setupUpdates(build, async tag=>{
     if(target === 'desktop') return invoke<void>('open_release',{tag})
     const port = (window as Window & {imagePicker?:MessagePort}).imagePicker

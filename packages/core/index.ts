@@ -30,7 +30,7 @@ export class Gallery {
   }
 }
 
-export type AlignmentOptions = { signal: AbortSignal, progress: (completed: number) => void }
+export type AlignmentOptions = { pair?:[number,number], signal: AbortSignal, progress: (completed: number) => void }
 
 export interface BackendAdapter {
   readonly saveOnApply?: boolean

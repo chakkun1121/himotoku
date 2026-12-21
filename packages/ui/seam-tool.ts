@@ -6,12 +6,16 @@ import {button,textBox} from './controls'
 export const seamTools=`
   <button class="seamToggle" hidden><span>継ぎ目</span></button>
   <section class="seams" hidden>
-    ${button('pairRight','右の区間')}${textBox('pair','右から')}${button('pairLeft','左の区間')}
+    <small class="pickSeam">点線を押して継ぎ目を選択</small>
+    ${textBox('pair','右から','decimal',0)}
+    <section class="pairControls" hidden>
+    ${button('pickAgain','選び直す')}${button('autoPair','自動補正')}
+    ${button('pairRight','右の区間')}${button('pairLeft','左の区間')}
     <small class="pairStatus"></small>
     <small>左側をドラッグ・矢印で一画素</small>
     ${textBox('overlap','重なり幅')}${textBox('offset','上下差')}
     ${button('adjust','数値を反映')}${button('pairReset','区間を戻す')}
-  </section>`
+  </section></section>`
 
 // Convert a point on the unrotated composite to a point in the edited image.
 function project(image:Raster,edit:Edit,x:number,y:number){
@@ -22,7 +26,7 @@ function project(image:Raster,edit:Edit,x:number,y:number){
 export function seamTool(root:HTMLElement, state:()=>{image:Raster,edit:Edit,v:Viewport},
   change:(image:Raster,edit:Edit)=>void,draw:()=>void){
   const field=(key:string)=>root.querySelector<HTMLInputElement>('.'+key)!
-  let index=0, initial:[number,number][]=[]
+  let index=-1, initial:[number,number][]=[]
   let drag:{p:Point,id:number,overlap:number,dy:number,scale:number}|undefined
   const current=()=>state().image.seams![index]
   function sync(){
@@ -34,8 +38,26 @@ export function seamTool(root:HTMLElement, state:()=>{image:Raster,edit:Edit,v:V
     field('pairRight').disabled=!index
     field('pairStatus').textContent=`右から${index+1}枚目と${index+2}枚目の間`
   }
+  let previousZoom=1
+  function overview(){
+    index=-1
+    drag=undefined
+    field('pair').value=''
+    field('pickSeam').hidden=false
+    field('pairControls').hidden=true
+    state().v.fit()
+    draw()
+  }
+  field('pickAgain').onclick=overview
   function select(i:number){
-    index=Number.isInteger(i)?Math.max(0,Math.min(initial.length-1,i)):index
+    if(!Number.isInteger(i)||i<0||i>=initial.length){
+      field('pair').value=index<0?'':String(index+1)
+      return
+    }
+    field('pickSeam').hidden=true
+    field('pairControls').hidden=false
+    if(index<0)state().v.zoom=previousZoom
+    index=i
     drag=undefined
     sync()
     const {image,edit,v}=state()
@@ -82,12 +104,15 @@ export function seamTool(root:HTMLElement, state:()=>{image:Raster,edit:Edit,v:V
   return {
     start(){
       initial=state().image.seams!.slice()
-      select(0)
+      previousZoom=state().v.zoom
+      overview()
     },
+    get index(){return index},
+    apply,
     stop(){drag=undefined},
     key(key:string){
       const match=/^(Shift\+)?Arrow(Left|Right|Up|Down)$/.exec(key)
-      if(!match)return false
+      if(!match||index<0)return false
       const [x,y]=current(), step=match[1]?10:1, dir=match[2]
       apply(x+(dir==='Left'?-step:dir==='Right'?step:0),y+(dir==='Up'?-step:dir==='Down'?step:0))
       return true
@@ -95,6 +120,23 @@ export function seamTool(root:HTMLElement, state:()=>{image:Raster,edit:Edit,v:V
     pointer(e:PointerEvent){
       const {image,edit,v}=state()
       const p={x:e.offsetX,y:e.offsetY}, a=edit.angle*Math.PI/180
+      if(index<0){
+        if(e.type!=='pointerdown')return false
+        // Invert the rotation once, then look for the nearest visible edge.
+        const scale=v.w/edit.w
+        const cx=image.naturalWidth/2,cy=image.naturalHeight/2
+        const dx=(p.x-v.x)/scale+edit.x-cx,dy=(p.y-v.y)/scale+edit.y-cy
+        const x=cx+dx*Math.cos(a)+dy*Math.sin(a),y=cy+dy*Math.cos(a)-dx*Math.sin(a)
+        let best=-1, distance=(e.pointerType==='touch'?22:12)/scale
+        for(let i=1;i<image.layers!.length;i++){
+          const l=image.layers![i]
+          const d=Math.hypot(x-l.x-l.w,Math.max(0,l.y-y,y-l.y-l.h))
+          if(d<distance){distance=d;best=i-1}
+        }
+        if(best<0)return false
+        select(best)
+        return true
+      }
       if(e.type==='pointerdown'){
         const l=image.layers![index+1]
         const edge=project(image,edit,l.x+l.w,l.y)
@@ -113,12 +155,15 @@ export function seamTool(root:HTMLElement, state:()=>{image:Raster,edit:Edit,v:V
     },
     paint(ctx:CanvasRenderingContext2D){
       const {image,edit,v}=state()
-      const l=image.layers![index+1]
-      const a=project(image,edit,l.x+l.w,l.y), b=project(image,edit,l.x+l.w,l.y+l.h)
       ctx.save()
       ctx.beginPath()
-      ctx.moveTo(v.x+a.x*v.w/edit.w,v.y+a.y*v.h/edit.h)
-      ctx.lineTo(v.x+b.x*v.w/edit.w,v.y+b.y*v.h/edit.h)
+      const layers=image.layers!
+      for(let i=index<0?1:index+1;i<(index<0?layers.length:index+2);i++){
+        const l=layers[i]
+        const a=project(image,edit,l.x+l.w,l.y), b=project(image,edit,l.x+l.w,l.y+l.h)
+        ctx.moveTo(v.x+a.x*v.w/edit.w,v.y+a.y*v.h/edit.h)
+        ctx.lineTo(v.x+b.x*v.w/edit.w,v.y+b.y*v.h/edit.h)
+      }
       ctx.strokeStyle='#fff9';ctx.lineWidth=2;ctx.stroke()
       ctx.setLineDash([5,5]);ctx.strokeStyle='#982d21';ctx.stroke()
       ctx.restore()

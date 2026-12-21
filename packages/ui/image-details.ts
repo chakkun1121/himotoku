@@ -110,7 +110,7 @@ export function imageDetails(root:HTMLElement, backend:BackendAdapter) {
       return
     }
     if(image.layers) {
-      row('連結元',item.gallery?.order.map(i=>item.gallery!.names[i]).join('\n') ?? item.name)
+      row('連結元',image.layers.map(l=>l.image.source ? item.gallery?.names[l.image.source.index] : item.name).join('\n'))
       show('連結画像')
       return
     }

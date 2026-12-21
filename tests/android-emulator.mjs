@@ -350,7 +350,7 @@ async function test() {
           const confirm=await evaluate(`(()=>{
             const b=document.querySelector('nav .cut')
             const r=b.getBoundingClientRect()
-            return {x:r.x+r.width/2,y:r.y+r.height/2,s:devicePixelRatio,visible:!!r.height&&!b.disabled}
+            return {x:r.x+r.width/2,y:r.y+r.height/2,s:devicePixelRatio,visible:!!r.height&&!b.disabled&&getComputedStyle(b).color!==getComputedStyle(b).backgroundColor}
           })()`)
           assert(confirm.visible)
           adb('shell','input','tap',String(Math.round(confirm.x*confirm.s)),String(Math.round(confirm.y*confirm.s)))
@@ -365,11 +365,15 @@ async function test() {
             return {x:r.x+r.width/2,y:r.y+r.height/2,h:r.height,w:r.width,scale:devicePixelRatio}
           })()`)
           assert(choice.h>choice.w)
+          await delay(550) // Let the system compositor present the newly opened dialog.
           shot('editor-ratio')
           adb('shell','input','tap',String(Math.round(choice.x*choice.scale)),String(Math.round(choice.y*choice.scale)))
           await wait(()=>evaluate("document.querySelector('.ratio').value==='4:5' && !document.querySelector('.ratio-picker').open"))
           console.log('PASS: vertical crop ratio dialog and touch selection')
         }
+        assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('nav button')).filter(b=>b.offsetHeight).map(b=>b.className)"),['cut','cancelEdit'])
+        await evaluate("document.querySelector('.cancelEdit').click()")
+        assert(await evaluate("!!document.querySelector('.edit-mode .crop').offsetHeight"))
         await evaluate("document.querySelector('.cancelEdit').click()")
         console.log('PASS: vertical text input and touch control of the angle slider')
       }

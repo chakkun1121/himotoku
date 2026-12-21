@@ -1,10 +1,11 @@
+import { excludeTool } from './exclude-tool'
 import { seamTool } from './seam-tool'
 import { mountRatioPicker } from './ratio-picker'
 import { drawFrame, handleAt, handleCursor, resizeArea, type Handle } from './crop-frame'
 import { detectRuler } from './ruler'
 import { openIIIF } from './iiif'
 import { fullPNG, printPDF, region } from './render'
-import { level, original, selection, selectedArea, type Edit, type Point, type Format } from '../core/edit'
+import { excludePages, level, original, selection, selectedArea, type Edit, type Point, type Format } from '../core/edit'
 import type { BackendAdapter, OpenedImage, Viewport } from '../core'
 import type { Raster } from '../core/raster'
 import type { TilePainter } from './tiles'
@@ -18,6 +19,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
   let image: Raster
   let edit: Edit
   let mode = ''
+  const exclude=excludeTool(root,()=>{updateArea();draw()})
   const ratio=mountRatioPicker(root)
   const canvas=root.querySelector('canvas')!
   let resizing:{handle:Handle, start:Edit}|undefined
@@ -37,13 +39,16 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
       try {selected=selectedArea(edit,corners[0],corners[1],ratio.value)}
       catch { /* An empty drag has no exportable area. */ }
     }
-    const tool=mode==='crop'||mode==='level'||mode==='seamToggle'
+    const tool=!!mode
+    root.classList.toggle('tool-active',tool)
+    ;(el('exportSelection') as HTMLButtonElement).disabled=!selected
+    el('cancelEdit').setAttribute('aria-label',tool?'道具の操作をキャンセル':'キャンセル')
     el('cut').hidden=!tool||!el('saving-panel').hidden
-    ;(el('cut') as HTMLButtonElement).disabled=mode==='crop'&&!selected
+    ;(el('cut') as HTMLButtonElement).disabled=(mode==='crop'&&!selected)||(mode==='exclude'&&!exclude.pages.size)
     el('confirmEdit').hidden=!!backend.saveOnApply||tool
     ;(el('scene') as HTMLButtonElement).disabled=!selected
     el('scene').hidden=!selected
-    for(const name of ['crop','level','measure']) {
+    for(const name of ['crop','level','measure','exclude']) {
       el(name).setAttribute('aria-pressed',String(mode===name))
       el(name+'Tools').hidden=mode!==name
     }
@@ -93,8 +98,24 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     priorAngle=undefined
     el('detected').hidden=true
   }
+  let checkpoint: {image:Raster,edit:Edit,zoom:number,offset:number,top:number,calibration:string,status:string} | undefined
+  function rollbackTool(){
+    const old=checkpoint
+    cancel()
+    if(!old)return
+    image=old.image
+    edit=old.edit
+    calibration.value=old.calibration
+    el('scaleStatus').textContent=old.status
+    sync()
+    const v=viewport()!
+    Object.assign(v,{aspect:edit.w/edit.h,zoom:old.zoom,offset:old.offset,top:old.top})
+    draw()
+  }
   function cancel() {
+    checkpoint=undefined
     seam.stop()
+    exclude.stop()
     if(message.textContent==='背景を検出中')message.textContent=''
     resetDetection()
     endResize()
@@ -155,15 +176,20 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     draw()
   }
   function discard() { if (!committing) finish(true) }
-  bind('cancelEdit', discard)
+  bind('cancelEdit', () => {
+    if(!mode)return discard()
+    if(!el('saving-panel').hidden)showEditorSave(false)
+    rollbackTool()
+  })
   bind('confirmEdit', () => finish(false))
   function showEditorSave(show:boolean) {
-    if (!before || committing) return
+    if (!before || committing || (show && mode && !selected)) return
     el('adjustments-panel').hidden=show
     el('saving-panel').hidden=!show
     updateArea()
     message.textContent=''
   }
+  bind('exportSelection',()=>showEditorSave(true))
   bind('saveEdit', () => showEditorSave(!!el('saving-panel').hidden))
   bind('backEdit', () => showEditorSave(false))
   bind('all', async () => {
@@ -199,6 +225,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     el('open-panel').hidden=false
   })
   function sync() {
+    el('exclude').hidden=el('seamToggle').hidden=!backend.join || !image.seams?.length || !!image.remote
     el('undo').hidden=!edit.angle && !edit.x && !edit.y && edit.w===image.naturalWidth && edit.h===image.naturalHeight
     input('degrees').value = String(+edit.angle.toFixed(2))
     input('angle').value = String(edit.angle)
@@ -221,7 +248,6 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
       syncFormat()
     }
     el('separate').hidden = !image.layers
-    el('seamToggle').hidden = !backend.join || !image.seams?.length || !!image.remote
     close()
   }
   const dialog = el('alignDialog') as HTMLDialogElement
@@ -249,12 +275,16 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
       plain.disabled=false
     }
   })
-  bind('align', () => {
-    close()
+  let pair:number|undefined
+  function confirmAlignment(target?:number) {
+    pair=target
+    if(pair===undefined)close()
     el('alignInfo').hidden = el('alignStart').hidden = stop.disabled = false
-    status.textContent = '対象　'+opened.gallery!.names.length+'枚'
+    status.textContent = pair===undefined ? '対象　'+opened.gallery!.names.length+'枚' : '右から'+(pair+1)+'枚目と'+(pair+2)+'枚目を照合'
     dialog.showModal()
-  })
+  }
+  bind('align',()=>confirmAlignment())
+  bind('autoPair',()=>{if(mode==='seamToggle'&&seam.index>=0)confirmAlignment(seam.index)})
   function cancelAlignment() {
     if (!running) return dialog.close()
     stop.disabled = true
@@ -266,7 +296,8 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
   bind('alignStart', async () => {
     if (running) return
     const controller = running = new AbortController()
-    const total = opened.gallery!.names.length
+    const total = pair===undefined?opened.gallery!.names.length:2
+    const target=pair
     const progress = (done: number) => {
       if (controller === running && !controller.signal.aborted)
         status.textContent = '照合中　'+done+'／'+total+'枚'
@@ -275,8 +306,17 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     stop.focus()
     progress(0)
     try {
-      const joined = await backend.join!(opened,{signal:controller.signal,progress})
+      const joined = await backend.join!(opened,{signal:controller.signal,progress,pair:target===undefined?undefined:
+        [image.layers![target].image.source!.index,image.layers![target+1].image.source!.index]})
       if (!joined || controller.signal.aborted) return
+      if(target!==undefined){
+        const match=joined.seams?.[0]
+        if(mode==='seamToggle' && seam.index===target && match){
+          const scale=image.layers![target].h/joined.layers![0].h
+          seam.apply(match[0]*scale,match[1]*scale)
+        }
+        return
+      }
       setImage(joined)
       reset()
     } catch (error) {
@@ -374,8 +414,12 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
   }
 
   bind('cut', () => {
-    if(mode==='crop' && selected) crop(selected)
-    else if(mode==='level'||mode==='seamToggle') { cancel(); draw() }
+    if(mode==='exclude' && exclude.pages.size){
+      const next=excludePages(image,exclude.pages,edit)
+      image=next.image
+      crop(next.edit)
+    }else if(mode==='crop' && selected) crop(selected)
+    else if(mode==='level'||mode==='seamToggle'||mode==='measure') { cancel(); draw() }
   })
   bind('scene',async()=>{
     if(!selected) return
@@ -460,18 +504,19 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     await save(selection(edit,point({x:0,y:0}),point({x:v.width,y:v.height})))
   })
   function startSelection(name:string) {
-    const active=mode===name
+    if(mode||!before)return
     cancel()
-    if(!active) {
-      mode=name
-      if(name==='seamToggle')seam.start()
-      root.classList.toggle('selecting',name!=='seamToggle')
-      if(name==='crop')message.textContent='範囲をドラッグ'
-    }
+    const v=viewport()!
+    checkpoint={image,edit:{...edit},zoom:v.zoom,offset:v.offset,top:v.top,calibration:calibration.value,status:el('scaleStatus').textContent}
+    mode=name
+    if(name==='seamToggle')seam.start()
+    if(name==='exclude')exclude.start(image,v)
+    root.classList.toggle('selecting',name!=='seamToggle')
+    if(name==='crop')message.textContent='範囲をドラッグ'
     updateArea()
     draw()
   }
-  for(const name of ['crop','level','seamToggle']) bind(name,()=>startSelection(name))
+  for(const name of ['crop','level','seamToggle','exclude']) bind(name,()=>startSelection(name))
   bind('measure',async()=>{
     startSelection('measure')
     if(mode!=='measure')return
@@ -490,7 +535,8 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     if (!mode || !el('saving-panel').hidden) return false
     if(mode==='seamToggle')return seam.pointer(e)
     const p={x:e.offsetX,y:e.offsetY}
-    if (e.type==='pointercancel') { cancel(); draw(); return true }
+    if(mode==='exclude')return exclude.pointer(e,point(p),image,edit)
+    if (e.type==='pointercancel') { interruptSelection(); return true }
     if(mode==='measure'){
       if(e.type==='pointerup') {
         const q=point(p)
@@ -566,12 +612,23 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
         const xs=corners.map(p=>p.x), ys=corners.map(p=>p.y)
         const left=Math.min(...xs), right=Math.max(...xs), top=Math.min(...ys), bottom=Math.max(...ys)
         const margin=painter.prefetch ? Math.min(right-left,1024/scale) : 0
-        for (const l of image.layers) {
+        const pairIndex=!overview && mode==='seamToggle'?seam.index:-1
+        for (let i=0;i<image.layers.length;i++) {
+          const l=image.layers[i]
           if (l.x>=right+margin || l.x+l.w<=left-margin || l.y>=bottom || l.y+l.h<=top) continue
           ctx.save()
           ctx.translate(l.x,l.y)
           ctx.scale(l.w/l.image.naturalWidth,l.h/l.image.naturalHeight)
+          if(pairIndex>=0 && i>pairIndex)ctx.globalAlpha=.5
           painter.paint(ctx,l.image,true)
+          if(!overview && mode==='exclude' && exclude.pages.has(i)){
+            ctx.fillStyle='rgba(165,34,20,.55)'
+            ctx.fillRect(0,0,l.image.naturalWidth,l.image.naturalHeight)
+          }
+          if(pairIndex>=0 && i<=pairIndex){
+            ctx.fillStyle='rgba(110,110,110,.42)'
+            ctx.fillRect(0,0,l.image.naturalWidth,l.image.naturalHeight)
+          }
           ctx.restore()
         }
       }
@@ -620,6 +677,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
   }
   function interruptSelection() {
     seam.stop()
+    exclude.stop()
     if(mode==='measure')return
     endResize()
     if(mode==='level') last=undefined
@@ -637,13 +695,13 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
       updateArea()
       if(mode==='measure') report()
       message.textContent=''
-    } else if (mode) cancel()
+    } else if (mode) rollbackTool()
     else discard()
     draw()
     return true
   }
   return { close() {
     close()
-    if (mode) { cancel(); draw() }
+    if (mode) rollbackTool()
   }, seamKey:(key:string)=>mode==='seamToggle' && seam.key(key), escape, load, pointer, paint, interruptSelection, get image(){return image}, get edit(){return edit} }
 }

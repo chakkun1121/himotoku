@@ -25,7 +25,8 @@ if(beta){
   const font = Array.from(new Bun.Glob('*.ttf').scanSync('dist/assets')).find(name=>name.includes('衡山'))
   const [noto] = new Bun.Glob('noto-ui-*.woff2').scanSync('dist/assets')
   if (!font || !noto) throw Error('フォントが見つかりません')
-  await Bun.write('dist/guide.css', (await Bun.file('pwa/guide.css').text()).replace('__FONT__', font).replace('__NOTO__', noto))
+  await Bun.write('dist/guide.css', (await Bun.file('pwa/guide.css').text()).replace('__FONT__', font).replace('__NOTO__', noto)
+    .replace('__MARK__', Buffer.from(await Bun.file('assets/fonts/vertical-mark.woff').arrayBuffer()).toString('base64')))
   for (const name of ['register.js','downloads.js']) await Bun.write('dist/'+name, Bun.file('pwa/'+name))
 }
 const files = (await Array.fromAsync(new Bun.Glob('**/*').scan({cwd:out,onlyFiles:true})))

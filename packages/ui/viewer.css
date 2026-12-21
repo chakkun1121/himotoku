@@ -2,6 +2,12 @@
   font-family: Kouzan;
   src: url('../../assets/fonts/衡山毛筆フォント.ttf') format('truetype');
 }
+/* WebKitGTK skips Kouzan's kana-only vert lookup for U+30FC. */
+@font-face {
+  font-family: Kouzan;
+  src: url('../../assets/fonts/vertical-mark.woff') format('woff');
+  unicode-range: U+30FC;
+}
 .himotoku, .himotoku * {
   box-sizing: border-box;
   writing-mode: vertical-rl;
@@ -258,6 +264,11 @@ html.android .himotoku:not(.touch-fullscreen) .tools {
 .himotoku:not(.reading) nav :is(.combine,.editing,.saving) { display:none }
 .himotoku:not(.edit-mode) nav :is(.adjustments,.cut,.confirmEdit,.saveEdit,.cancelEdit),
 .himotoku.edit-mode .actions > button:not(.fullscreen,.reset,.adjustments,.cut,.confirmEdit,.saveEdit,.cancelEdit) { display:none }
+.himotoku.tool-active .actions > button:not(.cut,.cancelEdit),
+.himotoku.tool-active .tools :is(.window-controls,.toggle),
+.himotoku.tool-active .adjustments-panel > button,
+.himotoku.tool-active .saving-panel :is(.all,.visible) { display:none }
+.himotoku.tool-active nav .actions { justify-content:flex-start }
 .himotoku .adjustments-panel section:not([hidden]) { display:contents }
 .himotoku .drawer:not([hidden]) {
   display: flex;
@@ -753,8 +764,7 @@ html.android .himotoku:not(.touch-fullscreen) .tools {
 .himotoku .fullscreen-menu button:disabled { opacity:.4 }
 .himotoku .fullscreen-menu [data-action=fullscreen] { color:var(--red) }
 
-.himotoku nav .cut { background:var(--red); color:var(--paper); height:4.3em; gap:3px; font-size:16px }
-.himotoku nav .cut span { display:block }
+.himotoku nav .cut { background:var(--red); color:var(--paper) }
 .himotoku nav .cut:not(:disabled):hover { background:var(--ink); color:var(--paper) }
 .himotoku .quality-value { margin-inline: .4em; letter-spacing:0; font-variant-numeric:tabular-nums }
 

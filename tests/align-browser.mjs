@@ -51,6 +51,11 @@ export async function testAlignment(page) {
         },
         async trim(){return {x:60,y:12,w:4000,h:200,angle:-2.25}},
         async join(_,options) {
+          if (options?.pair!==undefined) {
+            calls.pair=options.pair
+            options.progress(2)
+            return join(options.pair.map(i=>pages[i]),[[13,-2]])
+          }
           if (options) {
             calls.started++
             options.progress(5)
@@ -131,8 +136,44 @@ export async function testAlignment(page) {
     await click('.image-details button')
     console.log('OK  タグ1200件・Shift-JISとUTF-8の切替・値検索・連結元の画像情報')
     await click('.editing')
+    await click('.exclude')
+    const preview=await page.locator('main > canvas').first().boundingBox()
+    await page.mouse.click(preview.x+preview.width-24-(preview.width-48)*1.5/18,preview.y+preview.height/2)
+    assert.match(await page.locator('.excludeStatus').textContent(),/残り17枚/)
+    await click('.cut')
     await click('.seamToggle')
+    await page.locator('.pair').fill('1')
+    await page.locator('.pair').blur()
+    await click('.autoPair')
+    await click('.alignStart')
+    await page.waitForFunction(()=>document.querySelector('.overlap').value==='13')
+    assert.deepEqual(await page.evaluate(()=>calls.pair),[0,2])
+    await click('.cancelEdit')
+    await click('.cancelEdit')
+    await click('.editing')
+    await click('.seamToggle')
+    assert(await page.locator('.pickSeam').isVisible())
+    assert(!await page.locator('.overlap').isVisible())
+    const overview=await page.locator('main > canvas').first().boundingBox()
+    await page.mouse.click(overview.x+overview.width-24-(overview.width-48)/18,overview.y+overview.height/2)
+    assert.equal(await page.locator('.pair').inputValue(),'1')
     await click('.pairLeft')
+    await page.waitForFunction(()=>{
+      const c=document.querySelector('main > canvas'),ctx=c.getContext('2d')
+      const pixel=x=>ctx.getImageData(c.width*x,c.height/2,1,1).data
+      const left=pixel(.4),right=pixel(.6)
+      return Math.abs(left[3]-128)<=1 && right[3]===255 && Math.abs(right[0]-46)<=1
+    })
+    await click('.autoPair')
+    await click('.alignStart')
+    await page.waitForFunction(()=>document.querySelector('.overlap').value==='13')
+    assert.deepEqual(await page.evaluate(()=>calls.pair),[1,2])
+    assert.equal(await page.locator('.offset').inputValue(),'-2')
+    await click('.cancelEdit')
+    await click('.seamToggle')
+    await page.locator('.pair').fill('2')
+    await page.locator('.pair').blur()
+    assert.equal(await page.locator('.overlap').inputValue(),'0')
     assert.equal(await page.locator('.pair').inputValue(),'2')
     await page.keyboard.press('ArrowRight')
     await page.keyboard.press('Shift+ArrowUp')
@@ -181,6 +222,10 @@ export async function testAlignment(page) {
         v.zoom=zoom
         const tool=seamTool(root,()=>({image,edit,v}),(i,e)=>{image=i;edit=e},()=>{})
         tool.start()
+        if(tool.key('ArrowLeft'))return false
+        const input=root.querySelector('.pair')
+        input.value='1'
+        input.dispatchEvent(new Event('change'))
         const positions=()=>image.layers.map(l=>[v.x+l.x*v.w/edit.w,v.y+l.y*v.h/edit.h])
         const old=positions()
         tool.key('Shift+ArrowRight')

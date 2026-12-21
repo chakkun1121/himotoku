@@ -33,6 +33,12 @@ export async function needsUpdateCheck(bundle:()=>Promise<string|null>) {
   return await bundle() !== 'deb'
 }
 
+export function showAptNotice() {
+  const section = document.createElement('section')
+  section.innerHTML = '<h3>更新</h3><small>APT でアップデートしてください。</small>'
+  document.querySelector('.options .build-label')!.before(section)
+}
+
 export function setupUpdates(build:Build, open:(tag:string)=>Promise<void>) {
   const label = document.querySelector<HTMLElement>('.options .build-label')!
   const cover = document.querySelector<HTMLElement>('main > .build-label')!
