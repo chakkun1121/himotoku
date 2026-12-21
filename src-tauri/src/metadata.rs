@@ -8,7 +8,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-fn extract(path: &Path) -> Result<Option<serde_json::Value>, String> {
+pub(crate) fn extract(path: &Path) -> Result<Option<serde_json::Value>, String> {
     let mut cmd = Command::new("exiftool");
     #[cfg(windows)]
     {

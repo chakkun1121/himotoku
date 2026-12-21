@@ -1,7 +1,11 @@
 // Desktop batch commands run before Tauri creates a WebView or connects to a display.
 mod iiif;
+mod options;
+mod print;
+mod process;
 mod surface;
 use crate::{align::Matcher, edit, gallery::EXTENSIONS, raster};
+use options::Options;
 use std::{
     ffi::OsString,
     path::{Path, PathBuf},
@@ -13,6 +17,18 @@ const HELP: &str = "himotoku [画像 ... | IIIF-URL]
 himotoku -d 出力.png IIIF-URL        全画像を原寸で右から左へ保存
 himotoku -j 出力.png 画像 ...    重なり補正して連結
 himotoku --concat 出力.png 画像 ...  補正なしで並べる
+himotoku --edit 出力 画像 [設定]    範囲と形式を指定して保存
+himotoku --auto-trim 出力 画像     傾きと余白を自動補正
+himotoku --detect-trim 画像        補正候補を JSON で確認
+himotoku --info 画像 ...           画像情報とメタデータを JSON で表示
+himotoku --measure X,Y,X2,Y2 画像 [--px-per-cm 数値]   距離を JSON で表示
+保存形式は png、jpg、webp、tiff、pdf。設定は出力名の後に指定します。
+  --auto-trim | --rotate 度 | --level X,Y,X2,Y2
+  --crop X,Y,幅,高さ   --ratio 横:縦   --quality 1～100 (JPEG/WebP)
+  --calibrate X,Y,X2,Y2   この二点を１㎝とする（測定用）
+  --auto-pair 区間   --concat で指定した区間だけ自動補正
+  --exclude 番号,番号   --seam 区間,重なり幅,上下差 (連結時、右から1始まり)
+  --paper A4|A3|A4P|A3P   --rows 段数   --overlap-mm のりしろ   --height-mm 高さ
 -j は --join、-d は --download と同じです。ファイル名は自然順。* と ? に対応。既存ファイルは上書きしません。";
 
 pub fn expand(args: impl Iterator<Item = OsString>) -> std::result::Result<Vec<PathBuf>, String> {
@@ -85,28 +101,82 @@ fn run(command: &str, mut args: Vec<OsString>, index: usize) -> Result<()> {
             println!("himotoku {}", env!("CARGO_PKG_VERSION"));
             return Ok(());
         }
-        "-j" | "--join" | "--concat" | "-d" | "--download" => {}
+        "--info" => return process::info(expand(args.into_iter())?),
+        "--detect-trim" | "--measure" | "--auto-trim" | "--trim" | "--edit" | "-j" | "--join"
+        | "--concat" | "-d" | "--download" => {}
         _ => return Err(format!("不明なオプション: {command}\n{HELP}").into()),
     }
-    if index >= args.len()
-        || args
-            .iter()
-            .any(|arg| arg.to_string_lossy().starts_with('-'))
-    {
-        return Err(HELP.into());
+    let report = matches!(command, "--detect-trim" | "--measure");
+    let name = if report {
+        None
+    } else {
+        if index >= args.len() || args[index].to_string_lossy().starts_with('-') {
+            return Err(HELP.into());
+        }
+        Some(args.remove(index))
+    };
+    let (opts, inputs) = Options::parse(command, args)?;
+    let download = matches!(command, "-d" | "--download");
+    let joining = matches!(command, "-j" | "--join" | "--concat");
+    if !joining && (!opts.exclude.is_empty() || !opts.seams.is_empty()) {
+        return Err("画像の除外と区間指定は連結時のみです".into());
     }
-    let mut out = PathBuf::from(args.remove(index));
+    let mut paths = if download {
+        inputs.into_iter().map(PathBuf::from).collect()
+    } else {
+        expand(inputs.into_iter())?
+    };
+    if !joining && paths.len() != 1 {
+        return Err("入力を１件指定してください".into());
+    }
+    if opts.exclude.iter().any(|&n| n == 0 || n > paths.len()) {
+        return Err("除外番号が範囲外です".into());
+    }
+    paths = paths
+        .into_iter()
+        .enumerate()
+        .filter_map(|(i, p)| (!opts.exclude.contains(&(i + 1))).then_some(p))
+        .collect();
+    if opts.seams.keys().any(|&n| n >= paths.len())
+        || opts
+            .auto_pairs
+            .iter()
+            .any(|n| *n == 0 || *n >= paths.len() || opts.seams.contains_key(n))
+    {
+        return Err("区間番号が範囲外です".into());
+    }
+    if report {
+        let pixels = raster::decode(&paths[0], None)?;
+        return process::report(&pixels, &opts);
+    }
+    let mut out = PathBuf::from(name.ok_or(HELP)?);
     if out.file_name().is_none() {
         return Err(HELP.into());
     }
     if out.extension().is_none() {
         out.set_extension("png");
     }
-    if !out
+    let ext = out
         .extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("png"))
+        .and_then(|s| s.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let format = match ext.as_str() {
+        "jpeg" => "jpg",
+        "tif" => "tiff",
+        "png" | "webp" | "jpg" | "tiff" | "pdf" => &ext,
+        _ => return Err("未対応の保存形式です".into()),
+    };
+    if opts.quality.is_some() && !matches!(format, "jpg" | "webp") {
+        return Err("品質はJPEG・WebP専用です".into());
+    }
+    if format != "pdf"
+        && (opts.paper.is_some()
+            || opts.rows.is_some()
+            || opts.overlap.is_some()
+            || opts.height.is_some())
     {
-        return Err("出力形式は PNG を指定してください".into());
+        return Err("印刷設定はPDF専用です".into());
     }
     if out.try_exists()? {
         return Err(format!("保存先が既にあります: {}", out.display()).into());
@@ -116,18 +186,32 @@ fn run(command: &str, mut args: Vec<OsString>, index: usize) -> Result<()> {
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
     let mut file = tempfile::NamedTempFile::new_in(dir)?;
-    let surface = match command {
-        "-d" | "--download" if args.len() == 1 => iiif::download(args[0].to_str().ok_or(HELP)?)?,
-        "-d" | "--download" => return Err(HELP.into()),
-        _ => join(&expand(args.into_iter())?, command != "--concat")?,
-    };
-    surface.save(file.as_file_mut())?;
+    if joining || download {
+        let surface = if download {
+            iiif::download(paths[0].to_str().ok_or(HELP)?)?
+        } else {
+            join(&paths, command != "--concat", &opts)?
+        };
+        if format == "png"
+            && !opts.trim
+            && opts.crop.is_none()
+            && opts.angle.is_none()
+            && opts.ratio.is_none()
+        {
+            surface.save(file.as_file_mut())?;
+        } else {
+            surface.view(|v| process::export(v, &opts, format, file.as_file_mut()))?;
+        }
+    } else {
+        let pixels = raster::decode(&paths[0], None)?;
+        process::local(&pixels, &opts, format, file.as_file_mut())?;
+    }
     file.persist_noclobber(&out)?;
     eprintln!("保存しました: {}", out.display());
     Ok(())
 }
 
-fn join(paths: &[PathBuf], correct: bool) -> Result<Surface> {
+fn join(paths: &[PathBuf], correct: bool, opts: &Options) -> Result<Surface> {
     if paths.len() < 2 {
         return Err("連結には画像を2枚以上指定してください".into());
     }
@@ -135,10 +219,17 @@ fn join(paths: &[PathBuf], correct: bool) -> Result<Surface> {
     let mut layout = Vec::new();
     let (mut width, mut y, mut min, mut max) = (0u32, 0i64, 0i64, 0i64);
     let mut height = 0;
+    let mut previous = 0;
     for (i, path) in paths.iter().enumerate() {
+        let auto = correct || opts.auto_pairs.contains(&i);
+        // Only decode the two neighbours of a requested seam for correlation.
+        let match_page = auto || opts.auto_pairs.contains(&(i + 1));
+        if !auto {
+            matcher = Matcher::default()
+        }
         eprintln!(
             "{} {}/{} {}",
-            if correct {
+            if match_page {
                 "重なり補正"
             } else {
                 "寸法確認"
@@ -147,7 +238,7 @@ fn join(paths: &[PathBuf], correct: bool) -> Result<Surface> {
             paths.len(),
             path.display()
         );
-        let (w, h, seam) = if correct {
+        let (w, h, seam) = if match_page {
             let pixels = raster::decode(path, None)?;
             let (w, h) = pixels.dimensions();
             (
@@ -171,10 +262,22 @@ fn join(paths: &[PathBuf], correct: bool) -> Result<Surface> {
             height = h;
         }
         let scaled = ((w as f64 * height as f64 / h as f64).round() as u32).max(1);
+        let (overlap, dy) = if let Some(&(overlap, dy)) = opts.seams.get(&i) {
+            if overlap.unsigned_abs() >= scaled.min(previous) || dy.unsigned_abs() >= height {
+                return Err("区間の調整量が画像サイズ以上です".into());
+            }
+            (i64::from(overlap), dy)
+        } else {
+            (i64::from(seam.0.min(scaled - 1)), seam.1)
+        };
+        previous = scaled;
+        if i > 0 {
+            eprintln!("区間 {i} 重なり {overlap} 上下差 {dy}")
+        }
         width = width
-            .checked_add(scaled - seam.0.min(scaled - 1))
+            .checked_add(u32::try_from(i64::from(scaled) - overlap)?)
             .ok_or("連結幅が大きすぎます")?;
-        y += i64::from(seam.1);
+        y += i64::from(dy);
         min = min.min(y);
         max = max.max(y);
         layout.push((width, y, scaled));

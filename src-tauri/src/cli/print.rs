@@ -1,0 +1,144 @@
+// The same right-to-left page grid as packages/core/printing.ts. Only one
+// JPEG cell is resident at a time, regardless of the number of PDF pages.
+use super::{Options, Result};
+use crate::edit::Edit;
+use image::{GenericImageView, Rgb, RgbImage, Rgba};
+use std::{
+    fs::File,
+    io::{BufWriter, Seek, Write},
+};
+
+struct Document<'a> {
+    file: BufWriter<&'a mut File>,
+    offsets: Vec<u64>,
+}
+impl Document<'_> {
+    fn object(&mut self, id: usize, body: &str, stream: Option<&[u8]>) -> Result<()> {
+        self.offsets[id] = self.file.stream_position()?;
+        write!(self.file, "{id} 0 obj\n<< {body}")?;
+        if let Some(data) = stream {
+            writeln!(self.file, " /Length {} >>\nstream", data.len())?;
+            self.file.write_all(data)?;
+            writeln!(self.file, "\nendstream")?;
+        } else {
+            writeln!(self.file, " >>")?
+        }
+        writeln!(self.file, "endobj")?;
+        Ok(())
+    }
+    fn finish(mut self) -> Result<()> {
+        let pos = self.file.stream_position()?;
+        if pos >= 10_000_000_000 {
+            return Err("PDFが大きすぎます。範囲を分けてください".into());
+        }
+        let n = self.offsets.len();
+        writeln!(self.file, "xref\n0 {n}\n0000000000 65535 f ")?;
+        for off in &self.offsets[1..] {
+            writeln!(self.file, "{off:010} 00000 n ")?
+        }
+        writeln!(
+            self.file,
+            "trailer\n<< /Size {n} /Root 1 0 R >>\nstartxref\n{pos}\n%%EOF"
+        )?;
+        self.file.flush()?;
+        Ok(())
+    }
+}
+
+pub fn save(
+    file: &mut File,
+    e: Edit,
+    opts: &Options,
+    src: &impl GenericImageView<Pixel = Rgba<u8>>,
+) -> Result<()> {
+    let (pw, ph) = match opts.paper.as_deref().unwrap_or("A4") {
+        "A4" => (297., 210.),
+        "A4P" => (210., 297.),
+        "A3" => (420., 297.),
+        "A3P" => (297., 420.),
+        _ => return Err("用紙は A4、A3、A4P、A3P です".into()),
+    };
+    let rows = opts.rows.unwrap_or(1) as usize;
+    if !(1..=32).contains(&rows) {
+        return Err("段数は1～32です".into());
+    }
+    let band = ph / rows as f64;
+    let overlap = opts.overlap.unwrap_or(0.);
+    let height = opts.height.unwrap_or(band);
+    if !(0.0..=band.min(pw) - 1.).contains(&overlap) || !height.is_finite() || height <= 0. {
+        return Err("印刷高さまたはのりしろが不正です".into());
+    }
+    let scale = height / e.h as f64;
+    let width = scale * e.w as f64;
+    let nx = (width / (pw - overlap)).ceil() as usize;
+    let ny = if height <= band + 0.01 {
+        1
+    } else {
+        (height / (band - overlap)).ceil() as usize
+    };
+    let cells = nx.saturating_mul(ny);
+    if !(1..=100000).contains(&cells) {
+        return Err("印刷範囲を分けてください".into());
+    }
+    let pages = cells.div_ceil(rows);
+    let mut doc = Document {
+        file: BufWriter::new(file),
+        offsets: vec![0; 3 + pages * 2 + cells],
+    };
+    writeln!(doc.file, "%PDF-1.4")?;
+    doc.object(1, "/Type /Catalog /Pages 2 0 R", None)?;
+    let kids = (0..pages)
+        .map(|p| format!("{} 0 R ", 3 + p * 2))
+        .collect::<String>();
+    doc.object(
+        2,
+        &format!("/Type /Pages /Count {pages} /Kids [{kids}]"),
+        None,
+    )?;
+    let pt = 72. / 25.4;
+    let dpi = (1. / scale).min(300. / 25.4);
+    let (sin, cos) = e.angle.to_radians().sin_cos();
+    let (cx, cy) = (src.width() as f64 / 2., src.height() as f64 / 2.);
+    for page in 0..pages {
+        let mut resources = String::new();
+        let mut commands = String::new();
+        let id = 3 + page * 2;
+        for i in page * rows..((page + 1) * rows).min(cells) {
+            let x = (nx - 1 - i / ny) as f64 * (pw - overlap);
+            let y = (i % ny) as f64 * (band - overlap);
+            let w = (width - x).min(pw);
+            let h = (height - y).min(band);
+            let rgb = RgbImage::from_fn(
+                (w * dpi).round().max(1.) as u32,
+                (h * dpi).round().max(1.) as u32,
+                |u, v| {
+                    let dx = e.x as f64 + (x + (u as f64 + 0.5) / dpi) / scale - cx;
+                    let dy = e.y as f64 + (y + (v as f64 + 0.5) / dpi) / scale - cy;
+                    let a = cx + cos * dx + sin * dy;
+                    let b = cy - sin * dx + cos * dy;
+                    if a < 0. || b < 0. || a >= src.width() as f64 || b >= src.height() as f64 {
+                        return Rgb([255; 3]);
+                    }
+                    let p = src.get_pixel(a as u32, b as u32);
+                    Rgb(std::array::from_fn(|k| {
+                        255 - ((255 - p[k] as u16) * p[3] as u16 / 255) as u8
+                    }))
+                },
+            );
+            let mut data = Vec::new();
+            image::codecs::jpeg::JpegEncoder::new_with_quality(&mut data, 95).encode_image(&rgb)?;
+            let obj = 3 + pages * 2 + i;
+            doc.object(obj,&format!("/Type /XObject /Subtype /Image /Width {} /Height {} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode",rgb.width(),rgb.height()),Some(&data))?;
+            resources.push_str(&format!("/I{i} {obj} 0 R "));
+            commands.push_str(&format!(
+                "q {:.5} 0 0 {:.5} 0 {:.5} cm /I{i} Do Q\n",
+                w * pt,
+                h * pt,
+                (ph - (i % rows) as f64 * band - h) * pt
+            ));
+        }
+        doc.object(id,&format!("/Type /Page /Parent 2 0 R /MediaBox [0 0 {:.5} {:.5}] /Resources << /XObject << {resources} >> >> /Contents {} 0 R",pw*pt,ph*pt,id+1),None)?;
+        doc.object(id + 1, "", Some(commands.as_bytes()))?;
+    }
+    doc.finish()
+}

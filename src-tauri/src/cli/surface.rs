@@ -80,6 +80,26 @@ impl Surface {
         }
         Ok(())
     }
+    // Only the private, completed temporary file is mapped. The view cannot
+    // outlive this call and no writer or path to the file escapes Surface.
+    pub fn view<T>(
+        self,
+        f: impl FnOnce(&image::ImageBuffer<image::Rgba<u8>, &[u8]>) -> Result<T>,
+    ) -> Result<T> {
+        let map;
+        let bytes = match &self.storage {
+            Storage::Ram(data) => data.as_slice(),
+            Storage::Spill(file) => {
+                // SAFETY: exclusive ownership of the anonymous file until unmap.
+                map = unsafe { memmap2::Mmap::map(file)? };
+                &map[..]
+            }
+        };
+        f(
+            &image::ImageBuffer::from_raw(self.width, self.height, bytes)
+                .ok_or("画像サイズが不正です")?,
+        )
+    }
     pub fn save(self, file: &mut File) -> Result<()> {
         let mut output = BufWriter::new(file);
         let mut encoder = png::Encoder::new(&mut output, self.width, self.height);
@@ -112,6 +132,21 @@ impl Surface {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn mapped_edits_preserve_spilled_pixels() -> Result<()> {
+        let mut surface = Surface {
+            width: 7,
+            height: 3,
+            storage: Storage::Spill(Surface::spill(84)?),
+        };
+        let color = image::Rgba([128, 70, 40, 255]);
+        surface.put(4, 1, &image::RgbaImage::from_pixel(3, 2, color))?;
+        surface.view(|img| {
+            assert_eq!(*img.get_pixel(6, 2), color);
+            assert_eq!(img.get_pixel(2, 2)[3], 0);
+            Ok(())
+        })
+    }
     #[test]
     fn spill_preserves_offsets_and_transparent_padding() -> Result<()> {
         let mut out = Surface {

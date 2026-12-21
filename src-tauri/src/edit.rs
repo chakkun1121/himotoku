@@ -9,27 +9,27 @@ use tauri_plugin_dialog::DialogExt;
 
 #[derive(serde::Deserialize, serde::Serialize, Clone, Copy)]
 pub struct Edit {
-    x: i64,
-    y: u32,
-    w: u32,
-    h: u32,
-    angle: f64,
+    pub(crate) x: i64,
+    pub(crate) y: u32,
+    pub(crate) w: u32,
+    pub(crate) h: u32,
+    pub(crate) angle: f64,
 }
 
 #[derive(serde::Deserialize)]
 pub struct Layer {
-    source: Source,
-    x: u32,
-    y: u32,
-    w: u32,
-    h: u32,
+    pub(crate) source: Source,
+    pub(crate) x: u32,
+    pub(crate) y: u32,
+    pub(crate) w: u32,
+    pub(crate) h: u32,
 }
 
 // image::JpegDecoder reads the entire compressed file into a Vec, even
 // for dimensions(). Stop at the first scan when laying out a folder.
 fn jpeg_size(input: impl std::io::BufRead + std::io::Seek) -> Result<(u32, u32), String> {
     use image::metadata::Orientation;
-    use zune_jpeg::{zune_core::options::DecoderOptions, JpegDecoder};
+    use zune_jpeg::{JpegDecoder, zune_core::options::DecoderOptions};
     let options = DecoderOptions::default()
         .set_strict_mode(false)
         .set_max_width(u16::MAX as usize)
@@ -73,7 +73,17 @@ pub async fn sizes(
         .collect()
 }
 
-mod background;
+pub(crate) mod background;
+
+pub(crate) fn sample_buffer(w: u32, h: u32) -> RgbaImage {
+    let step = ((w as f64 * h as f64 / 1_000_000.).sqrt())
+        .max(w.max(h) as f64 / 8192.)
+        .max(1.);
+    RgbaImage::new(
+        (w as f64 / step).ceil() as u32,
+        (h as f64 / step).ceil() as u32,
+    )
+}
 
 #[tauri::command]
 pub async fn auto_trim(
@@ -94,13 +104,7 @@ pub async fn auto_trim(
     if w == 0 || h == 0 {
         return Err("画像がありません".into());
     }
-    let step = ((w as f64 * h as f64 / 1_000_000.).sqrt())
-        .max(w.max(h) as f64 / 8192.)
-        .max(1.);
-    let mut sample = RgbaImage::new(
-        (w as f64 / step).ceil() as u32,
-        (h as f64 / step).ceil() as u32,
-    );
+    let mut sample = sample_buffer(w, h);
     for l in layers {
         let image = cache.load(&gallery, l.source)?;
         if let raster::Pixels::Large { small, .. } = image.as_ref() {
@@ -112,7 +116,7 @@ pub async fn auto_trim(
     background::bounds(&sample, w, h)
 }
 
-fn paint_layer(
+pub(crate) fn paint_layer(
     dst: &mut RgbaImage,
     src: &impl GenericImageView<Pixel = image::Rgba<u8>>,
     layer: &Layer,
@@ -187,7 +191,7 @@ pub(crate) fn strip(src: &crate::raster::View, w: u32, h: u32, y: u32, rows: u32
     dst
 }
 
-fn encode(
+pub(crate) fn encode(
     image: DynamicImage,
     format: &str,
     quality: u8,

@@ -5,7 +5,7 @@ const UNKNOWN: &str = "背景を判別できません。手動で範囲を選択
 
 // Composite a bounded sample in the same order as the exporter. Never allocate
 // the full scroll or hold more than one source view at a time.
-pub(super) fn sample(
+pub(crate) fn sample(
     dst: &mut RgbaImage,
     src: &impl GenericImageView<Pixel = Rgba<u8>>,
     l: &Layer,
@@ -263,7 +263,7 @@ fn paper_lines(img: &RgbaImage, width: u32, height: u32) -> Option<Edit> {
     })
 }
 
-pub(super) fn bounds(img: &RgbaImage, width: u32, height: u32) -> Result<Edit, String> {
+pub(crate) fn bounds(img: &RgbaImage, width: u32, height: u32) -> Result<Edit, String> {
     let (w, h) = (img.width() as usize, img.height() as usize);
     if let Some(edit) = paper_lines(img, width, height) {
         return Ok(edit);

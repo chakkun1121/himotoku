@@ -98,6 +98,7 @@ README.md は一般利用者向けの案内と基本操作に絞る。詳細は 
 ### デスクトップのコマンドライン
 - Linux・Windows・macOS では複数画像またはワイルドカードを1つのギャラリーで開く。単体指定は従来どおり同じディレクトリも対象にする。
 - `-d 出力.png URL` は IIIF の全ページを原寸で右から上揃え、`--join 出力.png 画像...` は画面版と共通の重なり補正、`--concat` は補正なしで連結する。オプション指定時はウィンドウを作らず端末で完結させ、既存ファイルを上書きしない。
+- デスクトップの画像処理は GUI と CLI の両方で提供する。自動余白除去・傾き補正・範囲と比率の指定・連結からの除外・継ぎ目の個別補正・長さ測定・画像情報・形式変換・印刷用 PDF の引数は `docs/USAGE.md` に記載する。
 - CLI を変更したら Pillow のある環境で `cargo build --locked --manifest-path src-tauri/Cargo.toml` と `python3 tests/desktop_cli.py src-tauri/target/debug/himotoku` を実行する。
 
 ### 4.2 バラ画像の2段階連結機能

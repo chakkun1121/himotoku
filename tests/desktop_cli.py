@@ -78,6 +78,8 @@ with tempfile.TemporaryDirectory() as folder, HTTPServer(("127.0.0.1", 0), IIIF)
     with Image.open(root / "join.png") as img:
         assert img.size == pattern.size
         assert not ImageChops.difference(pattern, img.convert("L")).getbbox()
+    run("--concat", root / "pair.png", root / "1.png", root / "2.png", "--auto-pair", "1")
+    assert (root / "pair.png").read_bytes() == (root / "join.png").read_bytes()
     base = f"http://127.0.0.1:{server.server_port}"
     run("-d", root / "iiif", base + "/manifest")
     with Image.open(root / "iiif.png") as img:
@@ -89,5 +91,46 @@ with tempfile.TemporaryDirectory() as folder, HTTPServer(("127.0.0.1", 0), IIIF)
     run("-d", root / "info.png", base + "/left/info.json")
     assert (root / "v2.png").read_bytes() == (root / "info.png").read_bytes()
     assert all("himotoku/" in ua for path, ua in calls)
+    # Edits and reports run without a display server, including combined input.
+    source = root / "巻頭.png"
+    sheet = Image.new("RGB", (600, 300), (165, 166, 161))
+    sheet.paste((202, 182, 132), (90, 38, 550, 260))
+    sheet.paste((75, 55, 23), (0, 150, 90, 155))
+    for x in range(100, 500, 8):
+        sheet.paste("black", (x, 274, x + 1, 290))
+    sheet.save(source)
+    info = json.loads(run("--info", source))[0]
+    assert info["width"] == 600 and info["bytes"] == source.stat().st_size
+    mm = json.loads(run("--measure", "0,0,48,64", source))
+    assert mm["estimated"] and mm["cm"] == 1, mm
+    assert json.loads(run("--measure", "0,0,48,64", source, "--px-per-cm", "40"))["cm"] == 2
+    assert json.loads(run("--measure", "0,0,48,64", source, "--calibrate", "20,0,60,0"))["cm"] == 2
+    rect = json.loads(run("--detect-trim", source))
+    assert 80 <= rect["x"] <= 90 and 550 <= rect["x"] + rect["w"] <= 560
+    run("--auto-trim", root / "trim.png", source)
+    with Image.open(root / "trim.png") as image:
+        assert image.size == (rect["w"], rect["h"])
+    run("--concat", root / "both.png", source, root / "trim.png", "--auto-trim")
+    sheet.save(root / "絵 30.png")
+    run("--concat", root / "exclude.png", root / "絵 *.png", "--exclude", "3", "--seam", "1,1,-1")
+    with Image.open(root / "exclude.png") as image:
+        assert image.size == (9, 5), image.size
+    for ext in ("jpeg", "tiff", "webp", "png"):
+        target = root / ("cut." + ext)
+        quality = ["--quality", "93"] if ext in ("jpeg", "webp") else []
+        run("--edit", target, source, "--level", "0,1,420,0", "--crop", "120,80,200,120",
+            "--ratio", "4:3", *quality)
+        with Image.open(target) as image:
+            assert image.size == (160,120)
+            assert image.format == ext.upper()
+    run("-d", root / "detail.png", base + "/manifest", "--crop", "0,0,2,2")
+    with Image.open(root / "detail.png") as image:
+        assert image.size == (2,2)
+    pdf = root / "print.pdf"
+    run("--edit", pdf, source, "--paper", "A4P", "--rows", "2", "--height-mm", "220", "--overlap-mm", "5")
+    assert pdf.read_bytes().startswith(b"%PDF-1.4") and b"/Count 3 " in pdf.read_bytes()
+    for args in [("--quality","90"),("--rotate","NaN"),("--crop","600,0,10,10"),("--ratio","3:0")]:
+        run("--edit", root / "bad.png", source,*args,success=False)
+        assert not (root / "bad.png").exists()
     server.shutdown()
 print("PASS: desktop CLI")
