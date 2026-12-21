@@ -201,6 +201,7 @@ export function recent(root:HTMLElement,backend:BackendAdapter,open:Open,close:(
       if(crypto.subtle)id='blob:'+name+':'+new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)).join('.')
       copy=new File([bytes],name,{type:file.type,lastModified:file.lastModified})
     }
+    if(image.digestReady)await image.digestReady
     const item:Entry={digest:image.digest,id,url,key,name,time,thumb:'',file:copy,handle}
     await write(store=>{
       const request=store.get(id)
@@ -236,7 +237,7 @@ export function recent(root:HTMLElement,backend:BackendAdapter,open:Open,close:(
     if(image instanceof HTMLImageElement) {
       pending(snapshot(image))
       pending=undefined
-    } else if(image.source && image.tile && !image.layers && !image.remote && !/\.tiff?$/i.test(result.name)) {
+    } else if(image.source && image.tile && !image.onDemand && !image.layers && !image.remote && !/\.tiff?$/i.test(result.name)) {
       // A single low-resolution sample belongs to this history entry even if
       // a gallery key press replaces the visible canvas before its next frame.
       const step=2**Math.max(0,Math.ceil(Math.log2(Math.max(image.naturalWidth,image.naturalHeight)/384)))

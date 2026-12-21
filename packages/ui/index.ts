@@ -111,7 +111,11 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   const options = get('.options')
   const threshold = get<HTMLInputElement>('.threshold')
   threshold.value = localStorage.getItem('himotoku:threshold') || '8'
-  const painter = new TilePainter(draw, () => { message.textContent = '画像の一部を読み込めませんでした' })
+  function imageError(reason:unknown,fallback:string){
+    const detail=reason instanceof Error?reason.message:reason
+    return typeof detail==='string' && (detail.startsWith('画像の展開に必要な') || detail.includes('メモリが足りません') || detail.startsWith('JPEG 2000') || detail.startsWith('この JPEG 2000'))?detail:fallback
+  }
+  const painter = new TilePainter(draw, reason => { message.textContent = imageError(reason,'画像の一部を読み込めませんでした') })
   const events = new AbortController()
   const { signal } = events
   const toolbar = setupToolbar(nav, backend.windowControls, signal)
@@ -484,7 +488,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       if (request !== serial || signal.aborted) return
       if(e instanceof LargeWebImage)return showWebLimit(root,e)
       console.error(e)
-      message.textContent = typeof e === 'string' && (e.startsWith('画像の展開に必要な') || e.includes('メモリが足りません')) ? e : '画像を読み込めませんでした'
+      message.textContent = imageError(e,'画像を読み込めませんでした')
     }
     finally {
       accepting=false

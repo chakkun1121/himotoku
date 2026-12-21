@@ -24,6 +24,10 @@ pub const STORAGE_ERROR: &str =
     "画像の展開に必要な一時ファイルを利用できません。空き容量を確認してください";
 pub enum Pixels {
     Memory(DynamicImage),
+    Jp2 {
+        size: (u32, u32),
+        data: Mutex<crate::jp2::View>,
+    },
     Tiff {
         size: (u32, u32),
         data: Mutex<TiffView>,
@@ -40,6 +44,7 @@ pub enum Pixels {
 pub struct View<'a> {
     image: &'a Pixels,
     bands: Option<RefCell<std::sync::MutexGuard<'a, Bands>>>,
+    jp2: Option<RefCell<std::sync::MutexGuard<'a, crate::jp2::View>>>,
     tiff: Option<RefCell<std::sync::MutexGuard<'a, TiffView>>>,
     error: RefCell<Option<String>>,
 }
@@ -47,7 +52,7 @@ impl Pixels {
     pub fn dimensions(&self) -> (u32, u32) {
         match self {
             Self::Memory(img) => img.dimensions(),
-            Self::Tiff { size, .. } => *size,
+            Self::Jp2 { size, .. } | Self::Tiff { size, .. } => *size,
             Self::Large { w, h, .. } => (*w, *h),
         }
     }
@@ -55,18 +60,24 @@ impl Pixels {
         match self {
             Self::Memory(img) => img.as_bytes().len(),
             Self::Tiff { .. } => tiff_view::CACHE,
+            Self::Jp2 { .. } => crate::jp2::CACHE,
             Self::Large { .. } => usize::MAX / 16,
         }
     }
     pub fn read<T>(&self, f: impl FnOnce(&View) -> T) -> Result<T, String> {
         let bands = match self {
-            Self::Memory(_) | Self::Tiff { .. } => None,
+            Self::Memory(_) | Self::Jp2 { .. } | Self::Tiff { .. } => None,
             Self::Large { bands, .. } => {
                 Some(RefCell::new(bands.lock().map_err(|_| STORAGE_ERROR)?))
             }
         };
         let view = View {
             image: self,
+            jp2: if let Self::Jp2 { data, .. } = self {
+                Some(RefCell::new(data.lock().map_err(|_| STORAGE_ERROR)?))
+            } else {
+                None
+            },
             tiff: if let Self::Tiff { data, .. } = self {
                 Some(RefCell::new(data.lock().map_err(|_| STORAGE_ERROR)?))
             } else {
@@ -83,6 +94,13 @@ impl Pixels {
     }
 
     fn tile(&self, mut r: Region) -> Result<Vec<u8>, String> {
+        if let Self::Jp2 { size, data } = self {
+            validate(*size, r)?;
+            return data
+                .lock()
+                .map_err(|_| STORAGE_ERROR)?
+                .tile(r.x, r.y, r.w, r.h, r.step);
+        }
         if let Self::Large { small, step, .. } = self {
             if r.step >= *step && r.x % step == 0 && r.y % step == 0 {
                 r.x /= step;
@@ -104,6 +122,12 @@ impl GenericImageView for View<'_> {
             return img.get_pixel(x, y);
         }
         if self.error.borrow().is_none() {
+            if let Some(jp2) = &self.jp2 {
+                match jp2.borrow_mut().pixel(x, y) {
+                    Ok(p) => return p,
+                    Err(e) => *self.error.borrow_mut() = Some(e),
+                }
+            }
             if let Some(tiff) = &self.tiff {
                 match tiff.borrow_mut().pixel(x, y) {
                     Ok(p) => return p,
@@ -142,6 +166,9 @@ impl Cache {
         let mut items = self.0.try_lock().ok()?;
         items.truncate(1);
         if let Some((_, pixels, _)) = items.front() {
+            if let Pixels::Jp2 { data, .. } = pixels.as_ref() {
+                data.try_lock().ok()?.trim();
+            }
             if let Pixels::Tiff { data, .. } = pixels.as_ref() {
                 data.try_lock().ok()?.trim();
             }
@@ -388,8 +415,13 @@ fn scanlines(
 
 pub fn decode(path: &Path, progress: Option<&Progress>) -> Result<Pixels, String> {
     let format = reader(path)?.format();
-    if format.is_none() && let Some(img) = crate::jp2::decode(path)? {
-        return Ok(Pixels::Memory(img));
+    if format.is_none()
+        && let Some(data) = crate::jp2::View::open(path)?
+    {
+        return Ok(Pixels::Jp2 {
+            size: data.dimensions(),
+            data: Mutex::new(data),
+        });
     }
     if format == Some(image::ImageFormat::Tiff) {
         if let Some(data) = TiffView::open(path)? {
@@ -516,21 +548,27 @@ pub struct Region {
     step: u32,
 }
 
-fn sample(
-    image: &impl GenericImageView<Pixel = image::Rgba<u8>>,
-    r: Region,
-) -> Result<Vec<u8>, String> {
+fn validate((width, height): (u32, u32), r: Region) -> Result<(), String> {
     let Region { x, y, w, h, step } = r;
     if !step.is_power_of_two()
         || w == 0
         || h == 0
         || w > 512
         || h > 512
-        || x as u64 + (w - 1) as u64 * step as u64 >= image.width() as u64
-        || y as u64 + (h - 1) as u64 * step as u64 >= image.height() as u64
+        || x as u64 + (w - 1) as u64 * step as u64 >= width as u64
+        || y as u64 + (h - 1) as u64 * step as u64 >= height as u64
     {
         return Err("タイルの範囲が不正です".into());
     }
+    Ok(())
+}
+
+fn sample(
+    image: &impl GenericImageView<Pixel = image::Rgba<u8>>,
+    r: Region,
+) -> Result<Vec<u8>, String> {
+    validate(image.dimensions(), r)?;
+    let Region { x, y, w, h, step } = r;
     let mut out = Vec::with_capacity((w * h * 4) as usize);
     for row in 0..h {
         for col in 0..w {

@@ -43,7 +43,7 @@ export class TilePainter {
   private disposed = false
   private epoch=0
   private mobile=/Android|iPhone|iPad/.test(navigator.userAgent)
-  constructor(private redraw: () => void, private error: () => void, private overview=false) {
+  constructor(private redraw: () => void, private error: (reason?:unknown) => void, private overview=false) {
     this.remote=new RemoteTiles(redraw,error,overview)
   }
   readonly remote: RemoteTiles
@@ -213,10 +213,10 @@ export class TilePainter {
         image.tile(r).then(result => {
           if (this.disposed || epoch!==this.epoch || !this.visible.has(key)) {release(result);return}
           this.cache.set(key, {id,region:r,pixels:result})
-        }).catch(() => {
+        }).catch(reason => {
           if (epoch!==this.epoch)return
           this.failed.add(key)
-          if (!this.disposed) this.error()
+          if (!this.disposed) this.error(reason)
         }).finally(() => {
           if (epoch!==this.epoch)return
           this.pending.delete(key)

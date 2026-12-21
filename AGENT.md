@@ -144,7 +144,7 @@ README.md は一般利用者向けの案内と基本操作に絞る。詳細は 
 **v0.3.0**　macOS Universal のビルド、Apple Silicon・Intel の両アーキテクチャ、アドホック署名、画像の関連付け定義、Rust テスト10件を macOS ランナーで確認済み。Windows ARM64、設定専用画面、編集の確定と取消、案内・ダウンロードページも追加。
 
 ### 5.1 実装済み機能の確認手順
-- JPEG 2000 は `packages/jp2` の OpenJPEG を共用する。可逆は書き出し時の RGBA 各 8 ビットを対象とする。変更時は同ディレクトリの手順で WebAssembly を再生成する。Android の JP2 受け取りは `HIMOTOKU_TEST_JP2=1`、デスクトップの各形式は `python3 tests/desktop_cli.py 実行ファイル` で検証する。BigTIFF はデスクトップで帯ごとに出力する。
+- JPEG 2000 は `packages/jp2` の OpenJPEG を共用する。デスクトップ版と Android 版は表示範囲を指定して縮小段階ごとに読み、画像全体のハッシュ計算と並行して届いたタイルから表示する。デスクトップ版の保存はタイル単位。可逆は書き出し時の RGBA 各 8 ビットを対象とする。変更時は同ディレクトリの手順で WebAssembly を再生成する。Android の JP2 受け取りは `HIMOTOKU_TEST_JP2=1`、デスクトップの各形式は `python3 tests/desktop_cli.py 実行ファイル` で検証する。BigTIFF はデスクトップで帯ごとに出力する。
 - この VM では push 前にローカルで検証する。Android または共通 UI の変更時は `~/.local/share/himotoku-dev/test-apk` で作業中のコードから x86_64 APK をビルドして Android 17 で操作を確認する。配布済みの通常版・ベータ版の確認は同じコマンドに APK のパスを渡す。以前の配布版の結果を新しいコードの検証に流用しない。
 - VM のテストは `tests/android-vm.sh` で専用端末をディスク上に保持し、終了時にエミュレーターを停止する。ビルドとエミュレーターの実行は順番に行う。画面とログは `~/.local/share/himotoku-dev/results/` に保存する。失敗時は OS のダイアログとアプリ自体の異常を区別し、実機未確認の点も報告する。
 - Googlebook 向けは同じコマンドに `--googlebook` を付け、Android Desktop Preview でウィンドウのリサイズ・マウス・キーボード操作を検証する。Chromebook 向けには通常の Chrome で PWA の全幅・半幅表示と操作を確認し、ChromeOS 固有の機能は実機の結果と分けて扱う。

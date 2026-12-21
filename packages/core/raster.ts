@@ -3,6 +3,8 @@ export type Region = { x: number, y: number, w: number, h: number, step: number 
 export type Source = { id: number, index: number }
 export type Raster = {
   digest?: string
+  digestReady?: Promise<void>
+  onDemand?: boolean
   naturalWidth: number
   naturalHeight: number
   tileWidth?: number

@@ -53,7 +53,7 @@ export class TauriDesktopAdapter extends BrowserFallbackAdapter {
     const { id, names } = listing
     const gallery = new Gallery(names, async index => {
       const source = { id, index }
-      return nativeRaster(source,this)
+      return nativeRaster(source,this,names[index])
     })
     const opened = await gallery.at(gallery.start)
     if (opened) this.active = id
@@ -129,14 +129,28 @@ export class TauriDesktopAdapter extends BrowserFallbackAdapter {
 
 }
 
-export async function nativeRaster(source:Source,adapter:Pick<BackendAdapter,"preview"|"progress"|"cached">):Promise<Raster>{
+export async function nativeRaster(source:Source,adapter:Pick<BackendAdapter,"preview"|"progress"|"cached">,name=""):Promise<Raster>{
       const progress = new Channel<number>()
       progress.onmessage = adapter.progress ?? (() => {})
       const preview = new Channel<ArrayBuffer | number[]>()
       const show=adapter.preview
       preview.onmessage = packet => show?.(packet instanceof ArrayBuffer ? packet : new Uint8Array(packet).buffer)
       const cached=adapter.cached
-      const digest=await invoke<string|null>("image_digest",{source}).catch(()=>null)
+      const hashing=invoke<string|null>("image_digest",{source}).catch(()=>null)
+      // PNG scan caches need the fingerprint before decoding. Seekable images
+      // can start painting the visible portion while the full file is hashed.
+      if(/\.(jp2|jpg2|jpc|j2k|j2c|tiff?|btf|tf8|bigtiff)$/i.test(name)){
+        const [width,height]=await invoke<[number,number]>('dimensions',{source,progress,preview})
+        const result=raster(source,width,height)
+        result.onDemand=true
+        result.digestReady=hashing.then(digest=>{
+          if(!digest)return
+          result.digest=digest
+          if(cached===adapter.cached)cached?.(digest)
+        })
+        return result
+      }
+      const digest=await hashing
       if(cached!==adapter.cached)throw new Error('画像の読み込みを中止しました')
       if(digest)cached?.(digest)
       const [naturalWidth, naturalHeight] = await invoke<[number, number]>('dimensions', { source, progress, preview })

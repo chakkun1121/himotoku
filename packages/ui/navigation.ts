@@ -129,7 +129,7 @@ export function navigation(root: HTMLElement, redraw: () => void, resize: () => 
         dirty=true
         allowed=affordable(image,lowWidth,edit.w)
       }
-      const use=show || (allowed && v.isScroll && !editing && !main.hasPreview(image))
+      const use=(!image.onDemand || main.ready) && (show || (allowed && v.isScroll && !editing && !main.hasPreview(image)))
       if(use && dirty && (show || !complete)) {
         dirty=false
         const width=show?Math.min(1536,Math.max(1,Math.round(frame.clientWidth*devicePixelRatio))):lowWidth
@@ -172,6 +172,8 @@ export function navigation(root: HTMLElement, redraw: () => void, resize: () => 
           hold.style.height=v.height+'px'
         }
       }
+      if(image.onDemand && !editing && !ready && !main.hasPreview(image))
+        notice.hidden=!!root.querySelector('[role=alert]')?.textContent
       if(dock.hidden)return
       for (const el of [map,bar]) {
         if(el.hidden)continue

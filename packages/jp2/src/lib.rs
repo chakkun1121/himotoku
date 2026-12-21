@@ -2,6 +2,8 @@
 use openjpeg_sys::{self as opj, CODEC_FORMAT::*, COLOR_SPACE::*};
 use std::{ffi::c_void, ptr, slice};
 
+#[cfg(not(target_arch = "wasm32"))]
+pub mod native;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
 
@@ -86,7 +88,7 @@ impl Drop for Session {
     }
 }
 impl Session {
-    unsafe fn new(b: &mut Buffer, input: bool, kind: opj::CODEC_FORMAT) -> Result<Self> {
+    unsafe fn create(input: bool, kind: opj::CODEC_FORMAT) -> Result<Self> {
         unsafe {
             let s = Self {
                 stream: opj::opj_stream_default_create(input as i32),
@@ -100,6 +102,12 @@ impl Session {
             if s.codec.is_null() || s.stream.is_null() {
                 return Err(LIMIT);
             }
+            Ok(s)
+        }
+    }
+    unsafe fn new(b: &mut Buffer, input: bool, kind: opj::CODEC_FORMAT) -> Result<Self> {
+        unsafe {
+            let s = Self::create(input, kind)?;
             opj::opj_stream_set_user_data(s.stream, ptr::from_mut(b).cast(), None);
             opj::opj_stream_set_user_data_length(s.stream, b.len as u64);
             if input {
@@ -175,7 +183,12 @@ pub fn decode(data: &[u8], budget: usize) -> Result<Image> {
         {
             return Err(INVALID);
         }
-        let img = &*s.image;
+        unpack(&*s.image, width, height)
+    }
+}
+
+unsafe fn unpack(img: &opj::opj_image_t, width: u32, height: u32) -> Result<Image> {
+    unsafe {
         if !(1..=4).contains(&img.numcomps) || img.comps.is_null() {
             return Err(INVALID);
         }
@@ -307,6 +320,21 @@ pub fn encode(
                 *v = p[i] as i32
             }
         }
+        let mut p = parameters(width, height, quality);
+        if opj::opj_setup_encoder(s.codec, &mut p, s.image) == 0
+            || opj::opj_start_compress(s.codec, s.image, s.stream) == 0
+            || opj::opj_encode(s.codec, s.stream) == 0
+            || opj::opj_end_compress(s.codec, s.stream) == 0
+        {
+            return Err("JPEG 2000 の保存に失敗しました");
+        }
+    }
+    out.truncate(buf.used);
+    Ok(out)
+}
+
+fn parameters(width: u32, height: u32, quality: Option<u8>) -> opj::opj_cparameters_t {
+    unsafe {
         let mut p = std::mem::zeroed();
         opj::opj_set_default_encoder_parameters(&mut p);
         p.numresolution = (width.min(height).ilog2() + 1).min(6) as i32;
@@ -320,14 +348,6 @@ pub fn encode(
             p.cp_disto_alloc = 1;
             p.tcp_rates[0] = 0.;
         }
-        if opj::opj_setup_encoder(s.codec, &mut p, s.image) == 0
-            || opj::opj_start_compress(s.codec, s.image, s.stream) == 0
-            || opj::opj_encode(s.codec, s.stream) == 0
-            || opj::opj_end_compress(s.codec, s.stream) == 0
-        {
-            return Err("JPEG 2000 の保存に失敗しました");
-        }
+        p
     }
-    out.truncate(buf.used);
-    Ok(out)
 }

@@ -211,14 +211,52 @@ pub(crate) fn big_tiff(
     let mut out = BufWriter::new(file);
     let err = |e: tiff::TiffError| e.to_string();
     let mut t = tiff::encoder::TiffEncoder::new_big(&mut out).map_err(err)?;
-    let mut image = t.new_image::<tiff::encoder::colortype::RGBA8>(area.w, area.h).map_err(err)?;
+    let mut image = t
+        .new_image::<tiff::encoder::colortype::RGBA8>(area.w, area.h)
+        .map_err(err)?;
     image.rows_per_strip(rows).map_err(err)?;
     for y in (0..area.h).step_by(rows as usize) {
-        let pixels = render(Edit { y: area.y + y, h: rows.min(area.h - y), ..area })?;
+        let pixels = render(Edit {
+            y: area.y + y,
+            h: rows.min(area.h - y),
+            ..area
+        })?;
         image.write_strip(pixels.as_raw()).map_err(err)?;
     }
     image.finish().map_err(err)?;
     out.flush().map_err(|e| e.to_string())
+}
+
+pub(crate) fn stream_image(
+    file: &mut std::fs::File,
+    area: Edit,
+    format: &str,
+    quality: u8,
+    mut render: impl FnMut(Edit) -> Result<RgbaImage, String>,
+) -> Result<(), String> {
+    if format == "btf" {
+        return big_tiff(file, area, render);
+    }
+    if crate::jp2::budget() < 24 << 20 {
+        return Err("JPEG 2000 の保存に必要なメモリが足りません".into());
+    }
+    himotoku_jp2::native::encode_tiles(
+        file,
+        area.w,
+        area.h,
+        (quality != 0).then_some(quality),
+        format == "j2k",
+        |x, y, w, h| {
+            Ok(render(Edit {
+                x: area.x + i64::from(x),
+                y: area.y + y,
+                w,
+                h,
+                ..area
+            })?
+            .into_raw())
+        },
+    )
 }
 
 pub(crate) fn encode(
@@ -230,18 +268,6 @@ pub(crate) fn encode(
     use std::io::Write;
     let mut out = BufWriter::new(file);
     match format {
-        "jp2" | "j2k" => {
-            let rgba = image.into_rgba8();
-            let data = himotoku_jp2::encode(
-                &rgba,
-                rgba.width(),
-                rgba.height(),
-                (quality != 0).then_some(quality),
-                format == "j2k",
-                crate::jp2::budget(),
-            )?;
-            out.write_all(&data).map_err(|e| e.to_string())?;
-        }
         "jpg" => image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, quality)
             .encode_image(&image.into_rgb8())
             .map_err(|e| e.to_string())?,
@@ -252,7 +278,9 @@ pub(crate) fn encode(
                 .map_err(|e| format!("{e:?}"))?;
             out.write_all(&encoded).map_err(|e| e.to_string())?;
         }
-        "bmp" => image.write_to(&mut out, ImageFormat::Bmp).map_err(|e| e.to_string())?,
+        "bmp" => image
+            .write_to(&mut out, ImageFormat::Bmp)
+            .map_err(|e| e.to_string())?,
         "png" | "tiff" => image
             .write_to(
                 &mut out,
@@ -310,11 +338,6 @@ pub async fn export_scene(
     ) {
         return Err("形式が不正です".into());
     }
-    if matches!(format.as_str(), "jp2" | "j2k")
-        && u64::from(edit.w) * u64::from(edit.h) > crate::jp2::budget() as u64 / 52
-    {
-        return Err("JPEG 2000 の保存に必要なメモリが足りません".into());
-    }
     let Some(file) = window
         .dialog()
         .file()
@@ -359,9 +382,10 @@ pub async fn export_scene(
         }
         Ok(pixels)
     };
-    if format == "btf" {
-        let mut file = std::fs::File::create_new(&path).map_err(|_| "別のファイル名を指定してください")?;
-        if let Err(error) = big_tiff(&mut file, edit, render) {
+    if matches!(format.as_str(), "btf" | "jp2" | "j2k") {
+        let mut file =
+            std::fs::File::create_new(&path).map_err(|_| "別のファイル名を指定してください")?;
+        if let Err(error) = stream_image(&mut file, edit, &format, quality, render) {
             drop(file);
             let _ = std::fs::remove_file(path);
             return Err(error);

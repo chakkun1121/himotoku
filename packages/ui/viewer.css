@@ -2,11 +2,11 @@
   font-family: Kouzan;
   src: url('../../assets/fonts/衡山毛筆フォント.ttf') format('truetype');
 }
-/* WebKitGTK skips Kouzan's kana-only vert lookup for U+30FC. */
+/* WebKitGTK skips Kouzan's kana-only vert lookup for punctuation and U+30FC. */
 @font-face {
   font-family: Kouzan;
   src: url('../../assets/fonts/vertical-mark.woff') format('woff');
-  unicode-range: U+30FC;
+  unicode-range: U+3001-3002, U+30FC;
 }
 .himotoku, .himotoku * {
   box-sizing: border-box;
