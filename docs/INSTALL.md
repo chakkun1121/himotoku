@@ -194,6 +194,15 @@ Android のスマホ単独表示は横向きで起動し、左右の回転に対
 
 ## iPhone・iPad
 
+iOS・iPadOS 16 以降向けです。通常版は `himotoku-ios-unsigned.ipa`、ベータ版は `himotoku-beta-v…-ios-unsigned.ipa` です。初回はベータ版から提供します。どちらもアプリに閲覧画面を同梱しています。ファイルは「開く」から選択します。
+
+**IPA は未署名で、ダウンロードしただけではインストールできません。** 個人端末向けに署名する場合は次の手順で進めてください。
+
+1. [AltStore Classic の導入手順](https://faq.altstore.io/altstore-classic/how-to-install-altstore-windows)に従い、PC に AltServer、端末に AltStore Classic を用意します。
+2. 端末で [GitHub Releases](https://github.com/chakkun1121/himotoku/releases) から目的の版の `ios-unsigned.ipa` で終わるファイルを「ファイル」に保存します。
+3. AltServer に接続できる状態で AltStore Classic の「My Apps」から「＋」を押して IPA を選び、自分のアカウントで署名してインストールします。更新時も同じ配布種別を選びます。
+4. 無料アカウントでは[署名期限と更新方法](https://faq.altstore.io/altstore-classic/your-altstore)を確認してください。7日ごとに更新が必要です。端末への導入は実機未検証です。
+
 iOS・iPadOS では Safari で [Web 版](https://himotoku.chakkun1121.com/app/) を開き、共有メニューの「ホーム画面に追加」で使います。署名付き IPA は配布しません。画像はアプリ内の「開く」→「ローカルファイル」で選択してください。PWA ではフォルダー連結や OS 全体のメモリ監視は利用できません。
 
 ## Web 版

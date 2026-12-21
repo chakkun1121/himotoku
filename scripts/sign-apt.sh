@@ -32,7 +32,7 @@ if [[ "${2:-}" == --refresh ]]; then
   sha256sum -- himotoku-beta_*.deb InRelease Packages Packages.gz Release >> SHA256SUMS.new
   mv SHA256SUMS.new SHA256SUMS
 elif [[ "$1" != --check && -f install.sh ]]; then
-  sha256sum -- *.deb himotoku-winget.zip himotoku-macos-universal.zip *.exe *.apk *.AppImage install.sh himotoku.sources himotoku.png InRelease Packages Packages.gz Release > SHA256SUMS
+  sha256sum -- *.deb himotoku-winget.zip himotoku-macos-universal.zip *.exe *.apk *.ipa *.AppImage install.sh himotoku.sources himotoku.png InRelease Packages Packages.gz Release > SHA256SUMS
 else
   exit 0
 fi

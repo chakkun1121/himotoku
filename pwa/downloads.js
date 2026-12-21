@@ -13,6 +13,7 @@ const platforms = {
   'windows-x64-setup.exe': 'Windows・x64', 'windows-arm64-setup.exe': 'Windows・ARM64',
   'windows-x64.exe': 'Windows・x64 ポータブル', 'windows-arm64.exe': 'Windows・ARM64 ポータブル',
   'winget.zip': 'Windows・WinGet マニフェスト',
+  'ios-unsigned.ipa': 'iPhone・iPad 未署名 IPA（要署名）',
   'macos-universal.zip': 'Mac 共通版', 'android-arm64-debug.apk': 'Android・ARM64'
 }
 async function beta() {

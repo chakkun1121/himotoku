@@ -1,0 +1,44 @@
+name: Build iPhone and iPad
+on:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - name: Package unsigned IPA and test the iPad simulator
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [[ "$VERSION" == *-beta.* ]]; then
+            node scripts/version.mjs --beta "$VERSION"
+          else
+            node scripts/version.mjs --stable "$VERSION"
+          fi
+          bash scripts/ios.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ contains(inputs.version, '-beta.') && 'beta-ios' || 'ios' }}
+          path: artifacts/*.ipa
+          if-no-files-found: error
+          retention-days: 2
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: ipad-diagnostics
+          path: /tmp/ipad.png
+          if-no-files-found: ignore
+          retention-days: 2

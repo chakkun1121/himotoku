@@ -13,7 +13,7 @@ README.md は一般利用者向けの案内と基本操作に絞る。詳細は 
   1. Linux amd64・arm64 は deb、署名付き APT、AppImage、`install.sh` で配布する。
   2. Windows x64・ARM64 は各 CPU の NSIS インストーラーとポータブル版を作り、共通の WinGet マニフェストに CPU 別の NSIS 版の URL と SHA-256 を記録する。WinGet のコマンド名は両 CPU とも通常版は `himotoku`、ベータ版は `himotoku-beta`。ユーザー PATH、デスクトップとスタートメニューのショートカット、画像の「プログラムから開く」を登録し、既定アプリは変更しない。公式カタログへの申請は第6節に従い通常版は公開後に自動、ベータ版は手動で行う。
   3. Android ARM64 は動作確認用デバッグ APK。通常版・ベータ版ともに配布用ビルドと署名は GitHub Actions で完結させる。専用鍵は Secret `ANDROID_SIGNING_BUNDLE` で管理する。証明書の指紋と各ワークフローの連番に基づく versionCode を検証し、不一致時は公開しない。
-  4. PWA は GitHub Pages で公開する。iOS・iPadOS は PWA で対応し、署名付き IPA は配布しない。既存 Astro サイトへの組み込み状況は第5節を参照する。
+  4. PWA は GitHub Pages で公開する。iOS・iPadOS は PWA に加えて、通常版・ベータ版の未署名 IPA を別 ID で GitHub Releases に公開する。macOS ランナーで実機向け ARM64 をビルドし、別途 iPad シミュレーターで起動と「開く」を確認する。署名付き IPA は配布しない。既存 Astro サイトへの組み込み状況は第5節を参照する。
   5. このリポジトリの案内サイトは Astro で生成する。トップは `/`、入手先は `/download/`、手引きは `/help/`。記事は `site/pages/help/*.md` に追加する。？ボタンと F1 から手引きを開く。 姉妹サイト「紐解く絵巻物」の縦組みと画像の回り込みを合わせ、作例には個別に出典を記載する。
   6. macOS は Apple Silicon・Intel 共用の Universal 版。開発用署名と Developer ID 署名・公証を区別する。
 - **技術スタック**:
