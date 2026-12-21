@@ -82,7 +82,7 @@ fn paper_lines(img: &RgbaImage, width: u32, height: u32) -> Option<Edit> {
     let run = (h / 100).clamp(3, 8);
     for x in (0..w).step_by((w as usize / 256).max(1)) {
         let base = warmth(x, 0);
-        if base.abs() > 20 {
+        if base.abs() > 20 || img.get_pixel(x, 0)[1] < 32 {
             continue;
         }
         let threshold = (base + 16).max(21);
@@ -100,7 +100,15 @@ fn paper_lines(img: &RgbaImage, width: u32, height: u32) -> Option<Edit> {
                     if d < 2 {
                         return None;
                     }
-                    return Some(if bottom { h - d } else { d });
+                    // A narrow brown scale may run along the entire mount.
+                    // Require paper to continue behind the detected edge.
+                    let depth = h / 12;
+                    let support = (d..d + depth)
+                        .filter(|&j| warmth(x, if bottom { h - 1 - j } else { j }) > threshold)
+                        .count();
+                    if support * 2 >= depth as usize {
+                        return Some(if bottom { h - d } else { d });
+                    }
                 }
             }
             None
@@ -110,7 +118,7 @@ fn paper_lines(img: &RgbaImage, width: u32, height: u32) -> Option<Edit> {
         }
     }
     let count = w.div_ceil((w / 256).max(1)) as usize;
-    if samples.len() * 5 < count * 4 || samples.first()?.0 > -0.48 || samples.last()?.0 < 0.48 {
+    if samples.len() * 5 < count * 3 {
         return None;
     }
     let median = |mut xs: Vec<f64>| {
@@ -153,7 +161,7 @@ fn paper_lines(img: &RgbaImage, width: u32, height: u32) -> Option<Edit> {
     };
     let (top, a) = line(false)?;
     let (bottom, b) = line(true)?;
-    if (a - b).abs() > (h as f64 * 0.012).max(2.) || bottom - top < h as f64 * 0.45 {
+    if (a - b).abs() > (h as f64 * 0.022).max(2.) || bottom - top < h as f64 * 0.45 {
         return None;
     }
     let scale = height as f64 / h as f64;
@@ -204,15 +212,52 @@ fn paper_lines(img: &RgbaImage, width: u32, height: u32) -> Option<Edit> {
     let rotate = |y: f64| height as f64 * 0.5 + (y - h as f64 * 0.5) * scale * theta.cos();
     let y = (rotate(upper) - scale).floor() as u32;
     let end = ((rotate(lower) + scale).ceil() as u32).min(height);
-    // A full-width scan needs room on both sides after rotation.
+    // A tie can extend from the cover to the edge of the scan. Look for
+    // sustained vertical coverage, not the first non-grey pixel in a row.
+    // Preserve dark or cool-coloured covers even without the paper's warmth.
+    let margin = |right: bool| {
+        let mut first = None;
+        for d in 0..w / 3 {
+            let x = if right { w - 1 - d } else { d };
+            let shift = ((x as f64 + 0.5) / w as f64 - 0.5) * slope;
+            let lo = (upper + shift).floor() as u32;
+            let hi = ((lower + shift).ceil() as u32).min(h);
+            let base = img.get_pixel(x, 0);
+            let filled = (lo..hi)
+                .filter(|&row| {
+                    let p = img.get_pixel(x, row);
+                    let rgb = &p.0[..3];
+                    p[3] >= 128
+                        && (rgb.iter().max().unwrap() - rgb.iter().min().unwrap() > 19
+                            || (base[3] >= 128 && p[1].abs_diff(base[1]) > 42))
+                })
+                .count();
+            let span = hi.saturating_sub(lo) as usize;
+            if span == 0 {
+                return 0;
+            }
+            if filled * 10 >= span {
+                let edge = first.get_or_insert(d);
+                if filled * 2 >= span {
+                    // Include protruding corners and allow for sampling noise.
+                    return edge.saturating_sub((h / 100).max(2));
+                }
+            }
+        }
+        0
+    };
+    let inset = |right| (u64::from(margin(right)) * u64::from(width) / u64::from(w)) as u32;
+    let left = inset(false);
+    let right = inset(true);
+    // Rotation can push either remaining corner outside the original scan.
     let pad = (theta.sin().abs() * height as f64 * 0.5).ceil() as u32;
     if end <= y {
         return None;
     }
     Some(Edit {
-        x: -i64::from(pad),
+        x: i64::from(left) - i64::from(pad),
         y,
-        w: width.checked_add(pad.checked_mul(2)?)?,
+        w: (width - left - right).checked_add(pad.checked_mul(2)?)?,
         h: end - y,
         angle,
     })
@@ -378,6 +423,32 @@ mod tests {
             let e = bounds(&img, 1800, 520).unwrap();
             assert!((e.angle + tilt).abs() < 0.04, "{tilt} {}", e.angle);
             assert!(e.y.abs_diff(60) <= 2 && e.h.abs_diff(350) <= 6);
+        }
+    }
+
+    #[test]
+    fn trims_mount_past_thin_ties_but_keeps_cover_and_bowed_ends() {
+        for (left, right) in [(160u32, 1200u32), (0, 1040), (110, 1090)] {
+            let img = RgbaImage::from_fn(1200, 600, |x, y| {
+                let bulge = 18u32.saturating_sub(y.abs_diff(215) / 4);
+                let inside = (left.saturating_sub(bulge)..right + bulge).contains(&x);
+                Rgba(if (70..490).contains(&y) && inside {
+                    if x < left + 25 {
+                        [60, 70, 80, 255]
+                    } else {
+                        [196, 179, 136, 255]
+                    }
+                } else if (278..294).contains(&y) || (538..560).contains(&y) {
+                    [68, 48, 28, 255]
+                } else {
+                    [170, 171, 165, 255]
+                })
+            });
+            let e = bounds(&img, 1200, 600).unwrap();
+            let end = e.x + e.w as i64;
+            assert!((i64::from(left) - 32..=i64::from(left.saturating_sub(18))).contains(&e.x));
+            assert!((i64::from((right + 18).min(1200))..=i64::from(right) + 32).contains(&end));
+            assert!(e.y <= 70 && e.y + e.h >= 490 && e.y + e.h < 538);
         }
     }
 

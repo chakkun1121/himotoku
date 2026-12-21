@@ -6,7 +6,7 @@ import {button,textBox} from './controls'
 export const seamTools=`
   <button class="seamToggle" hidden><span>継ぎ目</span></button>
   <section class="seams" hidden>
-    <small class="pickSeam">点線を押して継ぎ目を選択</small>
+    <small class="pickSeam">点線を押して選択・Ctrl＋ホイールで拡大縮小</small>
     ${textBox('pair','右から','decimal',0)}
     <section class="pairControls" hidden>
     ${button('pickAgain','選び直す')}${button('autoPair','自動補正')}
@@ -38,9 +38,12 @@ export function seamTool(root:HTMLElement, state:()=>{image:Raster,edit:Edit,v:V
     field('pairRight').disabled=!index
     field('pairStatus').textContent=`右から${index+1}枚目と${index+2}枚目の間`
   }
+  let tap:{id:number,p:Point}|undefined
   let previousZoom=1
   function overview(){
+    if(index>=0)previousZoom=state().v.zoom
     index=-1
+    tap=undefined
     drag=undefined
     field('pair').value=''
     field('pickSeam').hidden=false
@@ -56,16 +59,16 @@ export function seamTool(root:HTMLElement, state:()=>{image:Raster,edit:Edit,v:V
     }
     field('pickSeam').hidden=true
     field('pairControls').hidden=false
-    if(index<0)state().v.zoom=previousZoom
+    const {image,edit,v}=state()
+    if(index<0 && v.zoom===v.fitZoom)v.zoom=previousZoom
+    tap=undefined
     index=i
     drag=undefined
     sync()
-    const {image,edit,v}=state()
     const l=image.layers![index+1]
     const p=project(image,edit,l.x+l.w,l.y+l.h/2)
-    v.offset=v.range+v.width/2-p.x*v.w/edit.w
-    v.top=v.height/2-p.y*v.h/edit.h
-    v.move(0)
+    v.offset=v.top=0
+    v.move(v.width/2-v.x-p.x*v.w/edit.w,v.height/2-v.y-p.y*v.h/edit.h)
     draw()
   }
   function apply(overlap:number,dy:number){
@@ -103,13 +106,14 @@ export function seamTool(root:HTMLElement, state:()=>{image:Raster,edit:Edit,v:V
   field('adjust').onclick=()=>apply(Number(field('overlap').value),Number(field('offset').value))
   return {
     start(){
+      index=-1
       initial=state().image.seams!.slice()
       previousZoom=state().v.zoom
       overview()
     },
     get index(){return index},
     apply,
-    stop(){drag=undefined},
+    stop(){drag=undefined;tap=undefined},
     key(key:string){
       const match=/^(Shift\+)?Arrow(Left|Right|Up|Down)$/.exec(key)
       if(!match||index<0)return false
@@ -121,7 +125,12 @@ export function seamTool(root:HTMLElement, state:()=>{image:Raster,edit:Edit,v:V
       const {image,edit,v}=state()
       const p={x:e.offsetX,y:e.offsetY}, a=edit.angle*Math.PI/180
       if(index<0){
-        if(e.type!=='pointerdown')return false
+        // Wait for release: a drag or a pinch may begin directly on a seam.
+        if(e.type==='pointerdown')tap={id:e.pointerId,p}
+        if(tap?.id!==e.pointerId)return false
+        if(e.type==='pointercancel'||Math.hypot(p.x-tap.p.x,p.y-tap.p.y)>6)tap=undefined
+        if(!tap||e.type!=='pointerup')return false
+        tap=undefined
         // Invert the rotation once, then look for the nearest visible edge.
         const scale=v.w/edit.w
         const cx=image.naturalWidth/2,cy=image.naturalHeight/2

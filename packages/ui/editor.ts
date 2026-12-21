@@ -405,8 +405,9 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
       if(request!==scan || mode!=='crop')return
       // Restore free selection: a previous social preset must not cut the detected work.
       const originalFrame=priorEdit??edit
-      if(rect.x<0 && originalFrame.x===0 && originalFrame.w===image.naturalWidth){
-        edit={...originalFrame,x:rect.x,w:rect.w}
+      if(originalFrame.x===0 && originalFrame.w===image.naturalWidth){
+        const x=Math.min(0,rect.x)
+        edit={...originalFrame,x,w:Math.max(image.naturalWidth,rect.x+rect.w)-x}
       }
       const a={x:Math.max(0,rect.x-edit.x),y:Math.max(0,rect.y-edit.y)}
       const b={x:Math.min(edit.w,rect.x+rect.w-edit.x),y:Math.min(edit.h,rect.y+rect.h-edit.y)}

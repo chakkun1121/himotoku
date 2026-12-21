@@ -765,7 +765,11 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   }
   canvas.onpointerup = e => {
     if (endPinch(e)) return
-    if (editor.pointer(e) || drag?.id !== e.pointerId) return
+    if (editor.pointer(e)) {
+      if(drag?.id===e.pointerId)drag=undefined
+      return
+    }
+    if (drag?.id !== e.pointerId) return
     if(down && down.view===view && e.timeStamp-down.time<300 && apart(down,e)<=10){
       const first=previousTap
       previousTap={...down,time:e.timeStamp}

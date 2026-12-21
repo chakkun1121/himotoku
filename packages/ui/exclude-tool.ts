@@ -4,7 +4,7 @@ import type { Raster } from '../core/raster'
 import { button } from './controls'
 
 export const excludeTools=`
-  ${button('exclude','画像選択')}
+  ${button('exclude','画像選択・外す')}
   <section class="excludeTools" hidden>
     <div class="joinFiles" aria-label="連結する画像"></div>
     ${button('prevFiles','前へ')}${button('nextFiles','次へ')}
