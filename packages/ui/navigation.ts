@@ -1,6 +1,28 @@
+import {visibleTiles,type Raster} from '../core/raster'
+import type { Edit } from '../core/edit'
 import { Viewport } from '../core'
 import { sizeCanvas } from './canvas'
 import { TilePainter } from './tiles'
+
+// Bound speculative work, including services without a low-resolution pyramid.
+// Never fetch a full-size IIIF page just to prepare for a possible jump.
+function affordable(image:Raster,width:number,areaWidth:number){
+  if(image.layers && image.layers.length>96)return false
+  let pixels=0, requests=0
+  const scale=width/areaWidth
+  for(const part of image.layers??[{image,w:image.naturalWidth}]){
+    const src=part.image
+    if(!src.tile)return false
+    const tiles=visibleTiles(src,scale*part.w/src.naturalWidth,0,0,src.naturalWidth,src.naturalHeight,96-requests)
+    if(!tiles)return false
+    for(const tile of tiles){
+      requests++
+      pixels+=tile.w*tile.h
+      if(pixels>2_097_152 || (src.remote && (tile.step===1 || requests>32)))return false
+    }
+  }
+  return true
+}
 
 export function navigation(root: HTMLElement, redraw: () => void, resize: () => void, stop: () => void,
   paint: (ctx:CanvasRenderingContext2D, view:Viewport, painter:TilePainter)=>void) {
@@ -13,6 +35,25 @@ export function navigation(root: HTMLElement, redraw: () => void, resize: () => 
   let dirty = true
   const staging=document.createElement('canvas')
   let complete=false
+  let lastCopy=-Infinity
+  let owner:Raster|undefined, geometry='', allowed=false
+  // A single small frozen frame covers cold jumps until a real tile or the
+  // overview arrives. It is never copied into the viewer or the export canvas.
+  const hold=document.createElement('canvas')
+  hold.className='held-frame'
+  hold.hidden=true
+  hold.width=0
+  hold.setAttribute('aria-hidden','true')
+  const notice=document.createElement('div')
+  notice.className='pan-loading'
+  notice.textContent='読み込み中'
+  notice.hidden=true
+  root.append(hold,notice)
+  function release(){
+    hold.hidden=notice.hidden=true
+    lastCopy=-Infinity
+    if(hold.width)hold.width=0
+  }
   const painter = new TilePainter(()=>{dirty=true;redraw()},()=>{},true)
   for (const el of [map,bar]) {
     const option = find('show-'+el.className) as HTMLInputElement
@@ -73,26 +114,65 @@ export function navigation(root: HTMLElement, redraw: () => void, resize: () => 
       dirty=true
       return dock.offsetHeight
     },
-    draw(v:Viewport) {
-      if (dock.hidden) return
-      if (!map.hidden && dirty) {
+    draw(v:Viewport,ctx:CanvasRenderingContext2D,image:Raster,edit:Edit,main:TilePainter) {
+      const key=[edit.x,edit.y,edit.w,edit.h,edit.angle].join('/')
+      const show=v.isScroll && !map.hidden
+      const editing=root.classList.contains('edit-mode')
+      const remote=!!image.remote
+      const lowWidth=Math.min(1536,Math.max(1,Math.floor(edit.w/2)))
+      if(owner!==image || geometry!==key){
+        release()
+        if(owner!==image)painter.clear()
+        owner=image
+        geometry=key
+        complete=false
+        dirty=true
+        allowed=affordable(image,lowWidth,edit.w)
+      }
+      const use=show || (allowed && v.isScroll && !editing && !main.hasPreview(image))
+      if(use && dirty && (show || !complete)) {
         dirty=false
-        const width=Math.min(1536,Math.max(1,Math.round(frame.clientWidth*devicePixelRatio)))
+        const width=show?Math.min(1536,Math.max(1,Math.round(frame.clientWidth*devicePixelRatio))):lowWidth
         const height=width/v.aspect
         sizeCanvas(staging,width,Math.min(128,Math.max(1,Math.ceil(height))))
         const ctx=staging.getContext('2d')!
         ctx.setTransform(1,0,0,staging.height/height,0,0)
         paint(ctx,new Viewport(width,height,v.aspect,0),painter)
         // Keep the last complete overview while a resize fetches replacement tiles.
-        const ready=painter.ready || painter.remote.ready
+        const ready=remote?painter.remote.ready:painter.ready
         if(!complete || ready){
           sizeCanvas(canvas,width,staging.height)
           const target=canvas.getContext('2d')!
           target.globalCompositeOperation='copy'
           target.drawImage(staging,0,0)
           complete=ready
+          if(ready && !show){painter.clear();staging.width=0}
         }
       }
+      const ready=remote?main.remote.ready:main.ready
+      if(editing || main.hasPreview(image) || !v.isScroll || (!image.tile && !image.layers)) release()
+      else if(complete && canvas.width){
+        release()
+        if(!ready)main.fillGaps(ctx,remote,()=>ctx.drawImage(canvas,v.x,v.y,v.w,v.h))
+      }else if(ready){
+        hold.hidden=notice.hidden=true
+        const now=performance.now()
+        if(now-lastCopy>=120){
+          lastCopy=now
+          const ratio=Math.min(1,Math.sqrt(262144/(ctx.canvas.width*ctx.canvas.height)))
+          sizeCanvas(hold,Math.max(1,Math.round(ctx.canvas.width*ratio)),Math.max(1,Math.round(ctx.canvas.height*ratio)))
+          const copy=hold.getContext('2d')!
+          copy.globalCompositeOperation='copy'
+          copy.drawImage(ctx.canvas,0,0,hold.width,hold.height)
+        }
+      }else{
+        hold.hidden=notice.hidden=!hold.width || (remote?main.remote.painted:main.painted)
+        if(!hold.hidden){
+          hold.style.width=v.width+'px'
+          hold.style.height=v.height+'px'
+        }
+      }
+      if(dock.hidden)return
       for (const el of [map,bar]) {
         if(el.hidden)continue
         const track=el===map?frame:el
@@ -109,7 +189,8 @@ export function navigation(root: HTMLElement, redraw: () => void, resize: () => 
     },
     invalidate(){dirty=true},
     trim(){painter.trim()},
-    clear(){painter.clear();complete=false;canvas.width=0;dirty=true},
-    dispose(){painter.dispose()}
+    hideHold:release,
+    clear(){release();owner=undefined;painter.clear();complete=false;canvas.width=0;dirty=true},
+    dispose(){release();hold.remove();notice.remove();painter.dispose()}
   }
 }

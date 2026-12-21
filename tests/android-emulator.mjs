@@ -319,7 +319,7 @@ async function test() {
             await command('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[centre]})
             await command('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
           }
-          await wait(async()=>await alpha()===expected)
+          await wait(async()=>await alpha()===expected && await evaluate("!document.querySelector('.tap-zoom')"))
         }
         console.log('PASS: Android double tap zoom and fit')
       }

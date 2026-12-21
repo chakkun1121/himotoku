@@ -287,7 +287,7 @@ html.android .himotoku:not(.touch-fullscreen) .tools {
 .himotoku .drawer label { display:flex; align-items:center; gap:8px }
 .himotoku.selecting canvas { cursor:crosshair }
 .himotoku [role=alert] { pointer-events:none }
-.himotoku .loading {
+.himotoku :is(.loading,.pan-loading) {
   position: absolute;
   z-index: 4;
   top: max(8px,var(--safe-top,0px));
@@ -300,7 +300,7 @@ html.android .himotoku:not(.touch-fullscreen) .tools {
   text-orientation: upright;
   pointer-events: none;
 }
-.himotoku .loading::before {
+.himotoku :is(.loading,.pan-loading)::before {
   content: '';
   display: inline-block;
   width: 16px;
@@ -771,3 +771,10 @@ html.android .himotoku:not(.touch-fullscreen) .tools {
 .himotoku.cached-loading :is(.navigation,output,.actions > button:not(.open,.fullscreen,.theme,.help,.reset)) {
   visibility: hidden;
 }
+.himotoku .combine-panel.picking > button { display:none }
+.himotoku .combine-panel .excludeTools { display:contents }
+.himotoku .combine-panel .joinFiles { display:flex; flex-direction:column; overflow:auto; max-width:min(52vw,380px); height:100% }
+.himotoku .combine-panel .joinFiles button { flex:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-height:95%; text-align:start; padding:.5em; display:block }
+.himotoku .joinFiles button[aria-pressed=true], .himotoku .combine-panel .trash:enabled { background:var(--red); color:var(--paper) }
+.himotoku .combine-panel .trash:disabled { opacity:.4 }
+.himotoku > canvas.held-frame { pointer-events:none; background:var(--paper) }

@@ -10,6 +10,19 @@ function release(image:CanvasImageSource) {
 }
 export class TilePainter {
   private backdrop?:Preview
+  private gaps=new Path2D()
+  painted=false
+  hasPreview(image:Raster){return !!this.backdrop && this.backdrop.digest===image.digest}
+  fillGaps(ctx:CanvasRenderingContext2D,remote:boolean,paint:()=>void){
+    ctx.save()
+    const transform=ctx.getTransform()
+    ctx.resetTransform()
+    ctx.clip(remote?this.remote.gaps():this.gaps)
+    ctx.setTransform(transform)
+    ctx.globalCompositeOperation='destination-over'
+    paint()
+    ctx.restore()
+  }
   setPreview(preview?:Preview){
     if(this.backdrop!==preview)this.backdrop?.close()
     this.backdrop=preview
@@ -48,7 +61,7 @@ export class TilePainter {
     return this.complete
   }
   get prefetch() { return this.budget>0 && !this.overview }
-  beginFrame() { this.complete=true; this.largeScan=false; this.visible.clear(); this.ahead.clear() }
+  beginFrame() { this.gaps=new Path2D();this.painted=false;this.complete=true; this.largeScan=false; this.visible.clear(); this.ahead.clear() }
 
   // Run one speculative request at a time, only after the visible queue
   // drains. Completion off screen must not cause a canvas repaint.
@@ -95,6 +108,7 @@ export class TilePainter {
 
   paint(ctx: CanvasRenderingContext2D, image: Raster, joined=false) {
     if (!image.tile) {
+      this.painted=true
       ctx.drawImage(image as HTMLImageElement, 0, 0)
       return
     }
@@ -141,6 +155,7 @@ export class TilePainter {
     }
     const put=(pixels:CanvasImageSource, sx:number,sy:number,sw:number,sh:number,
                left:number,top:number,right:number,bottom:number)=>{
+      this.painted=true
       if (!direct) {
         buffer.drawImage(pixels,sx,sy,sw,sh,(left-x)/step,(top-y)/step,(right-left)/step,(bottom-top)/step)
         return
@@ -165,6 +180,11 @@ export class TilePainter {
       }
       this.complete=false
       if(preview)missing.push(r)
+      else if(!this.overview){
+        const hole=new Path2D()
+        hole.rect(r.x,r.y,Math.min(r.w*step,image.naturalWidth-r.x),Math.min(r.h*step,image.naturalHeight-r.y))
+        this.gaps.addPath(hole,matrix)
+      }
       // Keep any already displayed portion of this region during a zoom
       // in either direction. Exact tiles replace previews on the next redraw.
       if (fallback===undefined) {
@@ -215,6 +235,7 @@ export class TilePainter {
       ctx.beginPath()
       for(const r of missing)ctx.rect(r.x,r.y,r.w*r.step,r.h*r.step)
       ctx.clip()
+      this.painted=true
       preview.paint(ctx,this.redraw,this.prefetch)
       ctx.restore()
     }

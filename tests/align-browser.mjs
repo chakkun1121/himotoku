@@ -1,3 +1,4 @@
+import {testFastPan} from "./pan-browser.mjs"
 import { testCache } from './cache-browser.mjs'
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
@@ -10,6 +11,7 @@ export async function testAlignment(page) {
     const url=server.resolvedUrls.local[0]
     await page.route(url,route=>route.fulfill({contentType:'text/html',body:'<main></main>'}))
     await testCache(page,url)
+    await testFastPan(page,url)
     await page.goto(url)
     await page.evaluate(async()=>{
       const {mount}=await import('/packages/ui/index.ts')
@@ -50,7 +52,7 @@ export async function testAlignment(page) {
           return true
         },
         async trim(){return {x:60,y:12,w:4000,h:200,angle:-2.25}},
-        async join(_,options) {
+        async join(_,options,order) {
           if (options?.pair!==undefined) {
             calls.pair=options.pair
             options.progress(2)
@@ -65,7 +67,7 @@ export async function testAlignment(page) {
               return
             }
           }
-          return join(pages)
+          return join(order.map(i=>pages[i]))
         }
       })
     })
@@ -135,12 +137,15 @@ export async function testAlignment(page) {
     await page.waitForFunction(()=>document.querySelector('.image-details').textContent.includes('/画像/3.jpg'))
     await click('.image-details button')
     console.log('OK  タグ1200件・Shift-JISとUTF-8の切替・値検索・連結元の画像情報')
-    await click('.editing')
+    await click('.combine')
     await click('.exclude')
-    const preview=await page.locator('main > canvas').first().boundingBox()
-    await page.mouse.click(preview.x+preview.width-24-(preview.width-48)*1.5/18,preview.y+preview.height/2)
+    assert(await page.locator('.trash').isDisabled())
+    await page.locator('.joinFiles button').nth(1).click()
     assert.match(await page.locator('.excludeStatus').textContent(),/残り17枚/)
-    await click('.cut')
+    await click('.trash')
+    await click('.combine')
+    await click('.editing')
+    assert(!await page.locator('.exclude').isVisible())
     await click('.seamToggle')
     await page.locator('.pair').fill('1')
     await page.locator('.pair').blur()
@@ -150,6 +155,20 @@ export async function testAlignment(page) {
     assert.deepEqual(await page.evaluate(()=>calls.pair),[0,2])
     await click('.cancelEdit')
     await click('.cancelEdit')
+    await click('.combine')
+    await click('.separate')
+    await click('.combine')
+    await click('.exclude')
+    await page.locator('.joinFiles button').nth(1).click()
+    await click('.trash')
+    await click('.plain')
+    await click('.imageInfo')
+    assert.equal(await page.locator('.source-file option').count(),18)
+    await click('.image-details button')
+    await click('.combine')
+    await click('.separate')
+    await click('.combine')
+    await click('.plain')
     await click('.editing')
     await click('.seamToggle')
     assert(await page.locator('.pickSeam').isVisible())
@@ -198,8 +217,11 @@ export async function testAlignment(page) {
     assert.deepEqual(saved.area,{x:0,y:0,w:4598,h:257,angle:0})
     await click('.editing')
     await click('.crop')
+    await click('.ratio')
+    await click('.ratio-picker button[value="4:5"]')
     await click('.trim')
     await page.locator('.cropDegrees').waitFor({state:'visible'})
+    assert.equal(await page.locator('.ratio').getAttribute('value'),'')
     assert.equal(await page.locator('.cropDegrees').inputValue(),'-2.25')
     await page.keyboard.press('Escape')
     assert.equal(await page.locator('.cut').isDisabled(),true)

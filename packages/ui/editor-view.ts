@@ -29,6 +29,7 @@ export const editDrawers = `
   ${button('pdf','PDF保存')}
 </aside>
 <aside class="drawer combine-panel" hidden>
+  ${excludeTools}
   ${button('plain','並べる')}${button('align','重なり補正')}${button('separate','解除')}
 </aside>
 <dialog class="alignDialog" aria-label="重なり補正">
@@ -61,7 +62,6 @@ export const editDrawers = `
   </section>
   <button class="undo" hidden><span>元に戻す</span></button>
   ${seamTools}
-  ${excludeTools}
 </aside>
 <aside class="drawer saving-panel" hidden>
   ${button('format','PNG')}<button class="pc-only tiff-save" hidden><span>TIFF 保存</span></button><label class="quality-control" hidden>品質<span class="quality-value"></span>${slider('quality','品質',1,100,1,92)}</label>

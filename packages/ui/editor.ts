@@ -19,7 +19,19 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
   let image: Raster
   let edit: Edit
   let mode = ''
-  const exclude=excludeTool(root,()=>{updateArea();draw()})
+  let order:number[]=[]
+  const exclude=excludeTool(root,draw)
+  function picking(){return !el('combine-panel').hidden && !el('excludeTools').hidden}
+  function pick(active:boolean){
+    el('excludeTools').hidden=!active
+    el('combine-panel').classList.toggle('picking',active)
+    if(active)exclude.start(opened.gallery!.names,order)
+    el('exclude').hidden=order.length<2
+    el('align').hidden=order.length<2
+    el('separate').hidden=!image?.layers && order.length===opened.gallery?.order.length
+    el('separate').querySelector('span')!.textContent=image?.layers?'解除':'全て戻す'
+    draw()
+  }
   const ratio=mountRatioPicker(root)
   const canvas=root.querySelector('canvas')!
   let resizing:{handle:Handle, start:Edit}|undefined
@@ -44,11 +56,11 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     ;(el('exportSelection') as HTMLButtonElement).disabled=!selected
     el('cancelEdit').setAttribute('aria-label',tool?'道具の操作をキャンセル':'キャンセル')
     el('cut').hidden=!tool||!el('saving-panel').hidden
-    ;(el('cut') as HTMLButtonElement).disabled=(mode==='crop'&&!selected)||(mode==='exclude'&&!exclude.pages.size)
+    ;(el('cut') as HTMLButtonElement).disabled=(mode==='crop'&&!selected)
     el('confirmEdit').hidden=!!backend.saveOnApply||tool
     ;(el('scene') as HTMLButtonElement).disabled=!selected
     el('scene').hidden=!selected
-    for(const name of ['crop','level','measure','exclude']) {
+    for(const name of ['crop','level','measure']) {
       el(name).setAttribute('aria-pressed',String(mode===name))
       el(name+'Tools').hidden=mode!==name
     }
@@ -61,8 +73,10 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
   let version = 0
   const panels = ['combine','adjustments','saving','printing','remote','history']
   const close = () => {
+    const highlighted=picking() && exclude.pages.size>0
     el('open-panel').hidden=true
     panels.forEach(name => { el(name+'-panel').hidden = true })
+    if(highlighted)draw()
   }
   const calibration=input('calibration')
   let measured:[Point,Point]|undefined
@@ -92,10 +106,10 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     report()
     draw()
   })
-  let priorAngle:number|undefined
+  let priorEdit:Edit|undefined
   function resetDetection(){
-    if(priorAngle!==undefined){edit.angle=priorAngle;sync()}
-    priorAngle=undefined
+    if(priorEdit){edit=priorEdit;sync()}
+    priorEdit=undefined
     el('detected').hidden=true
   }
   let checkpoint: {image:Raster,edit:Edit,zoom:number,offset:number,top:number,calibration:string,status:string} | undefined
@@ -217,6 +231,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     closeOthers()
     close()
     panel.hidden = !show
+    if(name==='combine')pick(false)
   })
 
   bind('close-open',close)
@@ -225,7 +240,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     el('open-panel').hidden=false
   })
   function sync() {
-    el('exclude').hidden=el('seamToggle').hidden=!backend.join || !image.seams?.length || !!image.remote
+    el('seamToggle').hidden=!backend.join || !image.seams?.length || !!image.remote
     el('undo').hidden=!edit.angle && !edit.x && !edit.y && edit.w===image.naturalWidth && edit.h===image.naturalHeight
     input('degrees').value = String(+edit.angle.toFixed(2))
     input('angle').value = String(edit.angle)
@@ -259,15 +274,31 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     running = undefined
     dialog.close()
     opened = value
+    order=value.gallery?.order??[]
     setImage(value.image)
   }
+  bind('exclude',()=>pick(true))
+  bind('backCombine',()=>pick(false))
+  bind('trash',()=>{
+    if(!picking()||!exclude.pages.size)return
+    const result=image.layers?excludePages(image,exclude.pages,edit):undefined
+    order=order.filter((_,i)=>!exclude.pages.has(i))
+    if(result){
+      image=result.image
+      edit=result.edit
+      sync()
+      reset()
+    }
+    pick(false)
+    message.textContent='連結から外しました　残り'+order.length+'枚'
+  })
   const plain=el('plain') as HTMLButtonElement
   bind('plain', async () => {
     const id = version
     plain.disabled=true
     message.textContent = '画像の大きさを確認中　'+opened.gallery!.names.length+'枚'
     try {
-      const joined = await backend.join!(opened)
+      const joined = await backend.join!(opened,undefined,order)
       if (id !== version || !joined) return
       setImage(joined)
       reset()
@@ -280,7 +311,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     pair=target
     if(pair===undefined)close()
     el('alignInfo').hidden = el('alignStart').hidden = stop.disabled = false
-    status.textContent = pair===undefined ? '対象　'+opened.gallery!.names.length+'枚' : '右から'+(pair+1)+'枚目と'+(pair+2)+'枚目を照合'
+    status.textContent = pair===undefined ? '対象　'+order.length+'枚' : '右から'+(pair+1)+'枚目と'+(pair+2)+'枚目を照合'
     dialog.showModal()
   }
   bind('align',()=>confirmAlignment())
@@ -296,7 +327,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
   bind('alignStart', async () => {
     if (running) return
     const controller = running = new AbortController()
-    const total = pair===undefined?opened.gallery!.names.length:2
+    const total = pair===undefined?order.length:2
     const target=pair
     const progress = (done: number) => {
       if (controller === running && !controller.signal.aborted)
@@ -307,7 +338,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     progress(0)
     try {
       const joined = await backend.join!(opened,{signal:controller.signal,progress,pair:target===undefined?undefined:
-        [image.layers![target].image.source!.index,image.layers![target+1].image.source!.index]})
+        [image.layers![target].image.source!.index,image.layers![target+1].image.source!.index]},order)
       if (!joined || controller.signal.aborted) return
       if(target!==undefined){
         const match=joined.seams?.[0]
@@ -328,7 +359,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
       }
     }
   })
-  bind('separate', () => { setImage(opened.image); reset() })
+  bind('separate', () => { order=opened.gallery!.order;setImage(opened.image); reset() })
   function read(name: string) {
     const result = Number(input(name).value)
     if (!Number.isFinite(result)) throw new Error('数値を入力してください')
@@ -353,7 +384,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
   bind('undo', () => { cancel(); edit = original(image); grid = false; sync(); reset() })
   function crop(value: Edit) { cancel(); edit = value; sync(); reset() }
   function adjustDetected(value:number){
-    if(priorAngle===undefined || !Number.isFinite(value))return
+    if(!priorEdit || !Number.isFinite(value))return
     edit.angle=Math.max(-45,Math.min(45,Math.round(value*100)/100))
     input('cropDegrees').value=String(edit.angle)
     input('cropAngle').value=String(edit.angle)
@@ -372,10 +403,17 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     try{
       const rect=await backend.trim!(image)
       if(request!==scan || mode!=='crop')return
+      // Restore free selection: a previous social preset must not cut the detected work.
+      const originalFrame=priorEdit??edit
+      if(rect.x<0 && originalFrame.x===0 && originalFrame.w===image.naturalWidth){
+        edit={...originalFrame,x:rect.x,w:rect.w}
+      }
       const a={x:Math.max(0,rect.x-edit.x),y:Math.max(0,rect.y-edit.y)}
       const b={x:Math.min(edit.w,rect.x+rect.w-edit.x),y:Math.min(edit.h,rect.y+rect.h-edit.y)}
       if(b.x<=a.x||b.y<=a.y)throw new Error('範囲を検出できませんでした')
-      priorAngle??=edit.angle
+      priorEdit={...originalFrame}
+      ratio.value=''
+      ratio.querySelector('b')!.textContent='自由'
       corners=[a,b]
       el('detected').hidden=false
       message.textContent=''
@@ -414,11 +452,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
   }
 
   bind('cut', () => {
-    if(mode==='exclude' && exclude.pages.size){
-      const next=excludePages(image,exclude.pages,edit)
-      image=next.image
-      crop(next.edit)
-    }else if(mode==='crop' && selected) crop(selected)
+    if(mode==='crop' && selected) crop(selected)
     else if(mode==='level'||mode==='seamToggle'||mode==='measure') { cancel(); draw() }
   })
   bind('scene',async()=>{
@@ -510,13 +544,12 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     checkpoint={image,edit:{...edit},zoom:v.zoom,offset:v.offset,top:v.top,calibration:calibration.value,status:el('scaleStatus').textContent}
     mode=name
     if(name==='seamToggle')seam.start()
-    if(name==='exclude')exclude.start(image,v)
     root.classList.toggle('selecting',name!=='seamToggle')
     if(name==='crop')message.textContent='範囲をドラッグ'
     updateArea()
     draw()
   }
-  for(const name of ['crop','level','seamToggle','exclude']) bind(name,()=>startSelection(name))
+  for(const name of ['crop','level','seamToggle']) bind(name,()=>startSelection(name))
   bind('measure',async()=>{
     startSelection('measure')
     if(mode!=='measure')return
@@ -532,10 +565,10 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     report()
   })
   function pointer(e: PointerEvent) {
+    if(picking() && image.layers)return exclude.pointer(e,point({x:e.offsetX,y:e.offsetY}),image,edit)
     if (!mode || !el('saving-panel').hidden) return false
     if(mode==='seamToggle')return seam.pointer(e)
     const p={x:e.offsetX,y:e.offsetY}
-    if(mode==='exclude')return exclude.pointer(e,point(p),image,edit)
     if (e.type==='pointercancel') { interruptSelection(); return true }
     if(mode==='measure'){
       if(e.type==='pointerup') {
@@ -612,6 +645,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
         const xs=corners.map(p=>p.x), ys=corners.map(p=>p.y)
         const left=Math.min(...xs), right=Math.max(...xs), top=Math.min(...ys), bottom=Math.max(...ys)
         const margin=painter.prefetch ? Math.min(right-left,1024/scale) : 0
+        const highlight=!overview && picking()
         const pairIndex=!overview && mode==='seamToggle'?seam.index:-1
         for (let i=0;i<image.layers.length;i++) {
           const l=image.layers[i]
@@ -621,7 +655,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
           ctx.scale(l.w/l.image.naturalWidth,l.h/l.image.naturalHeight)
           if(pairIndex>=0 && i>pairIndex)ctx.globalAlpha=.5
           painter.paint(ctx,l.image,true)
-          if(!overview && mode==='exclude' && exclude.pages.has(i)){
+          if(highlight && exclude.pages.has(i)){
             ctx.fillStyle='rgba(165,34,20,.55)'
             ctx.fillRect(0,0,l.image.naturalWidth,l.image.naturalHeight)
           }

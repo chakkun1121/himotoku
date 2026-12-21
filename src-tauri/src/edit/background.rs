@@ -62,8 +62,167 @@ fn foreground(img: &RgbaImage) -> Vec<bool> {
         .collect()
 }
 
+// A grey mount and its shadow have similar chroma even when the luminance
+// changes abruptly. Follow the two long edges of the warmer sheet instead
+// of the strongest edge (often the ruler or colour target below the sheet).
+fn paper_lines(img: &RgbaImage, width: u32, height: u32) -> Option<Edit> {
+    let (w, h) = img.dimensions();
+    if w < 128 || h < 48 {
+        return None;
+    }
+    let warmth = |x, y| {
+        let p = img.get_pixel(x, y);
+        if p[3] < 128 {
+            0
+        } else {
+            i32::from(p[0]) - i32::from(p[2])
+        }
+    };
+    let mut samples = Vec::new();
+    let run = (h / 100).clamp(3, 8);
+    for x in (0..w).step_by((w as usize / 256).max(1)) {
+        let base = warmth(x, 0);
+        if base.abs() > 20 {
+            continue;
+        }
+        let threshold = (base + 16).max(21);
+        let edge = |bottom: bool| {
+            let mut n = 0;
+            for i in 0..h / 3 {
+                let y = if bottom { h - 1 - i } else { i };
+                if warmth(x, y) > threshold {
+                    n += 1
+                } else {
+                    n = 0
+                }
+                if n == run {
+                    let d = i + 1 - run;
+                    if d < 2 {
+                        return None;
+                    }
+                    return Some(if bottom { h - d } else { d });
+                }
+            }
+            None
+        };
+        if let (Some(top), Some(bottom)) = (edge(false), edge(true)) {
+            samples.push(((x as f64 + 0.5) / w as f64 - 0.5, top as f64, bottom as f64));
+        }
+    }
+    let count = w.div_ceil((w / 256).max(1)) as usize;
+    if samples.len() * 5 < count * 4 || samples.first()?.0 > -0.48 || samples.last()?.0 < 0.48 {
+        return None;
+    }
+    let median = |mut xs: Vec<f64>| {
+        let k = xs.len() / 2;
+        *xs.select_nth_unstable_by(k, f64::total_cmp).1
+    };
+    // Widely separated pairs reduce quantisation noise on sub-degree tilts.
+    let line = |bottom: bool| -> Option<(f64, f64)> {
+        let points: Vec<_> = samples
+            .iter()
+            .map(|&(x, t, b)| (x, if bottom { b } else { t }))
+            .collect();
+        let mut slopes = Vec::new();
+        for (i, &(x, y)) in points.iter().enumerate() {
+            for &(u, v) in &points[i + 1..] {
+                if u - x > 0.08 {
+                    slopes.push((v - y) / (u - x))
+                }
+            }
+        }
+        if slopes.is_empty() {
+            return None;
+        }
+        let slope = median(slopes);
+        let mid = median(points.iter().map(|&(x, y)| y - x * slope).collect());
+        let tol = (h as f64 * 0.005).max(1.5);
+        let good: Vec<_> = points
+            .into_iter()
+            .filter(|(x, y)| (y - mid - x * slope).abs() <= tol)
+            .collect();
+        if good.len() * 2 < count {
+            return None;
+        }
+        let n = good.len() as f64;
+        let mx = good.iter().map(|p| p.0).sum::<f64>() / n;
+        let my = good.iter().map(|p| p.1).sum::<f64>() / n;
+        let slope = good.iter().map(|(x, y)| (x - mx) * (y - my)).sum::<f64>()
+            / good.iter().map(|(x, _)| (x - mx).powi(2)).sum::<f64>();
+        Some((my - slope * mx, slope))
+    };
+    let (top, a) = line(false)?;
+    let (bottom, b) = line(true)?;
+    if (a - b).abs() > (h as f64 * 0.012).max(2.) || bottom - top < h as f64 * 0.45 {
+        return None;
+    }
+    let scale = height as f64 / h as f64;
+    let tilt = ((a + b) * 0.5 * scale / width as f64).atan();
+    if tilt.abs() > 3_f64.to_radians() {
+        return None;
+    }
+    let angle = (-tilt.to_degrees() * 100.).round() / 100.;
+    let theta = angle.to_radians();
+    // The lines estimate orientation only. Follow local bulges outwards
+    // until a neutral gap separates the paper from the scale or chart.
+    let mut upper = top - (a - b).abs() / 4.;
+    let mut lower = bottom + (a - b).abs() / 4.;
+    let slope = (a + b) * 0.5;
+    let gap = (h / 240).clamp(2, 5);
+    for x in 0..w {
+        let dx = (x as f64 + 0.5) / w as f64 - 0.5;
+        let threshold = (warmth(x, 0).clamp(-10, 20) + 12).max(18);
+        for side in [-1, 1] {
+            let mid = if side < 0 { top } else { bottom };
+            let at = (mid + dx * slope).round() as i32;
+            let mut blank = 0;
+            let mut started = false;
+            for i in -(h as i32 / 14)..h as i32 / 3 {
+                let row = at + side * i;
+                if !(0..h as i32).contains(&row) {
+                    break;
+                }
+                if warmth(x, row as u32) <= threshold {
+                    blank += 1;
+                    if (started && blank >= gap) || (!started && i >= 0) {
+                        break;
+                    }
+                    continue;
+                }
+                started = true;
+                blank = 0;
+                let y = if side < 0 { row } else { row + 1 };
+                let y = y as f64 + dx * width as f64 * theta.tan() / scale;
+                if side < 0 {
+                    upper = upper.min(y)
+                } else {
+                    lower = lower.max(y)
+                }
+            }
+        }
+    }
+    let rotate = |y: f64| height as f64 * 0.5 + (y - h as f64 * 0.5) * scale * theta.cos();
+    let y = (rotate(upper) - scale).floor() as u32;
+    let end = ((rotate(lower) + scale).ceil() as u32).min(height);
+    // A full-width scan needs room on both sides after rotation.
+    let pad = (theta.sin().abs() * height as f64 * 0.5).ceil() as u32;
+    if end <= y {
+        return None;
+    }
+    Some(Edit {
+        x: -i64::from(pad),
+        y,
+        w: width.checked_add(pad.checked_mul(2)?)?,
+        h: end - y,
+        angle,
+    })
+}
+
 pub(super) fn bounds(img: &RgbaImage, width: u32, height: u32) -> Result<Edit, String> {
     let (w, h) = (img.width() as usize, img.height() as usize);
+    if let Some(edit) = paper_lines(img, width, height) {
+        return Ok(edit);
+    }
     let mut mask = foreground(img);
     let mut pieces = Vec::new();
     let mut queue = Vec::new();
@@ -188,7 +347,7 @@ pub(super) fn bounds(img: &RgbaImage, width: u32, height: u32) -> Result<Edit, S
         return Err(UNKNOWN.into());
     }
     Ok(Edit {
-        x,
+        x: x.into(),
         y,
         w,
         h,
@@ -199,6 +358,47 @@ pub(super) fn bounds(img: &RgbaImage, width: u32, height: u32) -> Result<Edit, S
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn straightens_sub_degree_paper_before_cutting_shadow_and_ruler() {
+        for tilt in [-0.64_f64, -0.12, 0., 0.09, 0.51] {
+            let img = RgbaImage::from_fn(1800, 520, |x, y| {
+                let v = y as f64 - (x as f64 - 900.) * tilt.to_radians().tan();
+                Rgba(if (60.0..410.0).contains(&v) {
+                    [194, 180, 137, 255]
+                } else if (46.0..425.0).contains(&v) {
+                    [145, 145, 136, 255]
+                } else if (430..442).contains(&y) {
+                    [18, 18, 18, 255]
+                } else if (448..485).contains(&y) && x < 470 {
+                    [230, 23, 15, 255]
+                } else {
+                    [171, 172, 164, 255]
+                })
+            });
+            let e = bounds(&img, 1800, 520).unwrap();
+            assert!((e.angle + tilt).abs() < 0.04, "{tilt} {}", e.angle);
+            assert!(e.y.abs_diff(60) <= 2 && e.h.abs_diff(350) <= 6);
+        }
+    }
+
+    #[test]
+    fn bowed_edges_stay_inside_the_selection() {
+        let img = RgbaImage::from_fn(1200, 600, |x, y| {
+            let t = 70 - 24u32.saturating_sub(x.abs_diff(300));
+            let b = 490 + 18u32.saturating_sub(x.abs_diff(900));
+            Rgba(if (t..b).contains(&y) {
+                [196, 179, 136, 255]
+            } else if (535..558).contains(&y) && x < 255 {
+                [240, 64, 24, 255]
+            } else {
+                [170, 171, 165, 255]
+            })
+        });
+        let e = bounds(&img, 1200, 600).unwrap();
+        assert!(e.y <= 46 && e.y + e.h >= 508 && e.y + e.h < 535);
+        assert!(e.x <= 0 && e.w >= 1200);
+    }
+
     #[test]
     fn rotated_paper_ignores_disconnected_ruler() {
         for tilt in [-11.5_f64, 0., 4.8] {

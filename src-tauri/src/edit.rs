@@ -9,7 +9,7 @@ use tauri_plugin_dialog::DialogExt;
 
 #[derive(serde::Deserialize, serde::Serialize, Clone, Copy)]
 pub struct Edit {
-    x: u32,
+    x: i64,
     y: u32,
     w: u32,
     h: u32,
@@ -29,7 +29,7 @@ pub struct Layer {
 // for dimensions(). Stop at the first scan when laying out a folder.
 fn jpeg_size(input: impl std::io::BufRead + std::io::Seek) -> Result<(u32, u32), String> {
     use image::metadata::Orientation;
-    use zune_jpeg::{JpegDecoder, zune_core::options::DecoderOptions};
+    use zune_jpeg::{zune_core::options::DecoderOptions, JpegDecoder};
     let options = DecoderOptions::default()
         .set_strict_mode(false)
         .set_max_width(u16::MAX as usize)
@@ -142,7 +142,7 @@ fn paint_layer(
             (0, edit.w)
         };
         for x in start..end {
-            let dx = (x + edit.x) as f64 + 0.5 - cx;
+            let dx = x as f64 + edit.x as f64 + 0.5 - cx;
             let u = ox + cos * x as f64 - left;
             let v = cy - sin * dx + cos * dy - layer.y as f64;
             if u < 0.0 || v < 0.0 || u >= layer.w as f64 || v >= layer.h as f64 {
@@ -244,7 +244,12 @@ pub async fn export_scene(
     if !edit.angle.is_finite()
         || edit.w == 0
         || edit.h == 0
-        || edit.x.checked_add(edit.w).is_none_or(|v| v > width)
+        || edit.x < -i64::from(height.div_ceil(2))
+        || edit
+            .x
+            .checked_add(edit.w.into())
+            .is_none_or(|v| v > i64::from(width) + i64::from(height.div_ceil(2)) || v <= 0)
+        || edit.x >= i64::from(width)
         || edit.y.checked_add(edit.h).is_none_or(|v| v > height)
     {
         return Err("切り出し範囲が不正です".into());
@@ -280,7 +285,8 @@ pub async fn export_scene(
     let mut pixels = RgbaImage::from_raw(edit.w, edit.h, buf).ok_or("メモリ不足です")?;
     for layer in layers {
         if edit.angle == 0.
-            && (layer.x >= edit.x + edit.w || layer.x.saturating_add(layer.w) <= edit.x)
+            && (i64::from(layer.x) >= edit.x + i64::from(edit.w)
+                || i64::from(layer.x.saturating_add(layer.w)) <= edit.x)
         {
             continue;
         }

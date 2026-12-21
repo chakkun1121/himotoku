@@ -60,9 +60,8 @@ export class TauriDesktopAdapter extends BrowserFallbackAdapter {
     return opened
   }
 
-  async join(opened: OpenedImage, alignment?: AlignmentOptions) {
+  async join(opened: OpenedImage, alignment?: AlignmentOptions, order=opened.gallery!.order) {
     const id = opened.image.source!.id
-    const order=opened.gallery!.order
     const pair=alignment?.pair
     const sources = (pair??order).map(index => ({id, index}))
     const build = (sizes: [number,number][], seams: [number,number][]) =>

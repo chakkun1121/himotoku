@@ -57,7 +57,7 @@ export interface BackendAdapter {
   cached?: (digest:string)=>void
   clearImageCache?: ()=>Promise<void>
   preview?: (packet: ArrayBuffer) => void
-  join?(image: OpenedImage, alignment?: AlignmentOptions): Promise<Raster | undefined>
+  join?(image: OpenedImage, alignment?: AlignmentOptions, order?:number[]): Promise<Raster | undefined>
   trim?(image: Raster): Promise<Edit>
   save?(image: Raster, edit: Edit, format: Format, quality: number): Promise<boolean>
   onDrop?(callback: (load: () => Promise<OpenedImage | undefined>) => void): Promise<() => void>

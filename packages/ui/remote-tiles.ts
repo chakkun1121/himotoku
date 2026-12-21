@@ -17,6 +17,17 @@ export class RemoteTiles {
   private direct?: CanvasRenderingContext2D
   private image?: Raster
   private transform = ''
+  painted=false
+  gaps(){
+    const path=new Path2D()
+    for(const {region:r,image,matrix} of this.jobs.values()){
+      const hole=new Path2D()
+      hole.rect(r.x,r.y,Math.min(r.w*r.step,image.naturalWidth-r.x),Math.min(r.h*r.step,image.naturalHeight-r.y))
+      path.addPath(hole,matrix)
+    }
+    if(this.direct)this.preview=true
+    return path
+  }
   private preview = false
   private previous?: {matrix:DOMMatrix,width:number,height:number}
   private jobs = new Map<string,Job>()
@@ -91,6 +102,7 @@ export class RemoteTiles {
           }
         }
       }
+      this.painted=false
       this.preview=false
       if (direct) {
         ctx.save()
@@ -135,6 +147,7 @@ export class RemoteTiles {
   }
 
   private blit({matrix:m,region:r,image}:Job, tile:Tile) {
+    this.painted=true
     const ctx=this.direct ?? this.buffer.getContext('2d')!
     const right=Math.min(image.naturalWidth,r.x+r.w*r.step)
     const bottom=Math.min(image.naturalHeight,r.y+r.h*r.step)

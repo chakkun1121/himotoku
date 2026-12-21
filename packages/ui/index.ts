@@ -180,7 +180,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   document.addEventListener('visibilitychange',()=>{if(document.hidden) trim(); else resize()},{signal})
   function draw() {
     if (!view || document.hidden) return
-    if(cachedView && !cachedView.loaded)return cachedView.tiles.draw(ctx,view,draw)
+    if(cachedView && !cachedView.loaded){navigatorUI.hideHold();return cachedView.tiles.draw(ctx,view,draw)}
     if(!current)return
     editor.paint(ctx,view,painter)
     if(cachedView){
@@ -188,7 +188,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       releasePreview()
     }
     recents.painted()
-    navigatorUI.draw(view)
+    navigatorUI.draw(view,ctx,editor.image,editor.edit,painter)
     const count = current.gallery?.names.length ?? 0
     const text = view.isScroll ? (view.progress * 100).toFixed(1) + '%'
       : count > 1 ? `${(current.position ?? 0) + 1}／${count}` : ''
@@ -228,7 +228,40 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   observer.observe(get('.saving-panel'),{box:'border-box'})
   observer.observe(nav, { box: 'border-box' })
   observer.observe(get('.navigation'), { box: 'border-box' })
-  function stop() { cancelAnimationFrame(animation) }
+  function stop() {
+    cancelAnimationFrame(animation)
+    canvas.classList.remove('tap-zoom')
+  }
+  function tapZoom(x:number,y:number){
+    if(!view)return
+    stop()
+    const v=view
+    const {width,height,zoom,offset,top}=v
+    const target=Object.assign(new Viewport(width,height,v.aspect,v.threshold),{zoom,offset,top})
+    target.doubleTap({x,y})
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+    const start=performance.now()
+    function tick(now:number){
+      if(v!==view || v.width!==width || v.height!==height || signal.aborted)return stop()
+      const t=reduced?1:Math.min(1,Math.max(0,(now-start)/220))
+      const smooth=1-(1-t)**3
+      // Interpolate from fixed endpoints so rounding never accumulates.
+      const mix=(a:number,b:number)=>t===1?b:a+(b-a)*smooth
+      v.zoom=mix(zoom,target.zoom)
+      v.offset=mix(offset,target.offset)
+      v.top=mix(top,target.top)
+      v.move(0)
+      if(t<1){
+        drawMotion()
+        animation=requestAnimationFrame(tick)
+      }else{
+        canvas.classList.remove('tap-zoom')
+        draw()
+      }
+    }
+    canvas.classList.add('tap-zoom')
+    tick(start)
+  }
   function reset() {
     if(cachedView && !cachedView.loaded){
       view=new Viewport(root.clientWidth,root.clientHeight,cachedView.tiles.width/cachedView.tiles.height,Number(threshold.value)||8)
@@ -740,8 +773,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       drag=undefined
       if(first && first.view===view && e.timeStamp-first.time<=350 && apart(first,e)<=32){
         cancelTap()
-        view.doubleTap({x:e.offsetX,y:e.offsetY})
-        draw()
+        tapZoom(e.offsetX,e.offsetY)
       }
       return
     }

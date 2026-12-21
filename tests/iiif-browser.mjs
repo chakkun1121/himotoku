@@ -78,6 +78,10 @@ export async function testIIIF(page,origin) {
     const width=c.width-48*c.width/c.clientWidth
     return Array.from({length:count},(_,i)=>ctx.getImageData((c.width-width)/2+(i+.5)*width/count,c.height/2,1,1).data[3]).every(a=>a===255)
   },pages)
+  // The overview now fills every pixel immediately. Count the actual
+  // post-trim detail requests instead of using opacity as their completion.
+  for(let i=0;i<100 && calls.length<loaded+pages;i++)await delay(30)
+  assert.equal(calls.length,loaded+pages,'once per page after trimming the detail cache')
   const overview=calls.length
   await delay(350)
   assert.equal(calls.length,overview,'fitting all pages must also stop fetching')
