@@ -141,17 +141,22 @@ impl Memory {
 // decoding and duplicate WebKit/GPU surfaces, even on a large desktop.
 #[tauri::command]
 pub fn tile_budget() -> usize {
-    let memory = Memory::current();
-    if cfg!(target_os = "android") {
-        // Android limits the decoder itself to 64 MiB. Budget WebView
-        // speculation separately, retaining at most four adjacent tiles.
-        return if memory.available >= memory.reserve + 512 * MIB {
-            16
-        } else {
-            0
+    tile_capacity(Memory::current(), cfg!(target_os = "android"))
+}
+
+fn tile_capacity(memory: Memory, mobile: bool) -> usize {
+    let spare = memory.available.saturating_sub(memory.reserve + 128 * MIB);
+    if mobile {
+        // ActivityManager can ask us to trim well before system RAM runs out.
+        return match spare / MIB {
+            0..=511 => 0,
+            512..=1535 => 16,
+            1536..=3071 => 32,
+            _ => 48,
         };
     }
-    (memory.budget(0) / (32 * MIB)).min(160)
+    // At most 1/32 of spare RAM for RGBA, allowing multiple surface copies.
+    (spare / (32 * MIB)).min(384) / 16 * 16
 }
 
 #[cfg(test)]
@@ -177,6 +182,27 @@ mod tests {
     fn macos_reports_system_memory() {
         let (available, total) = Memory::capacity();
         assert!(total > 2048 * MIB && available <= total);
+    }
+
+    #[test]
+    fn display_cache_reserves_headroom_and_caps_growth() {
+        let tiles = |mib, mobile| {
+            tile_capacity(
+                Memory {
+                    available: mib * MIB,
+                    reserve: 1024 * MIB,
+                },
+                mobile,
+            )
+        };
+        for mobile in [false, true] {
+            assert_eq!(tiles(512, mobile), 0);
+            assert_eq!(tiles(1663, mobile), 0);
+            assert_eq!(tiles(1664, mobile), 16);
+        }
+        assert_eq!(tiles(5248, false), 128);
+        assert_eq!(tiles(49152, false), 384);
+        assert_eq!(tiles(49152, true), 48);
     }
 
     #[test]

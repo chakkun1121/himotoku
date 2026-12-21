@@ -661,7 +661,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
         const corners=[[0,0],[width,0],[0,height],[width,height]].map(([x,y])=>inverse.transformPoint({x,y}))
         const xs=corners.map(p=>p.x), ys=corners.map(p=>p.y)
         const left=Math.min(...xs), right=Math.max(...xs), top=Math.min(...ys), bottom=Math.max(...ys)
-        const margin=painter.prefetch ? Math.min(right-left,1024/scale) : 0
+        const margin=(right-left)*painter.screensAhead
         const highlight=!overview && picking()
         const pairIndex=!overview && mode==='seamToggle'?seam.index:-1
         for (let i=0;i<image.layers.length;i++) {

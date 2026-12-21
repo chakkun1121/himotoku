@@ -463,6 +463,44 @@ export async function testAlignment(page) {
     })
     assert.deepEqual(neighbours,{low:[2048],normal:[2048,1536,2560]})
     console.log('OK  空きメモリに応じて表示範囲の左右を近い順に先読み')
+    const pan=await page.evaluate(async()=>{
+      const {TilePainter}=await import('/packages/ui/tiles.ts')
+      const ctx=document.createElement('canvas').getContext('2d')
+      ctx.canvas.width=1536
+      ctx.canvas.height=1024
+      const requests=[]
+      const image={naturalWidth:245281,naturalHeight:7327,source:{id:7,index:0},async tile(r){
+        requests.push(r)
+        const tile=document.createElement('canvas')
+        tile.width=r.w
+        tile.height=r.h
+        return tile
+      }}
+      const painter=new TilePainter(()=>{},()=>{})
+      function paint(page){
+        ctx.setTransform(.5,0,0,.5,-(20+page)*1536,0)
+        painter.beginFrame()
+        painter.paint(ctx,image)
+        painter.endFrame()
+        return painter.ready
+      }
+      painter.setBudget(384)
+      for(let i=0;i<8&&!paint(0);i++)await new Promise(requestAnimationFrame)
+      await new Promise(requestAnimationFrame)
+      const initial=requests.length
+      const hits=[1,2,3,4,-1,-2,-3,-4].map(paint)
+      painter.setBudget(16)
+      paint(0)
+      await new Promise(requestAnimationFrame)
+      const reduced=painter.cache.size
+      painter.trim()
+      const kept=painter.cache.size
+      const cold=paint(1)
+      painter.dispose()
+      return {initial,hits,reduced,kept,cold,exact:requests.every(r=>r.step===2)}
+    })
+    assert.deepEqual(pan,{initial:54,hits:Array(8).fill(true),reduced:16,kept:6,cold:false,exact:true})
+    console.log('OK  巨大画像の左右各4画面を同倍率で即時表示・予算縮小と解放通知で画面外を破棄')
     const alphas=await page.evaluate(async()=>{
       const {TilePainter}=await import('/packages/ui/tiles.ts')
       const surface=document.createElement('canvas')

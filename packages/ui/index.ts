@@ -146,13 +146,16 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   let drag: { id: number, x: number, y: number, time: number } | undefined
   let vx = 0, vy = 0
 
+  let resumePrefetch=0
   if (backend.tileBudget) {
+    let revision=0
     const refresh = async () => {
-      if (!current || document.hidden || signal.aborted) return
+      if (!current || document.hidden || signal.aborted || performance.now()<resumePrefetch) return
+      const check=++revision
       const budget = await backend.tileBudget!().catch(()=>0)
-      if (!signal.aborted && !document.hidden && painter.setBudget(budget)) draw()
+      if (check===revision && performance.now()>=resumePrefetch && !signal.aborted && !document.hidden && painter.setBudget(budget)) draw()
     }
-    const timer = window.setInterval(refresh,3000)
+    const timer = window.setInterval(refresh,1000)
     signal.addEventListener('abort',()=>clearInterval(timer))
     document.addEventListener('visibilitychange',refresh,{signal})
     root.addEventListener('picture-loaded',refresh,{signal})
@@ -172,6 +175,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   const navigatorUI=navigation(root,draw,resize,stop,(context,v,p)=>editor.paint(context,v,p,true))
   function trim() {
     if (!document.hidden && current) {
+      resumePrefetch=performance.now()+10000
       painter.trim()
       navigatorUI.trim()
       return

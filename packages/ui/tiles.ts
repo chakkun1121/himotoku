@@ -37,8 +37,8 @@ export class TilePainter {
   private frame = 0
   private budget = 0
   private ahead = new Map<string,{image:Raster,id:number,region:Region,distance:number}>()
-  private warming = false
-  private largeScan = false
+  private warming = 0
+  private motion = new WeakMap<Raster,{left:number,scale:number,direction:number}>()
   private complete = false
   private disposed = false
   private epoch=0
@@ -51,7 +51,7 @@ export class TilePainter {
   // Protect the whole visible scene, including all pages of a joined scroll.
   // A per-layer limit makes pages continually evict and reload one another.
   setBudget(tiles:number) {
-    const next = tiles < 16 ? 0 : Math.min(160,Math.floor(tiles/16)*16)
+    const next = tiles < 16 ? 0 : Math.min(this.mobile?48:384,Math.floor(tiles/16)*16)
     if (this.budget===next) return false
     this.budget=next
     if (!next) this.trim()
@@ -61,15 +61,21 @@ export class TilePainter {
     return this.complete
   }
   get prefetch() { return this.budget>0 && !this.overview }
-  beginFrame() { this.gaps=new Path2D();this.painted=false;this.complete=true; this.largeScan=false; this.visible.clear(); this.ahead.clear() }
+  beginFrame() { this.gaps=new Path2D();this.painted=false;this.complete=true; this.visible.clear(); this.ahead.clear() }
 
-  // Run one speculative request at a time, only after the visible queue
-  // drains. Completion off screen must not cause a canvas repaint.
+  get screensAhead() {
+    if (!this.prefetch) return 0
+    return this.mobile ? 1 : Math.min(4,Math.max(1,1+Math.floor(this.budget/64)))
+  }
+
+  // Reserve the visible queue first. Do not repaint for off-screen completions.
   private warm() {
-    if (this.warming || this.pending.size || !this.prefetch) return
+    if (!this.complete || this.pending.size>this.warming || !this.prefetch) return
+    const concurrency=this.budget>=128 ? 2 : 1
     for (const [key,{image,id,region}] of this.ahead) {
-      if (this.cache.has(key)) continue
-      this.warming=true
+      if (this.warming>=concurrency) break
+      if (this.cache.has(key)||this.pending.has(key)) continue
+      ++this.warming
       const epoch=this.epoch
       this.pending.add(key)
       void image.tile!(region).then(pixels=>{
@@ -77,27 +83,29 @@ export class TilePainter {
         else this.cache.set(key,{id,region,pixels})
       }).catch(()=>{ this.ahead.delete(key) }).finally(()=>{
         if(epoch!==this.epoch)return
-        this.warming=false
+        --this.warming
         this.pending.delete(key)
         if (this.visible.has(key)) this.redraw()
         else this.warm()
       })
-      break
     }
   }
 
   endFrame(trim=false) {
     // Native tiles also have an IPC buffer and possibly a GPU backing store.
     // Keep the visible set even when it exceeds the speculative cache budget.
-    const budget=this.largeScan?Math.min(this.budget,Math.max(32,this.visible.size+8)):this.budget
-    const limit = trim ? 0 : Math.max(this.overview?6:this.mobile?16:this.largeScan?24:48,this.visible.size+4,budget)
+    const limit = trim ? 0 : Math.max(this.overview?6:this.budget,this.visible.size)
     if (this.ahead.size) {
       const candidates=[...this.ahead].filter(([key])=>!this.visible.has(key))
       candidates.sort((a,b)=>a[1].distance-b[1].distance)
-      this.ahead=new Map(candidates.slice(0,Math.min(this.mobile?4:12,Math.max(0,budget-this.visible.size))))
+      this.ahead=new Map(candidates.slice(0,Math.max(0,limit-this.visible.size)))
     }
+    // Reserve slots before asynchronous results arrive, even without another draw.
+    let remaining=limit
+    for(const key of this.visible)if(!this.cache.has(key))remaining--
+    for(const key of this.ahead.keys())if(!this.cache.has(key))remaining--
     for (const [key,tile] of this.cache) {
-      if (this.cache.size<=limit) break
+      if (this.cache.size<=remaining) break
       if (this.visible.has(key)||this.ahead.has(key)) continue
       release(tile.pixels)
       this.cache.delete(key)
@@ -122,14 +130,22 @@ export class TilePainter {
     const scale = Math.hypot(matrix.a, matrix.b)
     const regions = displayTiles(image, scale, Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys))
     if (this.prefetch && !image.remote) {
-      const step=regions[0]?.step ?? 2**Math.max(0,Math.floor(Math.log2(1/scale)))
       const left=Math.min(...xs), right=Math.max(...xs), top=Math.min(...ys), bottom=Math.max(...ys)
-      const margin=step*(image.tileWidth??512)
-      const nearby=visibleTiles(image,1/step,left-margin*(this.mobile?1:2),top,right+margin*(this.mobile?1:2),bottom,256)
-      for(const r of nearby??[]) {
-        const dx=Math.max(0,left-r.x-r.w*step,r.x-right)
-        const dy=Math.max(0,top-r.y-r.h*step,r.y-bottom)
-        this.ahead.set([id,step,r.x,r.y].join('/'),{image,id,region:r,distance:(dx+dy)*scale})
+      const previous=this.motion.get(image)
+      const direction=previous?.scale===scale ? Math.sign(left-previous.left)||previous.direction : 0
+      this.motion.set(image,{left,scale,direction})
+      const margin=(right-left)*this.screensAhead
+      // Keep the viewport's sampling step, including the native 4K safety cap.
+      const step=regions[0]?.step ?? displayTiles(image,scale,0,0,right-left,bottom-top)[0]?.step
+      if(step){
+        const nearby=visibleTiles(image,1/step,left-margin,top,right+margin,bottom,1024)
+        for(const r of nearby??[]) {
+          const side=r.x>=right ? 1 : r.x+r.w*step<=left ? -1 : 0
+          if(!side)continue
+          const dx=side>0 ? r.x-right : left-r.x-r.w*step
+          const distance=(dx+r.w*step/2)*scale*(direction===side ? 0.5 : 1)
+          this.ahead.set([id,r.step,r.x,r.y].join('/'),{image,id,region:r,distance})
+        }
       }
     }
     if (!regions.length) return
@@ -139,7 +155,6 @@ export class TilePainter {
     // A single native scan can otherwise allocate a second canvas up to
     // 64 MiB, repeatedly copied as tiles arrive during the initial resize.
     const large=!!image.source && image.naturalWidth*image.naturalHeight>=128*1024*1024
-    this.largeScan ||= large
     const direct=(joined || large) && !matrix.b && !matrix.c && matrix.a>0 && matrix.d>0
     const { x, y, step } = regions[0]
     const end = regions[regions.length-1]
@@ -211,7 +226,7 @@ export class TilePainter {
         const epoch=this.epoch
         this.pending.add(key)
         image.tile(r).then(result => {
-          if (this.disposed || epoch!==this.epoch || !this.visible.has(key)) {release(result);return}
+          if (this.disposed || epoch!==this.epoch || !(this.visible.has(key)||this.ahead.has(key))) {release(result);return}
           this.cache.set(key, {id,region:r,pixels:result})
         }).catch(reason => {
           if (epoch!==this.epoch)return
@@ -255,7 +270,7 @@ export class TilePainter {
     cancelAnimationFrame(this.frame)
     this.frame=0
     this.ahead.clear()
-    this.warming=false
+    this.warming=0
     ++this.epoch
     for (const tile of this.cache.values()) release(tile.pixels)
     this.visible.clear()
