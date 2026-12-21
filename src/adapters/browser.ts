@@ -28,6 +28,10 @@ export class BrowserFallbackAdapter implements BackendAdapter {
   }
 
   private async decodeFile(file:File):Promise<Raster> {
+    if(file.type==='image/jxl'||/\.jxl$/i.test(file.name)){
+      const {openJXL}=await import('../../packages/jxl')
+      return openJXL(file)
+    }
     if(/^image\/(jp2|j2c|j2k|x-jp2)$/i.test(file.type)||/\.(jp2|jpg2|j2k|j2c|jpc)$/i.test(file.name)){
       const {openJP2}=await import('../../packages/jp2')
       return openJP2(file)
@@ -88,7 +92,7 @@ export class BrowserFallbackAdapter implements BackendAdapter {
         const input = document.createElement('input')
         input.type = 'file'
         input.multiple = true
-        input.accept = 'image/jpeg,.jpe,.jfif,image/bmp,.btf,.tf8,.bigtiff,.jpg2,image/png,image/webp,image/gif,image/tiff,.tif,.tiff,image/jp2,image/j2c,.jp2,.j2k,.j2c,.jpc'
+        input.accept = 'image/jpeg,.jpe,.jfif,image/bmp,.btf,.tf8,.bigtiff,.jpg2,image/png,image/webp,image/gif,image/tiff,.tif,.tiff,image/jxl,.jxl,image/jp2,image/j2c,.jp2,.j2k,.j2c,.jpc'
         input.onchange = () => resolve(Array.from(input.files ?? []))
         input.oncancel = () => resolve(undefined)
         input.click()

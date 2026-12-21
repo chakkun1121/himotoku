@@ -415,6 +415,9 @@ fn scanlines(
 
 pub fn decode(path: &Path, progress: Option<&Progress>) -> Result<Pixels, String> {
     let format = reader(path)?.format();
+    if format.is_none() && let Some(image) = crate::jxl::decode(path)? {
+        return Ok(Pixels::Memory(image));
+    }
     if format.is_none()
         && let Some(data) = crate::jp2::View::open(path)?
     {

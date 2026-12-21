@@ -493,8 +493,8 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     progress(done?'保存しました':'')
   })
   let reversible=true
-  const jpeg2000=()=>format==='jp2'||format==='j2k'
-  const formats: Format[] = ['png','webp','jpg','tiff','jp2','j2k','bmp','btf']
+  const hasCompressionMode=()=>format==='jxl'||format==='jp2'||format==='j2k'
+  const formats: Format[] = ['png','webp','jpg','tiff','jp2','j2k','jxl','bmp','btf']
   bind('jp2Mode',()=>{reversible=!reversible;syncFormat()})
   function syncQuality(){
     const value=input('quality').value+'%'
@@ -503,9 +503,9 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
   }
   input('quality').oninput=syncQuality
   function syncFormat(){
-    el('jp2Mode').hidden=!jpeg2000()
+    el('jp2Mode').hidden=!hasCompressionMode()
     el('jp2Mode').querySelector('span')!.textContent=reversible?'可逆':'非可逆'
-    el('quality-control').hidden=format!=='jpg'&&format!=='webp'&&(!jpeg2000()||reversible)
+    el('quality-control').hidden=format!=='jpg'&&format!=='webp'&&(!hasCompressionMode()||reversible)
     el('format').querySelector('span')!.textContent = format==='btf'?'BigTIFF':format.toUpperCase()
     syncQuality()
   }
@@ -520,11 +520,17 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     const id = version
     if (!before) close()
     message.textContent = '保存中'
-    const quality=jpeg2000()&&reversible?0:read('quality')
+    const quality=hasCompressionMode()&&reversible?0:read('quality')
     let done: boolean
     if(backend.save && (image.source || image.layers?.[0].image.source)) {
       done=await backend.save(image,area,format,quality)
-    } else if(jpeg2000()){
+    } else if(format==='jxl'){
+      const {checkJXL,encodeJXL}=await import('../jxl')
+      checkJXL(area.w,area.h)
+      const canvas=await region(image,area,{x:0,y:0,w:area.w,h:area.h},area.w,area.h)
+      const bytes=await encodeJXL(canvas,quality)
+      done=await backend.download('jxl',(async function*(){yield bytes})())
+    } else if(hasCompressionMode()){
       const raw=format==='j2k',ext=format
       const {checkJP2,encodeJP2}=await import('../jp2')
       checkJP2(area.w,area.h)

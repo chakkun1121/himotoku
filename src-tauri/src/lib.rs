@@ -25,6 +25,8 @@ mod raster;
 #[cfg(any(desktop, target_os = "android"))]
 mod jp2;
 #[cfg(any(desktop, target_os = "android"))]
+mod jxl;
+#[cfg(any(desktop, target_os = "android"))]
 mod tiff_view;
 
 #[cfg(any(desktop, target_os = "android"))]

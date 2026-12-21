@@ -113,7 +113,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   threshold.value = localStorage.getItem('himotoku:threshold') || '8'
   function imageError(reason:unknown,fallback:string){
     const detail=reason instanceof Error?reason.message:reason
-    return typeof detail==='string' && (detail.startsWith('画像の展開に必要な') || detail.includes('メモリが足りません') || detail.startsWith('JPEG 2000') || detail.startsWith('この JPEG 2000'))?detail:fallback
+    return typeof detail==='string' && (detail.startsWith('画像の展開に必要な') || detail.includes('メモリが足りません') || detail.startsWith('JPEG XL') || detail.startsWith('JPEG 2000') || detail.startsWith('この JPEG 2000'))?detail:fallback
   }
   const painter = new TilePainter(draw, reason => { message.textContent = imageError(reason,'画像の一部を読み込めませんでした') })
   const events = new AbortController()

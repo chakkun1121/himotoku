@@ -170,7 +170,7 @@ class MainActivity : TauriActivity() {
             val ext = data.removePrefix("save:")
             val mime = when (ext) {
                 "j2k" -> "image/j2c"
-                "png", "webp", "jp2", "bmp" -> "image/$ext"
+                "png", "webp", "jp2", "jxl", "bmp" -> "image/$ext"
                 "jpg" -> "image/jpeg"
                 "pdf" -> "application/pdf"
                 else -> return reply("error")
@@ -370,6 +370,7 @@ class MainActivity : TauriActivity() {
                             "jp2", "jpg2" -> "image/jp2"
                             "btf", "tf8", "bigtiff" -> "image/tiff"
                             "jpe", "jfif" -> "image/jpeg"
+                            "jxl" -> "image/jxl"
                             "bmp" -> "image/bmp"
                             "j2k", "j2c", "jpc" -> "image/j2c"
                             else -> contentResolver.getType(uri) ?: throw IllegalArgumentException("Missing MIME type")
@@ -378,7 +379,7 @@ class MainActivity : TauriActivity() {
                         requireNotNull(contentResolver.openInputStream(uri)).use { input ->
                             val meta = JSONObject().put("name", name ?: "file").put("type", type)
                             meta.put("document", historyKey(uri))
-                            if (type in setOf("image/png", "image/tiff", "image/jp2", "image/j2c")) {
+                            if (type in setOf("image/png", "image/tiff", "image/jp2", "image/j2c", "image/jxl")) {
                                 val dir = File(cacheDir, "himotoku-import")
                                 dir.mkdirs()
                                 var target = File(dir, UUID.randomUUID().toString().replace("-", ""))

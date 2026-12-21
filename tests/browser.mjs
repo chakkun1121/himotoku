@@ -638,7 +638,7 @@ async function run() {
   assert.equal(await find('.quality-value').textContent(),(await find('.quality').inputValue())+'%')
   await click('.format')
   assert(await find('.quality').isVisible())
-  for(const ext of ['JP2','J2K','BMP','PNG']){
+  for(const ext of ['JP2','J2K','JXL','BMP','PNG']){
     await click('.format')
     assert.equal(await find('.format').textContent(),ext)
     assert(!await find('.quality').isVisible())
@@ -788,6 +788,7 @@ async function run() {
     })
   }
   await pickArchive('green.btf','',readFileSync('tests/fixtures/green.btf'))
+  await pickArchive('green.JXL','',readFileSync('tests/fixtures/green.jxl'))
   await pickArchive('green.JP2','',readFileSync('tests/fixtures/green.jp2'))
   await page.evaluate(()=>{
     HTMLAnchorElement.prototype.click=async function(){
@@ -795,10 +796,10 @@ async function run() {
       window.jp2Result={name:this.download,type:blob.type,bytes:Array.from(new Uint8Array(await blob.arrayBuffer()))}
     }
   })
-  for(const [ext,lossless] of [['jp2',true],['j2k',false],['bmp',true]]){
+  for(const [ext,lossless] of [['jp2',true],['j2k',false],['jxl',true],['jxl',false],['bmp',true]]){
     await click('.saving')
-    for(let i=0;i<6&&await find('.format').textContent()!==ext.toUpperCase();i++)await click('.format')
-    if(!lossless)await click('.jp2Mode')
+    for(let i=0;i<7&&await find('.format').textContent()!==ext.toUpperCase();i++)await click('.format')
+    if(ext!=='bmp' && (await find('.jp2Mode').textContent()==='可逆')!==lossless)await click('.jp2Mode')
     assert.equal(await find('.quality').isVisible(),!lossless)
     await page.evaluate(()=>{window.jp2Result=null})
     await click('.all')
@@ -807,14 +808,15 @@ async function run() {
     assert.equal(data.name,'himotoku.'+ext)
     const bytes=Buffer.from(data.bytes)
     const cod=bytes.indexOf(Buffer.from([255,82]))
-    if(ext==='bmp')assert.equal(bytes.toString('ascii',0,2),'BM')
+    if(ext==='jxl')assert.equal(data.type,'image/jxl')
+    else if(ext==='bmp')assert.equal(bytes.toString('ascii',0,2),'BM')
     else {
       assert(cod>0)
       assert.equal(bytes[cod+13],Number(lossless))
     }
-    await pickArchive('again.'+ext,data.type,bytes)
+    await pickArchive('again-'+lossless+'.'+ext,data.type,bytes)
   }
-  console.log('OK  オフラインのBigTIFF表示・JP2可逆・J2K非可逆・BMPの保存と再表示')
+  console.log('OK  オフラインのBigTIFF表示・JP2可逆・J2K非可逆・JXL両方式・BMPの保存と再表示')
   async function promptFor(selector,label) {
     await click(selector)
     await shown('.install-prompt')

@@ -27,7 +27,7 @@ pub struct Listing {
     names: Vec<String>,
 }
 
-pub(crate) const EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "webp", "gif", "tif", "tiff", "jp2", "j2k", "j2c", "jpc", "jfif", "jpe", "jpg2", "btf", "tf8", "bigtiff", "bmp"];
+pub(crate) const EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "webp", "gif", "tif", "tiff", "jxl", "jp2", "j2k", "j2c", "jpc", "jfif", "jpe", "jpg2", "btf", "tf8", "bigtiff", "bmp"];
 
 pub fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
     if let WindowEvent::DragDrop(DragDropEvent::Drop { paths, .. }) = event {

@@ -151,6 +151,21 @@ with tempfile.TemporaryDirectory() as folder, HTTPServer(("127.0.0.1", 0), IIIF)
         with Image.open(result) as im:
             assert im.size==rgba.size
             if fmt!="JPEG": assert im.convert("RGBA").tobytes()==rgba.tobytes()
+    for mode, flags in (("default",[]),("lossless",["--lossless"]),("lossy",["--lossy","--quality","55"])):
+        target = root / f"{mode}.JXL"
+        result = root / f"jxl-{mode}.png"
+        run("--edit",target,original,*flags)
+        assert json.loads(run("--info",target))[0]["format"] == "JPEG XL"
+        run("--edit",result,target)
+        with Image.open(result) as im:
+            assert im.size == rgba.size
+            assert (im.convert("RGBA").tobytes()==rgba.tobytes()) == (mode!="lossy")
+    run("--edit",root/"bad.jxl",original,"--quality","55",success=False)
+    external_jxl = Path(__file__).parent / "fixtures/green.jxl"
+    assert json.loads(run("--info",external_jxl))[0]["width"] == 64
+    (root/"second.jxl").write_bytes(external_jxl.read_bytes())
+    run("--concat",root/"pair.jxl",external_jxl,root/"second.jxl")
+    assert json.loads(run("--info",root/"pair.jxl"))[0]["width"] == 128
     for ext in ("jp2", "j2k"):
         for lossless in (True, False):
             target = root / f"{ext}-{lossless}.{ext}"

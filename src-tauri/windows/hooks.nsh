@@ -32,6 +32,7 @@
   !insertmacro ImageType ${ACTION} gif
   !insertmacro ImageType ${ACTION} tif
   !insertmacro ImageType ${ACTION} tiff
+  !insertmacro ImageType ${ACTION} jxl
   !insertmacro ImageType ${ACTION} jp2
   !insertmacro ImageType ${ACTION} jfif
   !insertmacro ImageType ${ACTION} jpe

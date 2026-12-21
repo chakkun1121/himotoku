@@ -18,6 +18,10 @@ pub fn info(paths: Vec<PathBuf>) -> Result<()> {
         let reader = crate::raster::reader(&path)?;
         let format = reader.format().map(|f| format!("{f:?}"));
         let (format, (width, height)) = if format.is_none()
+            && let Some(size) = crate::jxl::size(&path)?
+        {
+            (Some("JPEG XL".to_owned()), size)
+        } else if format.is_none()
             && let Some(size) = crate::jp2::size(&path)?
         {
             (Some("JPEG 2000".to_owned()), size)
@@ -239,7 +243,7 @@ fn write(
         return super::print::save(file, e, opts, src);
     }
     let budget = Memory::current().budget(0) as u64;
-    let quality = if matches!(format, "jp2" | "j2k") && opts.lossless.unwrap_or(true) {
+    let quality = if matches!(format, "jp2" | "j2k" | "jxl") && opts.lossless.unwrap_or(true) {
         0
     } else {
         opts.quality.unwrap_or(95)
@@ -250,6 +254,7 @@ fn write(
         })?);
     }
     if format != "png" {
+        if format == "jxl" { crate::jxl::check_save(e.w,e.h)?; }
         if format == "webp" && e.w.max(e.h) > 16383 {
             return Err("WebP は一辺16383画素以内です".into());
         }

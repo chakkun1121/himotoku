@@ -16,7 +16,7 @@ foreach ($folder in 'DesktopDirectory','Programs') {
   }
 }
 $hkcu = [Microsoft.Win32.Registry]::CurrentUser
-foreach ($ext in 'jpg','jpeg','png','webp','gif','tif','tiff','jp2','j2k','j2c','jpc','jfif','jpe','jpg2','btf','tf8','bigtiff','bmp') {
+foreach ($ext in 'jpg','jpeg','png','webp','gif','tif','tiff','jxl','jp2','j2k','j2c','jpc','jfif','jpe','jpg2','btf','tf8','bigtiff','bmp') {
   $key = $hkcu.OpenSubKey("Software\Classes\.$ext\OpenWithProgids")
   $present = $null -ne $key -and $key.GetValueNames() -contains "$Product.Image"
   if ($present -eq [bool]$Removed) { throw "Unexpected OpenWithProgids for .$ext" }

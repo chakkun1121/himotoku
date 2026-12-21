@@ -37,12 +37,13 @@
 
 ## 端末による機能の違い
 
-JPEG（JFIF を含む）・JPEG 2000・PNG・WebP・GIF・BMP・TIFF（BigTIFF を含む） の閲覧、IIIF、履歴、画像情報の表示と検索、長さ測定、範囲選択と書き出しは各版で使えます。デスクトップ版は Linux・Windows・macOS 共通です。iPhone・iPad では Web 版と、利用者による署名が必要な試験用 IPA を用意しています。
+JPEG（JFIF を含む）・JPEG 2000・JPEG XL・PNG・WebP・GIF・BMP・TIFF（BigTIFF を含む） の閲覧、IIIF、履歴、画像情報の表示と検索、長さ測定、範囲選択と書き出しは各版で使えます。デスクトップ版は Linux・Windows・macOS 共通です。iPhone・iPad では Web 版と、利用者による署名が必要な試験用 IPA を用意しています。
 
 | 機能 | デスクトップ版 | Android 版 | Web 版・PWA |
 | --- | --- | --- | --- |
 | 画像送り | 同じフォルダー内、または選択した画像 | 選択・共有した画像 | 選択した画像 |
 | ローカル画像のメタデータ | [ExifTool](docs/INSTALL.md#メタデータの読み取り) があれば連携、なければ内蔵解析 | 内蔵解析 | 内蔵解析 |
+| [JPEG XL の可逆・非可逆保存](docs/USAGE.md#jpeg-xl) | 対応 | 対応 | 対応 |
 | [JPEG 2000 の可逆・非可逆保存](docs/USAGE.md#jpeg-2000) | 対応 | 対応 | 対応 |
 | BMP 保存 | 対応 | 対応 | 対応 |
 | TIFF・BigTIFF 保存・自動余白除去 | 対応 | 非対応 | 非対応 |

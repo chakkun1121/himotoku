@@ -22,9 +22,9 @@ himotoku --auto-trim 出力 画像     傾きと余白を自動補正
 himotoku --detect-trim 画像        補正候補を JSON で確認
 himotoku --info 画像 ...           画像情報とメタデータを JSON で表示
 himotoku --measure X,Y,X2,Y2 画像 [--px-per-cm 数値]   距離を JSON で表示
-保存形式は png、jpg、webp、bmp、tiff、btf、jp2、j2k、pdf。設定は出力名の後に指定します。
+保存形式は png、jpg、webp、bmp、tiff、btf、jp2、j2k、jxl、pdf。設定は出力名の後に指定します。
   --auto-trim | --rotate 度 | --level X,Y,X2,Y2
-  --lossless | --lossy [--quality 1～100]   JPEG 2000 は既定で可逆
+  --lossless | --lossy [--quality 1～100]   JPEG 2000・JPEG XL は既定で可逆
   --crop X,Y,幅,高さ   --ratio 横:縦   --quality 1～100 (JPEG/WebP)
   --calibrate X,Y,X2,Y2   この二点を１㎝とする（測定用）
   --auto-pair 区間   --concat で指定した区間だけ自動補正
@@ -169,17 +169,17 @@ fn run(command: &str, mut args: Vec<OsString>, index: usize) -> Result<()> {
         "bmp" => "bmp",
         "tif" => "tiff",
         "j2c" | "jpc" => "j2k",
-        "png" | "webp" | "jpg" | "tiff" | "jp2" | "j2k" | "pdf" => &ext,
+        "png" | "webp" | "jpg" | "tiff" | "jp2" | "j2k" | "jxl" | "pdf" => &ext,
         _ => return Err("未対応の保存形式です".into()),
     };
-    if matches!(format, "jp2" | "j2k") {
+    if matches!(format, "jp2" | "j2k" | "jxl") {
         if opts.lossless.unwrap_or(true) && opts.quality.is_some() {
-            return Err("JPEG 2000 の品質指定には --lossy が必要です".into());
+            return Err("JPEG 2000・JPEG XL の品質指定には --lossy が必要です".into());
         }
     } else if opts.lossless.is_some() {
-        return Err("--lossless と --lossy は JPEG 2000 専用です".into());
+        return Err("--lossless と --lossy は JPEG 2000・JPEG XL 専用です".into());
     } else if opts.quality.is_some() && !matches!(format, "jpg" | "webp") {
-        return Err("品質は JPEG・WebP・非可逆の JPEG 2000 で指定できます".into());
+        return Err("品質は JPEG・WebP・非可逆の JPEG 2000・JPEG XL で指定できます".into());
     }
     if format != "pdf"
         && (opts.paper.is_some()
@@ -263,7 +263,7 @@ fn join(paths: &[PathBuf], correct: bool, opts: &Options) -> Result<Surface> {
             use image::ImageDecoder;
             let reader = raster::reader(path)?;
             if reader.format().is_none()
-                && let Some((w, h)) = crate::jp2::size(path)?
+                && let Some((w, h)) = crate::jxl::size(path)?.or(crate::jp2::size(path)?)
             {
                 (w, h, (0, 0))
             } else {

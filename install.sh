@@ -63,7 +63,7 @@ Exec="$exe" %f
 Icon=himotoku
 Terminal=false
 Categories=Graphics;Viewer;
-MimeType=image/jpeg;image/png;image/webp;image/gif;image/tiff;image/jp2;image/j2c;image/x-jp2-codestream;image/bmp;
+MimeType=image/jpeg;image/png;image/webp;image/gif;image/tiff;image/jxl;image/jp2;image/j2c;image/x-jp2-codestream;image/bmp;
 StartupWMClass=Himotoku
 DESKTOP
   dest="$prefix/lib/himotoku"

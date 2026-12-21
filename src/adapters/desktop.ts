@@ -139,7 +139,7 @@ export async function nativeRaster(source:Source,adapter:Pick<BackendAdapter,"pr
       const hashing=invoke<string|null>("image_digest",{source}).catch(()=>null)
       // PNG scan caches need the fingerprint before decoding. Seekable images
       // can start painting the visible portion while the full file is hashed.
-      if(/\.(jp2|jpg2|jpc|j2k|j2c|tiff?|btf|tf8|bigtiff)$/i.test(name)){
+      if(/\.(jxl|jp2|jpg2|jpc|j2k|j2c|tiff?|btf|tf8|bigtiff)$/i.test(name)){
         const [width,height]=await invoke<[number,number]>('dimensions',{source,progress,preview})
         const result=raster(source,width,height)
         result.onDemand=true

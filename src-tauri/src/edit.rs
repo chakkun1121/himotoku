@@ -59,7 +59,7 @@ pub async fn sizes(
             let path = gallery::path(&gallery, s.id, s.index)?;
             let reader = raster::reader(&path)?;
             if reader.format().is_none()
-                && let Some(size) = crate::jp2::size(&path)?
+                && let Some(size) = crate::jxl::size(&path)?.or(crate::jp2::size(&path)?)
             {
                 return Ok(size);
             }
@@ -278,6 +278,7 @@ pub(crate) fn encode(
                 .map_err(|e| format!("{e:?}"))?;
             out.write_all(&encoded).map_err(|e| e.to_string())?;
         }
+        "jxl" => out.write_all(&crate::jxl::encode(image, quality)?).map_err(|e| e.to_string())?,
         "bmp" => image
             .write_to(&mut out, ImageFormat::Bmp)
             .map_err(|e| e.to_string())?,
@@ -329,12 +330,13 @@ pub async fn export_scene(
     {
         return Err("切り出し範囲が不正です".into());
     }
+    if format == "jxl" { crate::jxl::check_save(edit.w,edit.h)?; }
     if format == "webp" && edit.w.max(edit.h) > 16383 {
         return Err("ＷｅｂＰの一辺は１６３８３画素までです".into());
     }
     if !matches!(
         format.as_str(),
-        "png" | "jpg" | "webp" | "tiff" | "btf" | "bmp" | "jp2" | "j2k"
+        "png" | "jpg" | "webp" | "tiff" | "btf" | "bmp" | "jxl" | "jp2" | "j2k"
     ) {
         return Err("形式が不正です".into());
     }

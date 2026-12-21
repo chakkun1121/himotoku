@@ -14,7 +14,7 @@
     "method": "POST",
     "enctype": "multipart/form-data",
     "params": {
-      "files": [{ "name": "images", "accept": ["image/jpeg", "image/png", "image/webp", "image/gif", "image/tiff", "image/jp2", "image/j2c", "image/bmp"] }]
+      "files": [{ "name": "images", "accept": ["image/jpeg", "image/png", "image/webp", "image/gif", "image/tiff", "image/jp2", "image/j2c", "image/jxl", "image/bmp"] }]
     }
   },
   "launch_handler": { "client_mode": "focus-existing" },
@@ -30,6 +30,7 @@
         "image/tiff": [".tif", ".tiff", ".btf", ".tf8", ".bigtiff"],
         "image/jp2": [".jp2", ".jpg2"],
         "image/j2c": [".j2k", ".j2c", ".jpc"],
+        "image/jxl": [".jxl"],
         "image/bmp": [".bmp"]
       }
     }
