@@ -1,0 +1,17 @@
+[package]
+name = "himotoku-jp2"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+openjpeg-sys = {version = "=1.0.12", default-features = false}
+
+[profile.release]
+opt-level = "s"
+strip = true
+lto = true
+panic = "abort"

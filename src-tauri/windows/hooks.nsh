@@ -32,6 +32,17 @@
   !insertmacro ImageType ${ACTION} gif
   !insertmacro ImageType ${ACTION} tif
   !insertmacro ImageType ${ACTION} tiff
+  !insertmacro ImageType ${ACTION} jp2
+  !insertmacro ImageType ${ACTION} jfif
+  !insertmacro ImageType ${ACTION} jpe
+  !insertmacro ImageType ${ACTION} jpg2
+  !insertmacro ImageType ${ACTION} btf
+  !insertmacro ImageType ${ACTION} tf8
+  !insertmacro ImageType ${ACTION} bigtiff
+  !insertmacro ImageType ${ACTION} bmp
+  !insertmacro ImageType ${ACTION} j2k
+  !insertmacro ImageType ${ACTION} j2c
+  !insertmacro ImageType ${ACTION} jpc
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL

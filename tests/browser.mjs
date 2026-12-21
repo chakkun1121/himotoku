@@ -632,8 +632,11 @@ async function run() {
   assert.equal(await find('.quality-value').textContent(),(await find('.quality').inputValue())+'%')
   await click('.format')
   assert(await find('.quality').isVisible())
-  await click('.format')
-  assert(!await find('.quality').isVisible())
+  for(const ext of ['JP2','J2K','BMP','PNG']){
+    await click('.format')
+    assert.equal(await find('.format').textContent(),ext)
+    assert(!await find('.quality').isVisible())
+  }
   await click('.backEdit')
   assert(await find('.cut').isEnabled())
   assert(!await find('.saveEdit').isVisible())
@@ -763,6 +766,45 @@ async function run() {
     const c=document.querySelector('canvas')
     return c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data[1]===180
   })
+  async function pickArchive(name,mimeType,buffer){
+    await click('nav .open')
+    const picking=page.waitForEvent('filechooser')
+    await click('.local-file')
+    await (await picking).setFiles({name,mimeType,buffer})
+    await page.waitForFunction(name=>document.title.includes(name),name)
+    await page.waitForFunction(()=>{
+      const c=document.querySelector('canvas')
+      return Math.abs(c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data[1]-180)<5
+    })
+  }
+  await pickArchive('green.btf','',readFileSync('tests/fixtures/green.btf'))
+  await pickArchive('green.JP2','',readFileSync('tests/fixtures/green.jp2'))
+  await page.evaluate(()=>{
+    HTMLAnchorElement.prototype.click=async function(){
+      const blob=await (await fetch(this.href)).blob()
+      window.jp2Result={name:this.download,type:blob.type,bytes:Array.from(new Uint8Array(await blob.arrayBuffer()))}
+    }
+  })
+  for(const [ext,lossless] of [['jp2',true],['j2k',false],['bmp',true]]){
+    await click('.saving')
+    for(let i=0;i<6&&await find('.format').textContent()!==ext.toUpperCase();i++)await click('.format')
+    if(!lossless)await click('.jp2Mode')
+    assert.equal(await find('.quality').isVisible(),!lossless)
+    await page.evaluate(()=>{window.jp2Result=null})
+    await click('.all')
+    await page.waitForFunction(()=>!!window.jp2Result)
+    const data=await page.evaluate(()=>window.jp2Result)
+    assert.equal(data.name,'himotoku.'+ext)
+    const bytes=Buffer.from(data.bytes)
+    const cod=bytes.indexOf(Buffer.from([255,82]))
+    if(ext==='bmp')assert.equal(bytes.toString('ascii',0,2),'BM')
+    else {
+      assert(cod>0)
+      assert.equal(bytes[cod+13],Number(lossless))
+    }
+    await pickArchive('again.'+ext,data.type,bytes)
+  }
+  console.log('OK  オフラインのBigTIFF表示・JP2可逆・J2K非可逆・BMPの保存と再表示')
   async function promptFor(selector,label) {
     await click(selector)
     await shown('.install-prompt')

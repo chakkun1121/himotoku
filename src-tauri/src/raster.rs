@@ -203,6 +203,17 @@ pub fn reader(path: &Path) -> Result<ImageReader<std::io::BufReader<std::fs::Fil
     let mut reader = ImageReader::open(path)
         .and_then(|r| r.with_guessed_format())
         .map_err(|e| e.to_string())?;
+    if reader.format().is_none() {
+        use std::io::BufRead;
+        let mut input = reader.into_inner();
+        let header = input.fill_buf().map_err(|e| e.to_string())?;
+        // BigTIFF has a distinct magic number and Android imports have no extension.
+        let big = header.starts_with(b"II+\0") || header.starts_with(b"MM\0+");
+        reader = ImageReader::new(input);
+        if big {
+            reader.set_format(image::ImageFormat::Tiff);
+        }
+    }
     reader.limits(Limits::no_limits());
     Ok(reader)
 }
@@ -377,6 +388,9 @@ fn scanlines(
 
 pub fn decode(path: &Path, progress: Option<&Progress>) -> Result<Pixels, String> {
     let format = reader(path)?.format();
+    if format.is_none() && let Some(img) = crate::jp2::decode(path)? {
+        return Ok(Pixels::Memory(img));
+    }
     if format == Some(image::ImageFormat::Tiff) {
         if let Some(data) = TiffView::open(path)? {
             return Ok(Pixels::Tiff {

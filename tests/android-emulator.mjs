@@ -298,6 +298,18 @@ async function test() {
   await wait(()=>evaluate("document.querySelector('nav').hidden"))
   console.log('PASS: Android desktop maximize, forced restore, WebView continuity and touch')
   if(await evaluate("!!document.querySelector('.desktop-tools')")){
+    if(process.env.HIMOTOKU_TEST_JP2){
+      const name='himotoku-'+Date.now()+'.jp2'
+      adb('push',fileURLToPath(new URL('./fixtures/green.jp2',import.meta.url)),'/sdcard/Download/'+name)
+      const base='content://media/external/file'
+      const id=await wait(()=>adb('shell','content','query','--uri',base,'--projection','_id','--where',`"_display_name='${name}'"`).toString().match(/_id=(\d+)/)?.[1])
+      try{
+        adb('shell','am','start','-a','android.intent.action.VIEW','-t','image/jp2','-d',base+'/'+id,'--grant-read-uri-permission','-p',app)
+        await wait(()=>evaluate(`document.title.includes('${name}')`))
+        await wait(()=>evaluate(`(()=>{const c=document.querySelector('canvas');return c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data[1]===180})()`))
+        console.log('PASS: Android JP2 intent and decoded pixels')
+      } finally {adb('shell','content','delete','--uri',base+'/'+id)}
+    }
     const name='himotoku-'+Date.now()+'.tif'
     const path='/sdcard/Download/'+name
     adb('push',fileURLToPath(new URL('./fixtures/green.tif',import.meta.url)),path)

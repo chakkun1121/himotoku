@@ -258,7 +258,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     el('trim').hidden = backend.trim ? !(image.source || image.layers?.[0].image.source) : !!image.remote
     el('full').hidden = !image.remote
     el('saving').hidden = false
-    if (!image.source && !image.layers?.[0].image.source && format==='tiff') {
+    if (!image.source && !image.layers?.[0].image.source && (format==='tiff'||format==='btf')) {
       format='png'
       syncFormat()
     }
@@ -492,7 +492,10 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     const done=await backend.download('pdf',pdf)
     progress(done?'保存しました':'')
   })
-  const formats: Format[] = ['png','webp','jpg','tiff']
+  let reversible=true
+  const jpeg2000=()=>format==='jp2'||format==='j2k'
+  const formats: Format[] = ['png','webp','jpg','tiff','jp2','j2k','bmp','btf']
+  bind('jp2Mode',()=>{reversible=!reversible;syncFormat()})
   function syncQuality(){
     const value=input('quality').value+'%'
     el('quality-value').textContent=value
@@ -500,24 +503,37 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
   }
   input('quality').oninput=syncQuality
   function syncFormat(){
-    el('quality-control').hidden=format!=='jpg'&&format!=='webp'
-    el('format').querySelector('span')!.textContent = format.toUpperCase()
+    el('jp2Mode').hidden=!jpeg2000()
+    el('jp2Mode').querySelector('span')!.textContent=reversible?'可逆':'非可逆'
+    el('quality-control').hidden=format!=='jpg'&&format!=='webp'&&(!jpeg2000()||reversible)
+    el('format').querySelector('span')!.textContent = format==='btf'?'BigTIFF':format.toUpperCase()
     syncQuality()
   }
   syncFormat()
   bind('format', () => {
     const native=image.source||image.layers?.[0].image.source
-    format = formats[(formats.indexOf(format)+1)%(native?4:3)]
+    const choices=native?formats:formats.filter(f=>f!=='tiff'&&f!=='btf')
+    format = choices[(choices.indexOf(format)+1)%choices.length]
     syncFormat()
   })
   async function save(area: Edit) {
     const id = version
     if (!before) close()
     message.textContent = '保存中'
-    const quality=read('quality')
+    const quality=jpeg2000()&&reversible?0:read('quality')
     let done: boolean
     if(backend.save && (image.source || image.layers?.[0].image.source)) {
       done=await backend.save(image,area,format,quality)
+    } else if(jpeg2000()){
+      const raw=format==='j2k',ext=format
+      const {checkJP2,encodeJP2}=await import('../jp2')
+      checkJP2(area.w,area.h)
+      const canvas=await region(image,area,{x:0,y:0,w:area.w,h:area.h},area.w,area.h)
+      const bytes=await encodeJP2(canvas,quality,raw)
+      done=await backend.download(ext,(async function*(){yield bytes})())
+    } else if(format==='bmp'){
+      const {fullBMP}=await import('./bmp')
+      done=await backend.download('bmp',fullBMP(image,area,progress))
     } else if(format==='png') done=await backend.download('png',fullPNG(image,area,progress))
     else {
       const canvas=await region(image,area,{x:0,y:0,w:area.w,h:area.h},area.w,area.h)

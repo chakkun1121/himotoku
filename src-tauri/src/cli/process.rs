@@ -17,7 +17,13 @@ pub fn info(paths: Vec<PathBuf>) -> Result<()> {
         let path = path.canonicalize()?;
         let reader = crate::raster::reader(&path)?;
         let format = reader.format().map(|f| format!("{f:?}"));
-        let (width, height) = reader.into_dimensions()?;
+        let (format, (width, height)) = if format.is_none()
+            && let Some(size) = crate::jp2::size(&path)?
+        {
+            (Some("JPEG 2000".to_owned()), size)
+        } else {
+            (format, reader.into_dimensions()?)
+        };
         let tags = crate::metadata::extract(&path)?;
         if i != 0 {
             writeln!(out, ",")?
@@ -233,17 +239,31 @@ fn write(
         return super::print::save(file, e, opts, src);
     }
     let budget = Memory::current().budget(0) as u64;
+    if format == "btf" {
+        return Ok(edit::big_tiff(file, e, |rect| Ok(render(rect)))?);
+    }
     if format != "png" {
         if format == "webp" && e.w.max(e.h) > 16383 {
             return Err("WebP は一辺16383画素以内です".into());
         }
-        if u64::from(e.w) * u64::from(e.h) > budget / 12 {
+        if u64::from(e.w) * u64::from(e.h)
+            > budget
+                / if matches!(format, "jp2" | "j2k") {
+                    52
+                } else {
+                    12
+                }
+        {
             return Err("メモリ不足です。PNG を指定してください".into());
         }
         return Ok(edit::encode(
             DynamicImage::ImageRgba8(render(e)),
             format,
-            opts.quality.unwrap_or(95),
+            if matches!(format, "jp2" | "j2k") && opts.lossless.unwrap_or(true) {
+                0
+            } else {
+                opts.quality.unwrap_or(95)
+            },
             file.try_clone()?,
         )?);
     }

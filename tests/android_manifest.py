@@ -38,5 +38,5 @@ with tempfile.TemporaryDirectory() as directory:
         assert {'uiMode','screenSize','screenLayout','density'} <= set(activity.get(ns+'configChanges').split('|'))
         assert len(activity.findall('intent-filter')) == 3
         for intent in activity.findall('intent-filter'):
-            assert 'image/tiff' in {data.get(ns+'mimeType') for data in intent.findall('data')}
+            assert {'image/tiff','image/jp2','image/j2c','image/bmp'} <= {data.get(ns+'mimeType') for data in intent.findall('data')}
         assert '__MIME_TYPES__' not in (src / 'MainActivity.kt').read_text()

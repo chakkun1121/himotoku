@@ -34,10 +34,13 @@
     "shortDescription": "絵巻物ビューワー",
     "linux": { "deb": { "recommends": ["libimage-exiftool-perl"], "desktopTemplate": "himotoku.desktop" } },
     "fileAssociations": [
-      { "ext": ["jpg", "jpeg"], "mimeType": "image/jpeg", "role": "Viewer" },
+      { "ext": ["jpg", "jpeg", "jpe", "jfif"], "mimeType": "image/jpeg", "role": "Viewer" },
       { "ext": ["png"], "mimeType": "image/png", "role": "Viewer" },
       { "ext": ["webp"], "mimeType": "image/webp", "role": "Viewer" },
-      { "ext": ["tif", "tiff"], "mimeType": "image/tiff", "role": "Viewer" },
+      { "ext": ["tif", "tiff", "btf", "tf8", "bigtiff"], "mimeType": "image/tiff", "role": "Viewer" },
+      { "ext": ["jp2", "jpg2"], "mimeType": "image/jp2", "role": "Viewer" },
+      { "ext": ["j2k", "j2c", "jpc"], "mimeType": "image/j2c", "role": "Viewer" },
+      { "ext": ["bmp"], "mimeType": "image/bmp", "role": "Viewer" },
       { "ext": ["gif"], "mimeType": "image/gif", "role": "Viewer" }
     ],
     "icon": [

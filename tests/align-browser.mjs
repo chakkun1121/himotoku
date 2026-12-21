@@ -76,13 +76,19 @@ export async function testAlignment(page) {
     await page.waitForFunction(()=>!document.querySelector('.prev').disabled)
     await page.keyboard.press('Control+s')
     await page.locator('.saving-panel').waitFor({state:'visible'})
-    for(const [format,quality] of [['PNG',false],['WEBP',true],['JPG',true],['TIFF',false]]){
+    for(const [format,quality] of [['PNG',false],['WEBP',true],['JPG',true],['TIFF',false],['JP2',false],['J2K',false],['BMP',false],['BigTIFF',false]]){
       assert.equal(await page.locator('.format').textContent(),format)
       assert.equal(await page.locator('.quality').isVisible(),quality)
+      if(format==='JP2'||format==='J2K'){
+        assert.equal(await page.locator('.jp2Mode').textContent(),'可逆')
+        await click('.jp2Mode')
+        assert(await page.locator('.quality').isVisible())
+        await click('.jp2Mode')
+      }
       await click('.format')
     }
     await page.keyboard.press('Escape')
-    console.log('OK  デスクトップ版のPNG・TIFFは品質設定なし、WebP・JPEGのみ調整可')
+    console.log('OK  デスクトップ版のPNG・TIFFは品質設定なし、JPEG 2000 は非可逆のときだけ品質を表示')
     await click('.imageInfo')
     await page.waitForFunction(()=>document.querySelector('.image-details').textContent.includes('/画像/1.jpg'))
     await page.waitForFunction(()=>document.querySelector('.tag-list').textContent.includes('Tag1199'))

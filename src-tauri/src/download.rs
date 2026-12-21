@@ -14,7 +14,7 @@ pub async fn begin_download(
     state: State<'_, Download>,
     ext: String,
 ) -> Result<bool, String> {
-    if !matches!(ext.as_str(), "png" | "pdf" | "jpg" | "webp") {
+    if !matches!(ext.as_str(), "png" | "pdf" | "jpg" | "webp" | "jp2" | "j2k" | "bmp") {
         return Err("形式が不正です".into());
     }
     let Some(chosen) = window

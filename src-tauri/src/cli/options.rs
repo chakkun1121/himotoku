@@ -11,6 +11,7 @@ pub(super) struct Options {
     pub crop: Option<[u32; 4]>,
     pub ratio: Option<[u32; 2]>,
     pub angle: Option<f64>,
+    pub lossless: Option<bool>,
     pub quality: Option<u8>,
     pub measure: Option<[f64; 4]>,
     pub pixels_per_cm: Option<f64>,
@@ -59,6 +60,12 @@ impl Options {
             }
             if opts.detect && !matches!(flag.as_ref(), "--crop" | "--ratio") {
                 return Err("候補の確認では範囲と比率だけが指定できます".into());
+            }
+            if matches!(flag.as_ref(), "--lossless" | "--lossy") {
+                if opts.lossless.replace(flag == "--lossless").is_some() {
+                    return Err("圧縮方式を一つだけ指定してください".into());
+                }
+                continue;
             }
             if flag == "--auto-trim" || flag == "--trim" {
                 opts.trim = true;

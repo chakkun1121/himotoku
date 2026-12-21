@@ -22,8 +22,9 @@ himotoku --auto-trim 出力 画像     傾きと余白を自動補正
 himotoku --detect-trim 画像        補正候補を JSON で確認
 himotoku --info 画像 ...           画像情報とメタデータを JSON で表示
 himotoku --measure X,Y,X2,Y2 画像 [--px-per-cm 数値]   距離を JSON で表示
-保存形式は png、jpg、webp、tiff、pdf。設定は出力名の後に指定します。
+保存形式は png、jpg、webp、bmp、tiff、btf、jp2、j2k、pdf。設定は出力名の後に指定します。
   --auto-trim | --rotate 度 | --level X,Y,X2,Y2
+  --lossless | --lossy [--quality 1～100]   JPEG 2000 は既定で可逆
   --crop X,Y,幅,高さ   --ratio 横:縦   --quality 1～100 (JPEG/WebP)
   --calibrate X,Y,X2,Y2   この二点を１㎝とする（測定用）
   --auto-pair 区間   --concat で指定した区間だけ自動補正
@@ -162,13 +163,23 @@ fn run(command: &str, mut args: Vec<OsString>, index: usize) -> Result<()> {
         .unwrap_or_default()
         .to_ascii_lowercase();
     let format = match ext.as_str() {
-        "jpeg" => "jpg",
+        "jpeg" | "jpe" | "jfif" => "jpg",
+        "jpg2" => "jp2",
+        "bigtiff" | "tf8" | "btf" => "btf",
+        "bmp" => "bmp",
         "tif" => "tiff",
-        "png" | "webp" | "jpg" | "tiff" | "pdf" => &ext,
+        "j2c" | "jpc" => "j2k",
+        "png" | "webp" | "jpg" | "tiff" | "jp2" | "j2k" | "pdf" => &ext,
         _ => return Err("未対応の保存形式です".into()),
     };
-    if opts.quality.is_some() && !matches!(format, "jpg" | "webp") {
-        return Err("品質はJPEG・WebP専用です".into());
+    if matches!(format, "jp2" | "j2k") {
+        if opts.lossless.unwrap_or(true) && opts.quality.is_some() {
+            return Err("JPEG 2000 の品質指定には --lossy が必要です".into());
+        }
+    } else if opts.lossless.is_some() {
+        return Err("--lossless と --lossy は JPEG 2000 専用です".into());
+    } else if opts.quality.is_some() && !matches!(format, "jpg" | "webp") {
+        return Err("品質は JPEG・WebP・非可逆の JPEG 2000 で指定できます".into());
     }
     if format != "pdf"
         && (opts.paper.is_some()
@@ -250,12 +261,19 @@ fn join(paths: &[PathBuf], correct: bool, opts: &Options) -> Result<Surface> {
             )
         } else {
             use image::ImageDecoder;
-            let mut decoder = raster::reader(path)?.into_decoder()?;
-            let (w, h) = decoder.dimensions();
-            if decoder.orientation().is_ok_and(|o| o.to_exif() >= 5) {
-                (h, w, (0, 0))
-            } else {
+            let reader = raster::reader(path)?;
+            if reader.format().is_none()
+                && let Some((w, h)) = crate::jp2::size(path)?
+            {
                 (w, h, (0, 0))
+            } else {
+                let mut decoder = reader.into_decoder()?;
+                let (w, h) = decoder.dimensions();
+                if decoder.orientation().is_ok_and(|o| o.to_exif() >= 5) {
+                    (h, w, (0, 0))
+                } else {
+                    (w, h, (0, 0))
+                }
             }
         };
         if i == 0 {

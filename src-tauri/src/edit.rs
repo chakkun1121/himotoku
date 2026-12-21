@@ -58,6 +58,11 @@ pub async fn sizes(
         .map(|s| {
             let path = gallery::path(&gallery, s.id, s.index)?;
             let reader = raster::reader(&path)?;
+            if reader.format().is_none()
+                && let Some(size) = crate::jp2::size(&path)?
+            {
+                return Ok(size);
+            }
             if reader.format() == Some(ImageFormat::Jpeg) {
                 return jpeg_size(reader.into_inner());
             }
@@ -191,6 +196,31 @@ pub(crate) fn strip(src: &crate::raster::View, w: u32, h: u32, y: u32, rows: u32
     dst
 }
 
+// Keep BigTIFF export bounded even when the output exceeds 4 GiB.
+pub(crate) fn big_tiff(
+    file: &mut std::fs::File,
+    area: Edit,
+    mut render: impl FnMut(Edit) -> Result<RgbaImage, String>,
+) -> Result<(), String> {
+    use std::io::Write;
+    let budget = crate::memory::Memory::current().budget(0);
+    if area.w as usize > budget / 8 {
+        return Err("BigTIFF の１行が大きすぎます".into());
+    }
+    let rows = ((budget / 8).min(1 << 20) / area.w as usize).clamp(1, 256) as u32;
+    let mut out = BufWriter::new(file);
+    let err = |e: tiff::TiffError| e.to_string();
+    let mut t = tiff::encoder::TiffEncoder::new_big(&mut out).map_err(err)?;
+    let mut image = t.new_image::<tiff::encoder::colortype::RGBA8>(area.w, area.h).map_err(err)?;
+    image.rows_per_strip(rows).map_err(err)?;
+    for y in (0..area.h).step_by(rows as usize) {
+        let pixels = render(Edit { y: area.y + y, h: rows.min(area.h - y), ..area })?;
+        image.write_strip(pixels.as_raw()).map_err(err)?;
+    }
+    image.finish().map_err(err)?;
+    out.flush().map_err(|e| e.to_string())
+}
+
 pub(crate) fn encode(
     image: DynamicImage,
     format: &str,
@@ -200,6 +230,18 @@ pub(crate) fn encode(
     use std::io::Write;
     let mut out = BufWriter::new(file);
     match format {
+        "jp2" | "j2k" => {
+            let rgba = image.into_rgba8();
+            let data = himotoku_jp2::encode(
+                &rgba,
+                rgba.width(),
+                rgba.height(),
+                (quality != 0).then_some(quality),
+                format == "j2k",
+                crate::jp2::budget(),
+            )?;
+            out.write_all(&data).map_err(|e| e.to_string())?;
+        }
         "jpg" => image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, quality)
             .encode_image(&image.into_rgb8())
             .map_err(|e| e.to_string())?,
@@ -210,6 +252,7 @@ pub(crate) fn encode(
                 .map_err(|e| format!("{e:?}"))?;
             out.write_all(&encoded).map_err(|e| e.to_string())?;
         }
+        "bmp" => image.write_to(&mut out, ImageFormat::Bmp).map_err(|e| e.to_string())?,
         "png" | "tiff" => image
             .write_to(
                 &mut out,
@@ -261,8 +304,16 @@ pub async fn export_scene(
     if format == "webp" && edit.w.max(edit.h) > 16383 {
         return Err("ＷｅｂＰの一辺は１６３８３画素までです".into());
     }
-    if !matches!(format.as_str(), "png" | "jpg" | "webp" | "tiff") {
+    if !matches!(
+        format.as_str(),
+        "png" | "jpg" | "webp" | "tiff" | "btf" | "bmp" | "jp2" | "j2k"
+    ) {
         return Err("形式が不正です".into());
+    }
+    if matches!(format.as_str(), "jp2" | "j2k")
+        && u64::from(edit.w) * u64::from(edit.h) > crate::jp2::budget() as u64 / 52
+    {
+        return Err("JPEG 2000 の保存に必要なメモリが足りません".into());
     }
     let Some(file) = window
         .dialog()
@@ -279,32 +330,45 @@ pub async fn export_scene(
     if path.extension().is_none() {
         path.set_extension(&format);
     }
-    let mut buf = Vec::new();
-    let bytes = (edit.w as usize)
-        .checked_mul(edit.h as usize)
-        .and_then(|n| n.checked_mul(4))
-        .ok_or("画像が大きすぎます")?;
-    buf.try_reserve_exact(bytes).map_err(|_| "メモリ不足です")?;
-    buf.resize(bytes, 0);
-    let mut pixels = RgbaImage::from_raw(edit.w, edit.h, buf).ok_or("メモリ不足です")?;
-    for layer in layers {
-        if edit.angle == 0.
-            && (i64::from(layer.x) >= edit.x + i64::from(edit.w)
-                || i64::from(layer.x.saturating_add(layer.w)) <= edit.x)
-        {
-            continue;
+    let render = |edit: Edit| -> Result<RgbaImage, String> {
+        let mut buf = Vec::new();
+        let bytes = (edit.w as usize)
+            .checked_mul(edit.h as usize)
+            .and_then(|n| n.checked_mul(4))
+            .ok_or("画像が大きすぎます")?;
+        buf.try_reserve_exact(bytes).map_err(|_| "メモリ不足です")?;
+        buf.resize(bytes, 0);
+        let mut pixels = RgbaImage::from_raw(edit.w, edit.h, buf).ok_or("メモリ不足です")?;
+        for layer in &layers {
+            if edit.angle == 0.
+                && (i64::from(layer.x) >= edit.x + i64::from(edit.w)
+                    || i64::from(layer.x.saturating_add(layer.w)) <= edit.x)
+            {
+                continue;
+            }
+            let src = cache.load(&gallery, layer.source)?;
+            src.read(|view| {
+                paint_layer(
+                    &mut pixels,
+                    view,
+                    layer,
+                    edit,
+                    (width as f64 / 2., height as f64 / 2.),
+                )
+            })?;
         }
-        let src = cache.load(&gallery, layer.source)?;
-        src.read(|view| {
-            paint_layer(
-                &mut pixels,
-                view,
-                &layer,
-                edit,
-                (width as f64 / 2., height as f64 / 2.),
-            )
-        })?;
+        Ok(pixels)
+    };
+    if format == "btf" {
+        let mut file = std::fs::File::create_new(&path).map_err(|_| "別のファイル名を指定してください")?;
+        if let Err(error) = big_tiff(&mut file, edit, render) {
+            drop(file);
+            let _ = std::fs::remove_file(path);
+            return Err(error);
+        }
+        return Ok(true);
     }
+    let pixels = render(edit)?;
     let file = std::fs::File::create_new(&path).map_err(|_| "別のファイル名を指定してください")?;
     if let Err(error) = encode(DynamicImage::ImageRgba8(pixels), &format, quality, file) {
         let _ = std::fs::remove_file(path);

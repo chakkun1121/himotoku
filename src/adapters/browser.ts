@@ -28,7 +28,11 @@ export class BrowserFallbackAdapter implements BackendAdapter {
   }
 
   private async decodeFile(file:File):Promise<Raster> {
-    if(file.type==='image/tiff' || /\.tiff?$/i.test(file.name)) {
+    if(/^image\/(jp2|j2c|j2k|x-jp2)$/i.test(file.type)||/\.(jp2|jpg2|j2k|j2c|jpc)$/i.test(file.name)){
+      const {openJP2}=await import('../../packages/jp2')
+      return openJP2(file)
+    }
+    if(file.type==='image/tiff' || /\.(tiff?|btf|tf8|bigtiff)$/i.test(file.name)) {
       const {openTiff}=await import('./tiff')
       return openTiff(file)
     }
@@ -71,7 +75,7 @@ export class BrowserFallbackAdapter implements BackendAdapter {
     const parts: BlobPart[]=[]
     for await (const part of data) parts.push(new Uint8Array(part))
     const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob(parts,{type: ext==='pdf' ? 'application/pdf' : 'image/'+ext}))
+    a.href = URL.createObjectURL(new Blob(parts,{type: ext==='pdf' ? 'application/pdf' : ext==='j2k'?'image/j2c':'image/'+ext}))
     a.download = 'himotoku.'+ext
     a.click()
     setTimeout(()=>URL.revokeObjectURL(a.href),60000)
@@ -84,7 +88,7 @@ export class BrowserFallbackAdapter implements BackendAdapter {
         const input = document.createElement('input')
         input.type = 'file'
         input.multiple = true
-        input.accept = 'image/jpeg,image/png,image/webp,image/gif,image/tiff,.tif,.tiff'
+        input.accept = 'image/jpeg,.jpe,.jfif,image/bmp,.btf,.tf8,.bigtiff,.jpg2,image/png,image/webp,image/gif,image/tiff,.tif,.tiff,image/jp2,image/j2c,.jp2,.j2k,.j2c,.jpc'
         input.onchange = () => resolve(Array.from(input.files ?? []))
         input.oncancel = () => resolve(undefined)
         input.click()

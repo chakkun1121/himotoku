@@ -4,7 +4,7 @@ export type Point = { x: number, y: number }
 export type Rect = Point & { w: number, h: number }
 export type Edit = Rect & { angle: number }
 export type Layer = Rect & { image: Raster }
-export type Format = 'png' | 'webp' | 'jpg' | 'tiff'
+export type Format = 'png' | 'webp' | 'jpg' | 'tiff' | 'jp2' | 'j2k' | 'btf' | 'bmp'
 
 export function original(image: Raster): Edit {
   return { x: 0, y: 0, w: image.naturalWidth, h: image.naturalHeight, angle: 0 }

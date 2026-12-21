@@ -169,7 +169,8 @@ class MainActivity : TauriActivity() {
         if (data.startsWith("save:")) {
             val ext = data.removePrefix("save:")
             val mime = when (ext) {
-                "png", "webp" -> "image/$ext"
+                "j2k" -> "image/j2c"
+                "png", "webp", "jp2", "bmp" -> "image/$ext"
                 "jpg" -> "image/jpeg"
                 "pdf" -> "application/pdf"
                 else -> return reply("error")
@@ -363,14 +364,21 @@ class MainActivity : TauriActivity() {
                 try {
                     val buffer = ByteArray(256 * 1024)
                     for (uri in files) {
-                        val type = contentResolver.getType(uri) ?: throw IllegalArgumentException("Missing MIME type")
-                        require(type in setOf(__MIME_TYPES__))
                         val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME),
                             null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+                        val type = when (name?.substringAfterLast('.')?.lowercase()) {
+                            "jp2", "jpg2" -> "image/jp2"
+                            "btf", "tf8", "bigtiff" -> "image/tiff"
+                            "jpe", "jfif" -> "image/jpeg"
+                            "bmp" -> "image/bmp"
+                            "j2k", "j2c", "jpc" -> "image/j2c"
+                            else -> contentResolver.getType(uri) ?: throw IllegalArgumentException("Missing MIME type")
+                        }
+                        require(type in setOf(__MIME_TYPES__))
                         requireNotNull(contentResolver.openInputStream(uri)).use { input ->
                             val meta = JSONObject().put("name", name ?: "file").put("type", type)
                             meta.put("document", historyKey(uri))
-                            if (type == "image/png" || type == "image/tiff") {
+                            if (type in setOf("image/png", "image/tiff", "image/jp2", "image/j2c")) {
                                 val dir = File(cacheDir, "himotoku-import")
                                 dir.mkdirs()
                                 var target = File(dir, UUID.randomUUID().toString().replace("-", ""))
