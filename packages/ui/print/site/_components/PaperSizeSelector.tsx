@@ -1,4 +1,5 @@
 // From emakimono/src/pages/split/_components/PaperSizeSelector.tsx via scripts/sync-print.mjs
+import { Choice } from '../../choice'
 import type { PaperSize } from "../types";
 import { useSplitMessages } from "../messages";
 import { CONFIG } from "../constants";
@@ -33,7 +34,7 @@ export default function PaperSizeSelector({
     <>
       <div>
         <label className="block font-bold mb-2">{t.paperSize}</label>
-        <span className="vertical-control choice"><select
+        <Choice><select
           value={paperSize}
           onChange={e => onPaperSizeChange(e.currentTarget.value as PaperSize)}
           className="w-full p-3 border border-washi-border rounded bg-white text-sumi focus:outline-none focus:border-enji transition-colors">
@@ -43,7 +44,7 @@ export default function PaperSizeSelector({
             </option>
           ))}
           <option value="custom">{t.customSize}</option>
-        </select></span>
+        </select></Choice>
       </div>
 
       {paperSize === "custom" && (

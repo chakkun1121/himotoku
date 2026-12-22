@@ -1,3 +1,4 @@
+import { Choice } from './choice'
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { BackendAdapter } from '../../core'
@@ -91,10 +92,10 @@ function PrintDialog({image,edit,backend,dialog,signal}:Props){
           wsContrast={wc} onWsContrastChange={setWC} wsOpacity={opacity} onWsOpacityChange={setOpacity}
           wsMemoStyle={memo} onWsMemoStyleChange={setMemo}>
           {size!=='custom'&&<label className="block font-bold">{t.orientation}
-            <span className="vertical-control choice"><select value={orientation} onChange={e=>orient(e.target.value as PaperOrientation)}>
+            <Choice><select value={orientation} onChange={e=>orient(e.target.value as PaperOrientation)}>
               <option value="landscape">{t.landscape}</option>
               <option value="portrait">{t.portrait}</option>
-            </select></span>
+            </select></Choice>
           </label>}
           <div>
             <label className="block font-bold">画像の高さ（mm）
@@ -117,9 +118,9 @@ function PrintDialog({image,edit,backend,dialog,signal}:Props){
         <div className="summary">{width} × {height} mm　{plan.error?'':total+' 枚'}</div>
         <div className="frame" ref={frame} aria-busy={loading}/>
         <div className="pager">
-          <button disabled={!index||!!working} onClick={()=>go(index-1)}>前へ</button>
+          <button disabled={!index||!!working} onClick={()=>go(index-1)}><span>前へ</span></button>
           <span>{index+1} / {total}</span>
-          <button disabled={index+1>=total||!!working} onClick={()=>go(index+1)}>次へ</button>
+          <button disabled={index+1>=total||!!working} onClick={()=>go(index+1)}><span>次へ</span></button>
         </div>
       </section>
     </main>

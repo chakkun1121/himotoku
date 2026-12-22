@@ -1,4 +1,5 @@
 // From emakimono/src/pages/split/_components/PrintSettings.tsx via scripts/sync-print.mjs
+import { Choice } from '../../choice'
 import type { PaperOrientation, PrintMode } from "../types";
 import { fixedFromMm, useUnit } from "../_utils/units";
 import LengthInput from "./LengthInput";
@@ -60,7 +61,7 @@ export default function PrintSettings({
       {paper.paperSize !== "custom" && (
         <div>
           <label className="block font-bold mb-2">{t.orientation}</label>
-          <span className="vertical-control choice"><select
+          <Choice><select
             value={paperOrientation}
             onChange={e =>
               onPaperOrientationChange(e.currentTarget.value as PaperOrientation)
@@ -68,7 +69,7 @@ export default function PrintSettings({
             className="w-full p-3 border border-washi-border rounded bg-white text-sumi focus:outline-none focus:border-enji transition-colors">
             <option value="landscape">{t.landscape}</option>
             <option value="portrait">{t.portrait}</option>
-          </select></span>
+          </select></Choice>
         </div>
       )}
 
@@ -77,7 +78,7 @@ export default function PrintSettings({
         <p className="text-sm text-sumi-light mb-2 leading-relaxed">
           {t.rowsHelp}
         </p>
-        <span className="vertical-control choice"><select
+        <Choice><select
           value={rows}
           onChange={e => onRowsChange(parseInt(e.currentTarget.value, 10))}
           className="w-full p-3 border border-washi-border rounded bg-white text-sumi focus:outline-none focus:border-enji transition-colors">
@@ -86,7 +87,7 @@ export default function PrintSettings({
           <option value={3}>{t.rowsOption(3)}</option>
           <option value={4}>{t.rowsOption(4)}</option>
           <option value={5}>{t.rowsOption(5)}</option>
-        </select></span>
+        </select></Choice>
         <p className="text-xs text-enji mt-1 font-semibold">
           {t.rowHeight(fixedFromMm(currentRowHeightMm, unit), unit)}
         </p>

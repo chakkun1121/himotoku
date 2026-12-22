@@ -5,7 +5,7 @@ from fontTools.ttLib import TTFont
 
 fonts = Path(__file__).resolve().parents[1] / "assets/fonts"
 font = TTFont(fonts / "衡山毛筆フォント.ttf", recalcTimestamp=False)
-codes = [0x3001, 0x3002, 0x30FC]
+codes = list(map(ord, "。、ー〈〉《》「」『』【】〔〕（）［］｛｝"))
 gsub = font["GSUB"].table
 for code in codes:
     base = font.getBestCmap()[code]

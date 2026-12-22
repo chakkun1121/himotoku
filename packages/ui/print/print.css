@@ -15,29 +15,32 @@ header,.tabs,.pager,.flex { display:flex;align-items:center;gap:10px }
 header { padding:12px 8px;border-left:1px solid var(--edge) }
 .close { border:none;font:26px/1 sans-serif;height:42px;padding:0 }
 .tabs { flex:1;min-height:0;overflow:auto }
-.tabs button { font-weight:bold;border:none;border-right:3px solid transparent;border-radius:0;color:var(--muted);white-space:nowrap }
+.tabs button { border:none;border-right:3px solid transparent;border-radius:0;color:var(--muted);white-space:nowrap }
 .tabs [aria-pressed=true] { color:var(--red);border-color:var(--red);background:color-mix(in srgb,var(--red) 6%,transparent) }
-button.pdf { background:#8c3a3a;color:white;font-weight:bold;letter-spacing:.06em;border:none;padding:16px 8px }
+button.pdf { background:#8c3a3a;color:white;letter-spacing:.06em;border:none;padding:16px 8px }
 button.pdf:hover:enabled { background:#6b2c2c }
 main { flex:1;display:flex;flex-direction:column;min-width:0 }
-fieldset { margin:0;border:none;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;
+fieldset { background:var(--paper);margin:0;border:none;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;
   width:min(48vw,660px);height:100%;padding:clamp(14px,4vh,40px) var(--gap);scrollbar-color:var(--edge) transparent }
 .space-y-4>*,.space-y-5>* { margin-left:var(--gap) }
 .block { display:block }
 .flex { flex-wrap:wrap }
 .flex-1 { flex:1;min-height:128px }
 label.flex { gap:7px;min-width:32px }
-.font-bold,.font-semibold { font-weight:600 }
-.text-sm { font-size:14px }
-.text-xs,p { font-size:13px }
+.font-bold,.font-semibold { font-size:18px }
+.text-sm { font-size:17px }
+.text-xs,p { font-size:16px }
 p { margin:0 5px;color:var(--muted);line-height:1.7 }
 .text-enji { color:var(--red) }
 .border-t { border-right:1px solid var(--edge);padding-right:var(--gap) }
-.himotoku .vertical-control:is(.choice,.length) { display:block;--length:104px;--thickness:40px;margin-right:6px }
-.himotoku .vertical-control.choice { --length:88px }
-.himotoku .choice:has(option[value=custom]) { --length:min(218px,72dvh) }
+.himotoku .vertical-control.length { display:block;--length:104px;--thickness:40px;margin-right:6px }
+.choice { position:relative;display:flex;align-items:center;width:40px;height:88px;margin-right:6px;border:1px solid var(--edge);border-radius:5px;padding:10px 0;font-size:16px;white-space:nowrap }
+.choice:after { content:"";margin-top:auto;border:5px solid transparent;border-right-color:currentColor }
+.choice:focus-within { outline:2px solid var(--red) }
+.choice select { position:absolute;inset:0;opacity:0;width:100%;height:100%;writing-mode:horizontal-tb }
+.himotoku .choice:has(option[value=custom]) { height:min(230px,72dvh) }
 .himotoku .vertical-control.slider { --length:min(52dvh,340px) }
-select,input[type=number] { padding:5px 9px;font-weight:400;font-variant-numeric:tabular-nums }
+select,input[type=number] { font-size:16px;padding:5px 9px;font-weight:400;font-variant-numeric:tabular-nums }
 input:is([type=checkbox],[type=radio]) { width:18px;height:18px }
 div:has(> .slider) { height:min(52dvh,340px) }
 .justify-between { height:100%;justify-content:space-between;gap:4px }
@@ -45,21 +48,21 @@ div:has(> .slider) { height:min(52dvh,340px) }
 section { flex:1;display:flex;flex-direction:column;align-items:center;min-width:0;min-height:0;
   background:color-mix(in srgb,var(--paper) 91%,var(--ink));border-right:1px solid var(--edge);
   gap:var(--gap);padding:var(--gap);font-variant-numeric:tabular-nums }
-[role=status] { color:var(--muted);font-size:13px;max-width:3.2em;overflow:auto }
-.frame { flex:1;min-height:0;min-width:0;height:100%;display:flex;align-items:center;justify-content:center }
+[role=status] { color:var(--muted);font-size:16px;max-width:3.2em;overflow:auto }
+.frame { background:inherit;isolation:isolate;flex:1;min-height:0;min-width:0;height:100%;display:flex;align-items:center;justify-content:center }
 canvas { display:block;max-height:100%;max-width:100%;object-fit:contain;box-shadow:0 3px 14px #24160024 }
 .frame[aria-busy=true] { opacity:.6 }
-.pager span { min-height:65px;text-align:center }
+.pager > span { min-height:65px;text-align:center }
 @media(max-aspect-ratio: 1/1) {
   main { flex-direction:row }
   .himotoku .vertical-control.slider,div:has(> .slider) { --length:min(38dvh,340px);height:var(--length) }
   fieldset { width:100%;height:51% }
-  section { width:100%;border:none;border-top:1px solid var(--edge);font-size:13px;gap:5px;padding:7px }
+  section { width:100%;border:none;border-top:1px solid var(--edge);font-size:16px;gap:5px;padding:7px }
 }
 @media(max-height:520px) {
-  header,.tabs { gap:3px;font-size:13px }
+  header,.tabs { gap:2px;font-size:15px }
   header { padding:4px }
   .tabs button,button.pdf { padding:6px 4px }
-  section { padding:7px;gap:6px;font-size:13px }
+  section { padding:7px;gap:6px;font-size:16px }
   .pager button { padding:6px }
 }

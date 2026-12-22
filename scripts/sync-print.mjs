@@ -12,7 +12,8 @@ function copy(name,transform=s=>s){
     // WebKitGTK paints native controls horizontally even in vertical writing.
     result=result.replace(/<input\s+type="(range|number)"[\s\S]*?\/>/g,
       (input,type)=>`<span className="vertical-control ${type==='range'?'slider':'length'}">${input}</span>`)
-      .replace(/<select\s[\s\S]*?<\/select>/g,select=>`<span className="vertical-control choice">${select}</span>`)
+      .replace(/<select\s[\s\S]*?<\/select>/g,select=>`<Choice>${select}</Choice>`)
+    if(result.includes('<Choice>'))result="import { Choice } from '../../choice'\n"+result
   }
   writeFileSync(path,'// From emakimono/src/pages/split/'+name+' via scripts/sync-print.mjs\n'+result)
 }

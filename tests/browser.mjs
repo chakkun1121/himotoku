@@ -240,7 +240,7 @@ async function run() {
   await laptop(1366)
   await click('.printing-panel .pager button:last-child')
   await shown('.printing-panel .frame[aria-busy=false]')
-  assert.match(await find('.printing-panel .pager span').textContent(),/^2 \//)
+  assert.match(await find('.printing-panel .pager > span').textContent(),/^2 \//)
   const download=page.waitForEvent('download')
   await click('.printing-panel .pdf')
   const sheet=await download
