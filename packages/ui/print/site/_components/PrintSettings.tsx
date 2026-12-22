@@ -17,6 +17,7 @@ type PrintSettingsProps = {
   onPrintModeChange: (mode: PrintMode) => void;
   realHeightMm: number;
   onRealHeightMmChange: (val: number) => void;
+  calibration: React.ReactNode;
   scaleOffset: number;
   onScaleOffsetChange: (val: number) => void;
   applyFilter: boolean;
@@ -40,6 +41,7 @@ export default function PrintSettings({
   onPrintModeChange,
   realHeightMm,
   onRealHeightMmChange,
+  calibration,
   scaleOffset,
   onScaleOffsetChange,
   applyFilter,
@@ -118,6 +120,7 @@ export default function PrintSettings({
           </label>
         </div>
 
+        {printMode === "fit" && calibration}
         {printMode === "real" && (
           <div className="p-4 border border-washi-border bg-white/40 rounded space-y-4">
             <div>
@@ -149,6 +152,7 @@ export default function PrintSettings({
                 }
                 className="w-full accent-enji"
               /></span>
+              {calibration}
             </div>
           </div>
         )}

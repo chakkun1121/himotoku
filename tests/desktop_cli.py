@@ -141,7 +141,11 @@ with tempfile.TemporaryDirectory() as folder, HTTPServer(("127.0.0.1", 0), IIIF)
     assert b"226.77165 0 307.55906 cm" in (root/"portrait.pdf").read_bytes()
     grid = root/"grid.pdf"
     run("--print-grid",grid,"--paper","A4P")
-    assert grid.read_bytes().count(b" l S")==22
+    grid_data = grid.read_bytes()
+    assert grid_data.count(b" l S")==50  # 21 vertical and 29 horizontal lines
+    assert b"283.46457 283.46457 re S" in grid_data
+    assert b"592.44094 839.05512 re S" in grid_data
+    assert b"841.88976 l S" in grid_data and b"595.27559 " in grid_data
     run("--print-grid",root/"tiny.pdf","--paper","90x120",success=False)
     run("--edit",root/"corrected.pdf",source,"--worksheet","blank","--measured-mm","98")
     assert b"289.24956 0 " in (root/"corrected.pdf").read_bytes()

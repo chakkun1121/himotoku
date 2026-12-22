@@ -18,13 +18,21 @@ export function fitsGrid(width:number,height:number){
   return [width,height].every(n=>n>=110&&n<=1200)
 }
 
-function* gridLines(width:number,height:number){
-  const x=(width-100)/2,y=(height-100)/2
-  for(let d=0;d<=100;d+=10){
-    const shade=d%100===0?0:153
-    yield [x+d,y,x+d,y+100,shade]
-    yield [x,y+d,x+100,y+d,shade]
+export function* gridLines(width:number,height:number){
+  // Place the origin at the centre. Partial cells continue to the edges.
+  for(let i=1-Math.ceil(width/20);i<width/20;i++){
+    const x=width/2+i*10
+    yield [x,0,x,height]
   }
+  for(let i=1-Math.ceil(height/20);i<height/20;i++){
+    const y=height/2+i*10
+    yield [0,y,width,y]
+  }
+}
+
+function frames(width:number,height:number){
+  // The outer stroke is wholly inside the page. The inner stroke centres are 100 mm apart.
+  return [[(width-100)/2,(height-100)/2,100,100,.5],[.5,.5,width-1,height-1,1]]
 }
 
 export function gridPreview(width:number,height:number){
@@ -37,12 +45,17 @@ export function gridPreview(width:number,height:number){
   ctx.fillStyle='white'
   ctx.fillRect(0,0,width,height)
   ctx.lineWidth=Math.max(.15,1/density)
-  for(const [x1,y1,x2,y2,shade] of gridLines(width,height)){
-    ctx.strokeStyle=shade?'#999':'#000'
+  ctx.strokeStyle='#999'
+  for(const [x1,y1,x2,y2] of gridLines(width,height)){
     ctx.beginPath()
     ctx.moveTo(x1,y1)
     ctx.lineTo(x2,y2)
     ctx.stroke()
+  }
+  ctx.strokeStyle='#000'
+  for(const [x,y,w,h,stroke] of frames(width,height)){
+    ctx.lineWidth=Math.max(stroke,1/density)
+    ctx.strokeRect(x,y,w,h)
   }
   return canvas
 }
@@ -51,9 +64,14 @@ export function gridPreview(width:number,height:number){
 export async function* gridPDF(width:number,height:number){
   const {jsPDF}=await import('jspdf')
   const pdf=new jsPDF({unit:'mm',format:[width,height],orientation:width>height?'landscape':'portrait'})
-  for(const [x1,y1,x2,y2,shade] of gridLines(width,height)){
-    pdf.setDrawColor(shade)
+  pdf.setDrawColor(153)
+  for(const [x1,y1,x2,y2] of gridLines(width,height)){
     pdf.line(x1,y1,x2,y2)
+  }
+  pdf.setDrawColor(0)
+  for(const [x,y,w,h,stroke] of frames(width,height)){
+    pdf.setLineWidth(stroke)
+    pdf.rect(x,y,w,h)
   }
   yield new Uint8Array(pdf.output('arraybuffer'))
 }
@@ -67,9 +85,11 @@ export function Calibration({width,height,current,fit,download,apply,cancel}:Pro
   const ready=fitsGrid(width,height)
   return <div className="calibration space-y-4">
     <div>
-      <strong>印刷寸法の補正</strong>
-      <p>方眼を等倍で印刷し、外枠の線の中心から反対側の線の中心までを定規で測ります。</p>
-      <button className="grid-pdf" disabled={!ready} onClick={download}><span>10 cm 方眼を保存</span></button>
+      <strong>寸法調節の手順</strong>
+      <p>一　作品と同じ用紙・向き・倍率・余白の設定で方眼を印刷します。</p>
+      <p>二　用紙の端の太枠で印刷の欠けを確認します。細線は 10 mm 間隔です。</p>
+      <p>三　中央の正方形の一辺を、線の中心から中心まで定規で測ります。実測値を入力して「適用」を押します。</p>
+      <button className="grid-pdf" disabled={!ready} onClick={download}><span>方眼を再保存</span></button>
       {!ready&&<p>用紙は縦横とも 110〜1200 mm にしてください。</p>}
     </div>
     <div>

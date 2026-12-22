@@ -38,3 +38,17 @@ test('実測98mmなら作品・のりしろを同じ割合で補正し、用紙�
   expect(plan.options.overlap*.98).toBeCloseTo(5)
   expect(layout(image,{...sheet,imageHeight:209,factor:100/98}).error).toBeTruthy()
 })
+
+test('試し刷り用の方眼は縦横とも紙端まで続き、中央から10mm刻み',async()=>{
+  const {gridLines}=await import('../packages/ui/print/calibration')
+  const aligned=(d:number)=>Math.abs(d-10*Math.round(d/10))<1e-8
+  for(const [w,h] of [[297,210],[210,297],[200,300],[123.5,185.1]]){
+    const lines=[...gridLines(w,h)]
+    const vertical=lines.filter(([x,,end])=>x===end)
+    const horizontal=lines.filter(([,y,,end])=>y===end)
+    expect(vertical.every(([x,y,,end])=>y===0&&end===h&&aligned(x-w/2))).toBe(true)
+    expect(horizontal.every(([x,y,end])=>x===0&&end===w&&aligned(y-h/2))).toBe(true)
+    expect(vertical.length).toBe(2*Math.ceil(w/20)-1)
+    expect(horizontal.length).toBe(2*Math.ceil(h/20)-1)
+  }
+})

@@ -8,6 +8,15 @@ function copy(name,transform=s=>s){
   mkdirSync(dirname(path),{recursive:true})
   const source=readFileSync(resolve(src,'pages/split',name),'utf8')
   let result=transform(source)
+  if(name.endsWith('/PrintSettings.tsx')){
+    const start=result.indexOf('value={scaleOffset}')
+    const end=result.indexOf('            </div>',start)
+    if(start<0||end<0)throw Error('PrintSettings の倍率欄を確認してください')
+    result=(result.slice(0,end)+'              {calibration}\n'+result.slice(end))
+      .replace('  scaleOffset: number;', '  calibration: React.ReactNode;\n  scaleOffset: number;')
+      .replace('  scaleOffset,','  calibration,\n  scaleOffset,')
+      .replace('{printMode === "real" && (','{printMode === "fit" && calibration}\n        {printMode === "real" && (')
+  }
   if(name.endsWith('.tsx')){
     // WebKitGTK paints native controls horizontally even in vertical writing.
     result=result.replace(/<input\s+type="(range|number)"[\s\S]*?\/>/g,

@@ -1,6 +1,6 @@
 import {Calibration, fitsGrid, gridPreview, gridPDF, rememberCorrection, savedCorrection} from './calibration'
 import { Choice } from './choice'
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { BackendAdapter } from '../../core'
 import type { Edit } from '../../core/edit'
@@ -18,6 +18,8 @@ import css from './print.css?inline'
 type Props={image:Raster,edit:Edit,backend:BackendAdapter,dialog:HTMLDialogElement,signal:AbortSignal}
 function PrintDialog({image,edit,backend,dialog,signal}:Props){
   const t=useSplitMessages()
+  const settings=useRef<HTMLFieldSetElement>(null)
+  const previousScroll=useRef(0)
   const [calibrating,calibrate]=useState(false)
   const [correction,setCorrection]=useState(savedCorrection)
   const [worksheet,sheet]=useState(false)
@@ -74,13 +76,26 @@ function PrintDialog({image,edit,backend,dialog,signal}:Props){
     },120)
     return ()=>{clearTimeout(timer);controller.abort()}
   },[key,index,image,calibrating])
+  useLayoutEffect(()=>{
+    if(!calibrating&&settings.current)settings.current.scrollLeft=previousScroll.current
+  },[calibrating])
   async function reference(){
+    if(working||signal.aborted||!fitsGrid(width,height))return
     work('方眼を保存中')
     fail('')
     try{await backend.download('pdf',gridPDF(width,height))}
     catch(e){if(!signal.aborted)fail(String(e))}
     finally{work('')}
   }
+  function adjust(download:boolean){
+    previousScroll.current=settings.current?.scrollLeft??0
+    calibrate(true)
+    if(download)void reference()
+  }
+  const calibration=<div className="calibration-buttons">
+    <button className="calibrate" onClick={()=>adjust(true)}><span>寸法調節</span></button>
+    <button className="edit-correction" onClick={()=>adjust(false)} title="方眼を保存せず補正率を変更"><span>補正率　{correction.toFixed(2)}%</span></button>
+  </div>
   async function save(){
     if(plan.error||working||signal.aborted)return
     work('保存先を確認中')
@@ -100,7 +115,7 @@ function PrintDialog({image,edit,backend,dialog,signal}:Props){
       <button className="pdf" disabled={calibrating||!!plan.error||!!working} onClick={save}><span>PDF を保存</span></button>
     </header>
     <main className="himotoku">
-      <fieldset key={calibrating?"calibration":String(worksheet)} disabled={!!working} aria-label="印刷設定" onWheel={e=>{
+      <fieldset ref={settings} key={calibrating?"calibration":String(worksheet)} disabled={!!working} aria-label="印刷設定" onWheel={e=>{
         if(e.ctrlKey||e.deltaX||!e.deltaY)return
         e.currentTarget.scrollLeft-=e.deltaY
       }}>
@@ -108,7 +123,6 @@ function PrintDialog({image,edit,backend,dialog,signal}:Props){
           download={reference} cancel={()=>calibrate(false)} apply={n=>{
             setCorrection(n);rememberCorrection(n);calibrate(false);go(0)
           }}/>:<>
-        <button className="calibrate" onClick={()=>calibrate(true)}><span>寸法補正　{correction.toFixed(2)}%</span></button>
         {worksheet?<WorksheetSettings paper={paper}
           wsColorMode={color} onWsColorModeChange={setColor} wsBrightness={wb} onWsBrightnessChange={setWB}
           wsContrast={wc} onWsContrastChange={setWC} wsOpacity={opacity} onWsOpacityChange={setOpacity}
@@ -125,8 +139,9 @@ function PrintDialog({image,edit,backend,dialog,signal}:Props){
             </label>
             <p>上下の余白　各 {Math.max(0,(height-sheetHeight*factor)/2).toFixed(1)} mm</p>
           </div>
+          {calibration}
         </WorksheetSettings>:
-          <PrintSettings paper={paper} paperOrientation={orientation} onPaperOrientationChange={orient}
+          <PrintSettings calibration={calibration} paper={paper} paperOrientation={orientation} onPaperOrientationChange={orient}
             rows={rows} onRowsChange={setRows} currentRowHeightMm={band} printMode={mode} onPrintModeChange={setMode}
             realHeightMm={real} onRealHeightMmChange={setReal} scaleOffset={percent} onScaleOffsetChange={setPercent}
             applyFilter={filter} onApplyFilterChange={setFilter} brightness={brightness} onBrightnessChange={setBrightness}
@@ -137,7 +152,7 @@ function PrintDialog({image,edit,backend,dialog,signal}:Props){
         </>}
       </fieldset>
       <section aria-label="印刷プレビュー">
-        <span role="status">{error||working||(!calibrating&&plan.error)||(loading?'プレビューを作成中':'印刷倍率は 100% に設定してください。')}</span>
+        <span role="status">{error||working||(!calibrating&&plan.error)||(calibrating||factor!==1?'方眼と作品は同じ設定で印刷してください。':loading?'プレビューを作成中':'印刷倍率は 100% に設定してください。')}</span>
         <div className="summary">{width} × {height} mm　{calibrating?'基準方眼':plan.error?'':total+' 枚'}</div>
         <div className="frame" ref={frame} aria-busy={loading}/>
         {!calibrating&&<div className="pager">

@@ -82,12 +82,29 @@ pub fn grid(file: &mut File, opts: &Options) -> Result<()> {
     doc.object(1, "/Type /Catalog /Pages 2 0 R", None)?;
     doc.object(2, "/Type /Pages /Count 1 /Kids [3 0 R]", None)?;
     doc.object(3,&format!("/Type /Page /Parent 2 0 R /MediaBox [0 0 {:.5} {:.5}] /Resources << >> /Contents 4 0 R",pw*pt,ph*pt),None)?;
-    let mut lines = String::new();
-    let (x, y) = ((pw - 100.) / 2. * pt, (ph - 100.) / 2. * pt);
-    for i in 0..=10 {
-        let d = i as f64 * 10. * pt;
-        let shade = if i % 10 == 0 { 0. } else { 0.6 };
-        lines.push_str(&format!("{shade} G 0.425 w {0:.5} {y:.5} m {0:.5} {1:.5} l S {x:.5} {2:.5} m {3:.5} {2:.5} l S\n",x+d,y+100.*pt,y+d,x+100.*pt));
+    // Centre the 10 mm grid, allowing partial squares at the sheet edges.
+    let mut lines = format!("0.6 G {:.5} w\n", 0.15 * pt);
+    for (span, vertical) in [(pw, true), (ph, false)] {
+        let n = (span / 20.).ceil() as i32;
+        for i in 1 - n..n {
+            let d = (span / 2. + 10. * i as f64) * pt;
+            if vertical {
+                lines.push_str(&format!("{d:.5} 0 m {d:.5} {:.5} l S\n", ph * pt));
+            } else {
+                lines.push_str(&format!("0 {d:.5} m {:.5} {d:.5} l S\n", pw * pt));
+            }
+        }
+    }
+    // Measure the central square centre-to-centre. Keep the outer stroke inside the page.
+    for (w, h, stroke) in [(100., 100., 0.5), (pw - 1., ph - 1., 1.)] {
+        lines.push_str(&format!(
+            "0 G {:.5} w {:.5} {:.5} {:.5} {:.5} re S\n",
+            stroke * pt,
+            (pw - w) / 2. * pt,
+            (ph - h) / 2. * pt,
+            w * pt,
+            h * pt
+        ));
     }
     doc.object(4, "", Some(lines.as_bytes()))?;
     doc.finish()
