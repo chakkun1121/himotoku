@@ -31,3 +31,10 @@ test('縦向きA4と高さ90mmの任意用紙でも指定した画像高で中�
     expect(grid.totalPages).toBe(Math.ceil(imageHeight*20/(width-sheet.overlap)))
   }
 })
+test('実測98mmなら作品・のりしろを同じ割合で補正し、用紙寸法は維持',()=>{
+  const plan=layout(image,{...sheet,factor:100/98})
+  expect(plan.options.height).toBe(210)
+  expect(plan.scale*image.h*.98).toBeCloseTo(100)
+  expect(plan.options.overlap*.98).toBeCloseTo(5)
+  expect(layout(image,{...sheet,imageHeight:209,factor:100/98}).error).toBeTruthy()
+})

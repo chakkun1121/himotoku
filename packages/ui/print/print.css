@@ -66,3 +66,8 @@ canvas { display:block;max-height:100%;max-width:100%;object-fit:contain;box-sha
   section { padding:7px;gap:6px;font-size:16px }
   .pager button { padding:6px }
 }
+.calibrate { margin-left:var(--gap);color:var(--red) }
+.himotoku .calibration .vertical-control.length { --length:140px }
+.calibration p { max-height:min(100%,24em) }
+.calibration .apply { background:var(--red);color:var(--paper) }
+.calibration .flex { align-content:start }

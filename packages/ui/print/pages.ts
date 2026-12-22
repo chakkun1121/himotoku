@@ -5,16 +5,18 @@ import { region } from '../render'
 import { CONFIG } from './site/constants'
 
 export type PrintOptions = {
-  width:number, height:number, rows:number, overlap:number, imageHeight:number,
+  factor?:number, width:number, height:number, rows:number, overlap:number, imageHeight:number,
   worksheet:boolean, dots:boolean, brightness:number, contrast:number, saturation:number, opacity:number
 }
-export function layout(edit:Edit,options:PrintOptions){
+export function layout(edit:Edit,input:PrintOptions){
+  const factor=input.factor??1
+  const options={...input,imageHeight:input.imageHeight*factor,overlap:input.overlap*factor}
   const {width,height,rows,overlap,imageHeight,worksheet}=options
   const band=height/rows, scale=imageHeight/edit.h
   const source={width:edit.w,height:edit.h}
   const grid=computeSliceGrid({source,currentPdfW:width,currentRowHeightMm:band,currentScale:scale,overlapMm:overlap,effectiveRows:rows})
   const error=![width,height].every(n=>n>=CONFIG.customPaperMinMm&&n<=CONFIG.customPaperMaxMm)?'用紙の幅と高さは50〜1200 mmで指定してください。'
-    :worksheet&&height<=imageHeight?'画像の高さは用紙の高さより小さくしてください。'
+    :worksheet&&height<=imageHeight?'補正後の画像の高さが用紙に収まるようにしてください。'
     :!Number.isFinite(imageHeight)||imageHeight<=0?'作品の高さを入力してください。'
     :!Number.isFinite(overlap)||overlap<0||!grid.totalCells?'のりしろ幅を確認してください。'
     :grid.totalCells>100000?'分割数が多すぎます。印刷範囲を小さくしてください。':''
@@ -63,7 +65,7 @@ async function page(image:Raster,edit:Edit,plan:Plan,index:number,density:number
     }finally{canvas.width=0}
   }
   if(o.worksheet&&o.dots){
-    const gap=CONFIG.worksheetDotGapMm
+    const gap=CONFIG.worksheetDotGapMm*(o.factor??1)
     for(let x=gap;x<o.width;x+=gap)for(let y=gap;y<margin-.01;y+=gap){
       dot(x,y)
       dot(x,o.height-margin+y)

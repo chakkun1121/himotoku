@@ -119,6 +119,15 @@ himotoku 'https://emuseum.nich.go.jp/iiifapi/100958000/manifest.json'
 - 「通常分割印刷」では向き、段数、のりしろを指定します。実寸大で印刷する場合は作品の高さを入力して倍率を調整できます。
 - 「調査用ワークシート」では用紙の向きと画像の高さ（初期値 100 mm）を指定し、画像の上下にメモ欄を設けます。無地または 5 mm 間隔のドット方眼を選べます。初期設定はモノクロ、不透明度 70% です。カラー、明るさ、コントラスト、不透明度を変更できます。
 
+### 定規で印刷寸法を補正する
+
+1. 作品と同じ用紙・向きを選び、「寸法補正」から「10 cm 方眼を保存」を押します。用紙は縦横とも 110 mm 以上が必要です。
+2. 用紙に合わせる設定を切り、倍率 100% で印刷します。外枠の線の中心から反対側の線の中心までを定規で測ります。内側の細線の間隔は 10 mm です。
+3. 「実測した一辺」にミリメートルで入力します。98 mm なら補正率は約 102.04% です。必要に応じて補正率を直接調整し、「適用」を押します。
+4. 通常分割印刷では「実寸大を指定する」を選びます。ワークシートでは画像の高さを指定します。方眼と同じ印刷設定で作品の PDF を印刷してください。
+
+補正率は縦横共通で、この端末に保存します。作品の縦横比を保ち、のりしろとメモ欄の方眼間隔も補正します。自動縮尺と基準の方眼 PDF は補正の対象外です。プリンターや印刷設定が変わったら「補正を解除」または再測定してください。
+
 ## コマンドライン
 
 Linux・Windows・macOS 共通です。以下は通常版のコマンド名です。APT のベータ版では `himotoku-beta` に読み替えてください。Windows のポータブル版は実行ファイルのパス、macOS はアプリ内の実行ファイル（例 `/Applications/himotoku.app/Contents/MacOS/himotoku`）を指定できます。実行ファイルのあるディレクトリを PATH に加えれば、そのファイル名で呼び出せます。
@@ -156,6 +165,8 @@ himotoku --edit 場面.jpg 原本.tif --rotate -0.35 --crop 120,40,1600,1100 --r
 himotoku --edit 水平.webp 原本.tif --level 10,90,1300,95
 himotoku --measure 10,20,110,20 原本.tif --px-per-cm 50
 himotoku --info 原本.tif
+himotoku --print-grid 方眼.pdf --paper A4
+himotoku --edit 実寸.pdf 作品.png --paper A4 --height-mm 100 --measured-mm 98
 himotoku --edit 印刷.pdf 作品.png --paper A3 --rows 2 --height-mm 120 --overlap-mm 5
 himotoku --edit 調査票.pdf 作品.png --worksheet dots --paper A3P --height-mm 150 --color mono --opacity 70
 ```
@@ -166,6 +177,7 @@ himotoku --edit 調査票.pdf 作品.png --worksheet dots --paper A3P --height-m
 - 自動補正、`--rotate`（時計回りを正とする度数）、`--level`（水平にしたい二点）のいずれかを選びます。角度は±45度以内です。その結果の左上を原点として `--crop 左,上,幅,高さ` を画素単位で適用し、次に `--ratio 横:縦` で中央を指定比率に切り取ります。JPEG、WebP、非可逆の JPEG 2000・JPEG XL では `--quality` で1～100を指定できます。既定値は95です。
 - `--measure 始点X,始点Y,終点X,終点Y` は画素距離を JSON で返します。`--px-per-cm` または1cmに相当する二点を `--calibrate 10,20,60,20` の形で指定できます。省略時は目盛りを1mmと仮定し、推定した場合は `estimated` が真になります。検出できないときは `cm` が null になります。
 - `--info` は画像のパス、容量、寸法、形式を JSON で出力します。ExifTool があればタグも付加します。未導入の場合は `metadata` が null です。
+- CLI の実寸印刷とワークシートでは `--measured-mm`（実測値）または `--print-scale`（補正率、例 102.04）を指定できます。GUI の補正値は引き継ぎません。
 - PDF は右端から順に、最大300dpiで配置します。`--paper` は横向きの A4・A3・B4・B5、縦向きの A4P・A3P・B4P・B5P、または幅と高さ（例 `250x180`）、`--rows` は1～32段です。高さとのりしろはmm単位です。既定は A4 横、1段、段の高さに合わせ、のりしろなしです。
 - `--worksheet dots` はドット方眼、`--worksheet blank` は無地のメモ欄です。定形用紙は既定で横向き（縦向きは A4P など）、1段、画像の高さは `--height-mm` で用紙より小さく指定でき（既定は100 mm）、のりしろの既定値は5 mmです。`--color mono|color` と `--opacity 10〜100` が使えます。通常印刷と共通で `--brightness 50〜150`、`--contrast 20〜250`、通常印刷のみ `--saturation 0〜200` をパーセントで指定できます。
 

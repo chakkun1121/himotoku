@@ -17,6 +17,7 @@ const HELP: &str = "himotoku [画像 ... | IIIF-URL]
 himotoku -d 出力.png IIIF-URL        全画像を原寸で右から左へ保存
 himotoku -j 出力.png 画像 ...    重なり補正して連結
 himotoku --concat 出力.png 画像 ...  補正なしで並べる
+himotoku --print-grid 方眼.pdf [--paper A4]  印刷補正用の10cm方眼を保存
 himotoku --edit 出力 画像 [設定]    範囲と形式を指定して保存
 himotoku --auto-trim 出力 画像     傾きと余白を自動補正
 himotoku --detect-trim 画像        補正候補を JSON で確認
@@ -30,6 +31,7 @@ himotoku --measure X,Y,X2,Y2 画像 [--px-per-cm 数値]   距離を JSON で表
   --auto-pair 区間   --concat で指定した区間だけ自動補正
   --exclude 番号,番号   --seam 区間,重なり幅,上下差 (連結時、右から1始まり)
   --paper A4|A3|B4|B5|A4P|A3P|B4P|B5P|幅x高さ   --rows 段数   --overlap-mm のりしろ   --height-mm 高さ
+  --measured-mm 実測値 または --print-scale 補正率（%）   実寸印刷・ワークシート用
   --worksheet dots|blank [--color mono|color] [--opacity 10～100]
   --brightness 50～150 --contrast 20～250 --saturation 0～200（通常印刷のみ）
 -j は --join、-d は --download と同じです。ファイル名は自然順。* と ? に対応。既存ファイルは上書きしません。";
@@ -106,7 +108,7 @@ fn run(command: &str, mut args: Vec<OsString>, index: usize) -> Result<()> {
         }
         "--info" => return process::info(expand(args.into_iter())?),
         "--detect-trim" | "--measure" | "--auto-trim" | "--trim" | "--edit" | "-j" | "--join"
-        | "--concat" | "-d" | "--download" => {}
+        | "--print-grid" | "--concat" | "-d" | "--download" => {}
         _ => return Err(format!("不明なオプション: {command}\n{HELP}").into()),
     }
     let report = matches!(command, "--detect-trim" | "--measure");
@@ -129,7 +131,11 @@ fn run(command: &str, mut args: Vec<OsString>, index: usize) -> Result<()> {
     } else {
         expand(inputs.into_iter())?
     };
-    if !joining && paths.len() != 1 {
+    let grid = command == "--print-grid";
+    if grid && !paths.is_empty() {
+        return Err("方眼に入力画像は不要です".into());
+    }
+    if !grid && !joining && paths.len() != 1 {
         return Err("入力を１件指定してください".into());
     }
     if opts.exclude.iter().any(|&n| n == 0 || n > paths.len()) {
@@ -157,7 +163,7 @@ fn run(command: &str, mut args: Vec<OsString>, index: usize) -> Result<()> {
         return Err(HELP.into());
     }
     if out.extension().is_none() {
-        out.set_extension("png");
+        out.set_extension(if grid { "pdf" } else { "png" });
     }
     let ext = out
         .extension()
@@ -184,7 +190,9 @@ fn run(command: &str, mut args: Vec<OsString>, index: usize) -> Result<()> {
         return Err("品質は JPEG・WebP・非可逆の JPEG 2000・JPEG XL で指定できます".into());
     }
     if format != "pdf"
-        && (opts.worksheet.is_some()
+        && (grid
+            || opts.print_scale.is_some()
+            || opts.worksheet.is_some()
             || opts.color.is_some()
             || opts.opacity.is_some()
             || opts.brightness.is_some()
@@ -205,7 +213,9 @@ fn run(command: &str, mut args: Vec<OsString>, index: usize) -> Result<()> {
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
     let mut file = tempfile::NamedTempFile::new_in(dir)?;
-    if joining || download {
+    if grid {
+        print::grid(file.as_file_mut(), &opts)?;
+    } else if joining || download {
         let surface = if download {
             iiif::download(paths[0].to_str().ok_or(HELP)?)?
         } else {

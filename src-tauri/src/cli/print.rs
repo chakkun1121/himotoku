@@ -45,18 +45,7 @@ impl Document<'_> {
     }
 }
 
-pub fn save(
-    file: &mut File,
-    e: Edit,
-    opts: &Options,
-    src: &impl GenericImageView<Pixel = Rgba<u8>>,
-) -> Result<()> {
-    let sheet = opts.worksheet.is_some();
-    let dots = match opts.worksheet.as_deref() {
-        Some("dots") => true,
-        Some("blank") | None => false,
-        _ => return Err("メモ欄は dots または blank を指定してください".into()),
-    };
+fn paper(opts: &Options) -> Result<(f64, f64)> {
     let (pw, ph): (f64, f64) = match opts.paper.as_deref().unwrap_or("A4") {
         "A4" => (297., 210.),
         "A3" => (420., 297.),
@@ -76,6 +65,51 @@ pub fn save(
     if !(50.0..=1200.).contains(&pw) || !(50.0..=1200.).contains(&ph) {
         return Err("印刷用紙の寸法を確認してください".into());
     }
+    Ok((pw, ph))
+}
+
+pub fn grid(file: &mut File, opts: &Options) -> Result<()> {
+    let (pw, ph) = paper(opts)?;
+    if pw.min(ph) < 110. {
+        return Err("方眼用紙は縦横とも110 mm以上にしてください".into());
+    }
+    let pt = 72. / 25.4;
+    let mut doc = Document {
+        file: BufWriter::new(file),
+        offsets: vec![0; 5],
+    };
+    writeln!(doc.file, "%PDF-1.4")?;
+    doc.object(1, "/Type /Catalog /Pages 2 0 R", None)?;
+    doc.object(2, "/Type /Pages /Count 1 /Kids [3 0 R]", None)?;
+    doc.object(3,&format!("/Type /Page /Parent 2 0 R /MediaBox [0 0 {:.5} {:.5}] /Resources << >> /Contents 4 0 R",pw*pt,ph*pt),None)?;
+    let mut lines = String::new();
+    let (x, y) = ((pw - 100.) / 2. * pt, (ph - 100.) / 2. * pt);
+    for i in 0..=10 {
+        let d = i as f64 * 10. * pt;
+        let shade = if i % 10 == 0 { 0. } else { 0.6 };
+        lines.push_str(&format!("{shade} G 0.425 w {0:.5} {y:.5} m {0:.5} {1:.5} l S {x:.5} {2:.5} m {3:.5} {2:.5} l S\n",x+d,y+100.*pt,y+d,x+100.*pt));
+    }
+    doc.object(4, "", Some(lines.as_bytes()))?;
+    doc.finish()
+}
+
+pub fn save(
+    file: &mut File,
+    e: Edit,
+    opts: &Options,
+    src: &impl GenericImageView<Pixel = Rgba<u8>>,
+) -> Result<()> {
+    let sheet = opts.worksheet.is_some();
+    let dots = match opts.worksheet.as_deref() {
+        Some("dots") => true,
+        Some("blank") | None => false,
+        _ => return Err("メモ欄は dots または blank を指定してください".into()),
+    };
+    let (pw, ph) = paper(opts)?;
+    if opts.print_scale.is_some() && !sheet && opts.height.is_none() {
+        return Err("通常印刷の補正には --height-mm を指定してください".into());
+    }
+    let correction = opts.print_scale.unwrap_or(1.);
     if sheet && (opts.rows.is_some() || opts.saturation.is_some()) {
         return Err("ワークシートは1段固定です。彩度は --color で指定してください".into());
     }
@@ -110,8 +144,8 @@ pub fn save(
         return Err("段数は1～32です".into());
     }
     let band = ph / rows as f64;
-    let overlap = opts.overlap.unwrap_or(if sheet { 5. } else { 0. });
-    let height = opts.height.unwrap_or(if sheet { 100. } else { band });
+    let overlap = opts.overlap.unwrap_or(if sheet { 5. } else { 0. }) * correction;
+    let height = opts.height.unwrap_or(if sheet { 100. } else { band }) * correction;
     if !(0.0..=band.min(pw) - 1.).contains(&overlap) || !height.is_finite() || height <= 0. {
         return Err("印刷高さまたはのりしろが不正です".into());
     }
@@ -153,20 +187,21 @@ pub fn save(
     let mut guides = String::new();
     if dots {
         guides.push_str("q 0.706 G 1 J 0.85 w\n");
-        let mut y = 5.;
+        let gap = 5. * correction;
+        let mut y = gap;
         while y < margin - 0.01 {
             for py in [y, ph - margin + y] {
-                let mut x = 5.;
+                let mut x = gap;
                 while x < pw {
                     guides.push_str(&format!(
                         "{0:.3} {1:.3} m {0:.3} {1:.3} l S\n",
                         x * pt,
                         py * pt
                     ));
-                    x += 5.;
+                    x += gap;
                 }
             }
-            y += 5.;
+            y += gap;
         }
         guides.push_str("Q\n");
     }

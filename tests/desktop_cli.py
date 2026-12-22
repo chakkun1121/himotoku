@@ -139,6 +139,12 @@ with tempfile.TemporaryDirectory() as folder, HTTPServer(("127.0.0.1", 0), IIIF)
     run("--edit",root/"custom.pdf",source,"--worksheet","blank","--paper","250x180","--color","color")
     run("--edit",root/"portrait.pdf",source,"--worksheet","dots","--paper","A4P","--height-mm","80")
     assert b"226.77165 0 307.55906 cm" in (root/"portrait.pdf").read_bytes()
+    grid = root/"grid.pdf"
+    run("--print-grid",grid,"--paper","A4P")
+    assert grid.read_bytes().count(b" l S")==22
+    run("--print-grid",root/"tiny.pdf","--paper","90x120",success=False)
+    run("--edit",root/"corrected.pdf",source,"--worksheet","blank","--measured-mm","98")
+    assert b"289.24956 0 " in (root/"corrected.pdf").read_bytes()
     for option in [("--worksheet","invalid"),("--worksheet","dots","--rows","2"),
                    ("--worksheet","dots","--paper","210x90"),("--opacity","50")]:
         run("--edit",root/"bad.pdf",source,*option,success=False)

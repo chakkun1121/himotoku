@@ -1,3 +1,4 @@
+import {Calibration, fitsGrid, gridPreview, gridPDF, rememberCorrection, savedCorrection} from './calibration'
 import { Choice } from './choice'
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -17,6 +18,8 @@ import css from './print.css?inline'
 type Props={image:Raster,edit:Edit,backend:BackendAdapter,dialog:HTMLDialogElement,signal:AbortSignal}
 function PrintDialog({image,edit,backend,dialog,signal}:Props){
   const t=useSplitMessages()
+  const [calibrating,calibrate]=useState(false)
+  const [correction,setCorrection]=useState(savedCorrection)
   const [worksheet,sheet]=useState(false)
   const [size,setSize]=useState<PaperSize>('a4')
   const [orientation,orient]=useState<PaperOrientation>('landscape')
@@ -42,17 +45,24 @@ function PrintDialog({image,edit,backend,dialog,signal}:Props){
   const landscape=size!=='custom'&&orientation==='landscape'
   const [width,height]=landscape?[h,w]:[w,h]
   const band=height/rows
-  const options={width,height,rows:worksheet?1:rows,overlap,worksheet,dots:memo==='dots',
+  const factor=worksheet||mode==='real'?correction/100:1
+  const options={factor,width,height,rows:worksheet?1:rows,overlap,worksheet,dots:memo==='dots',
     imageHeight:worksheet?sheetHeight:mode==='real'?real*percent/100:band,
     brightness:worksheet?wb:filter?brightness:1,contrast:worksheet?wc:filter?contrast:1,
     saturation:worksheet?Number(color==='color'):filter?saturation:1,opacity:worksheet?opacity:1}
   const plan=layout(edit,options)
-  const total=plan.grid.totalPages,index=Math.min(page,total-1)
+  const total=plan.grid.totalPages,index=Math.max(0,Math.min(page,total-1))
   const key=JSON.stringify(options)
   useEffect(()=>{
     const controller=new AbortController()
     const target=frame.current!
     fail('')
+    if(calibrating){
+      target.replaceChildren()
+      if(fitsGrid(width,height))target.append(gridPreview(width,height))
+      load(false)
+      return
+    }
     if(plan.error){target.replaceChildren();load(false);return}
     load(true)
     const timer=setTimeout(()=>{
@@ -63,7 +73,14 @@ function PrintDialog({image,edit,backend,dialog,signal}:Props){
       }).catch(e=>{if(!controller.signal.aborted){load(false);fail(String(e))}})
     },120)
     return ()=>{clearTimeout(timer);controller.abort()}
-  },[key,index,image])
+  },[key,index,image,calibrating])
+  async function reference(){
+    work('方眼を保存中')
+    fail('')
+    try{await backend.download('pdf',gridPDF(width,height))}
+    catch(e){if(!signal.aborted)fail(String(e))}
+    finally{work('')}
+  }
   async function save(){
     if(plan.error||working||signal.aborted)return
     work('保存先を確認中')
@@ -76,17 +93,22 @@ function PrintDialog({image,edit,backend,dialog,signal}:Props){
   return <>
     <header>
       <button className="close" onClick={()=>dialog.close()} aria-label="閉じる">×</button>
-      <div className="tabs" inert={!!working}>
+      <div className="tabs" inert={!!working||calibrating}>
         <button aria-pressed={!worksheet} onClick={()=>{sheet(false);go(0)}}><span>{t.tabPrint}</span></button>
         <button aria-pressed={worksheet} onClick={()=>{sheet(true);go(0)}}><span>{t.tabWorksheet}</span></button>
       </div>
-      <button className="pdf" disabled={!!plan.error||!!working} onClick={save}><span>PDF を保存</span></button>
+      <button className="pdf" disabled={calibrating||!!plan.error||!!working} onClick={save}><span>PDF を保存</span></button>
     </header>
     <main className="himotoku">
-      <fieldset key={String(worksheet)} disabled={!!working} aria-label="印刷設定" onWheel={e=>{
+      <fieldset key={calibrating?"calibration":String(worksheet)} disabled={!!working} aria-label="印刷設定" onWheel={e=>{
         if(e.ctrlKey||e.deltaX||!e.deltaY)return
         e.currentTarget.scrollLeft-=e.deltaY
       }}>
+        {calibrating?<Calibration width={width} height={height} current={correction} fit={!worksheet&&mode==='fit'}
+          download={reference} cancel={()=>calibrate(false)} apply={n=>{
+            setCorrection(n);rememberCorrection(n);calibrate(false);go(0)
+          }}/>:<>
+        <button className="calibrate" onClick={()=>calibrate(true)}><span>寸法補正　{correction.toFixed(2)}%</span></button>
         {worksheet?<WorksheetSettings paper={paper}
           wsColorMode={color} onWsColorModeChange={setColor} wsBrightness={wb} onWsBrightnessChange={setWB}
           wsContrast={wc} onWsContrastChange={setWC} wsOpacity={opacity} onWsOpacityChange={setOpacity}
@@ -101,7 +123,7 @@ function PrintDialog({image,edit,backend,dialog,signal}:Props){
             <label className="block font-bold">画像の高さ（mm）
               <LengthInput minMm={0} maxMm={height} valueMm={sheetHeight} onChangeMm={setSheetHeight} className="sheet-height"/>
             </label>
-            <p>上下の余白　各 {Math.max(0,(height-sheetHeight)/2).toFixed(1)} mm</p>
+            <p>上下の余白　各 {Math.max(0,(height-sheetHeight*factor)/2).toFixed(1)} mm</p>
           </div>
         </WorksheetSettings>:
           <PrintSettings paper={paper} paperOrientation={orientation} onPaperOrientationChange={orient}
@@ -112,16 +134,17 @@ function PrintDialog({image,edit,backend,dialog,signal}:Props){
         <label className="block font-bold">{t.overlap('mm')}
           <LengthInput minMm={0} valueMm={overlap} onChangeMm={setOverlap} className="overlap"/>
         </label>
+        </>}
       </fieldset>
       <section aria-label="印刷プレビュー">
-        <span role="status">{plan.error||error||working||(loading?'プレビューを作成中':'印刷倍率は 100% に設定してください。')}</span>
-        <div className="summary">{width} × {height} mm　{plan.error?'':total+' 枚'}</div>
+        <span role="status">{error||working||(!calibrating&&plan.error)||(loading?'プレビューを作成中':'印刷倍率は 100% に設定してください。')}</span>
+        <div className="summary">{width} × {height} mm　{calibrating?'基準方眼':plan.error?'':total+' 枚'}</div>
         <div className="frame" ref={frame} aria-busy={loading}/>
-        <div className="pager">
+        {!calibrating&&<div className="pager">
           <button disabled={!index||!!working} onClick={()=>go(index-1)}><span>前へ</span></button>
           <span>{index+1} / {total}</span>
           <button disabled={index+1>=total||!!working} onClick={()=>go(index+1)}><span>次へ</span></button>
-        </div>
+        </div>}
       </section>
     </main>
 

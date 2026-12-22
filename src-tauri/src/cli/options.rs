@@ -28,6 +28,7 @@ pub(super) struct Options {
     pub rows: Option<u32>,
     pub overlap: Option<f64>,
     pub height: Option<f64>,
+    pub print_scale: Option<f64>,
 }
 fn numbers<T: std::str::FromStr, const N: usize>(s: &str) -> Result<[T; N]> {
     let v = s
@@ -58,6 +59,9 @@ impl Options {
             if flag == "--" {
                 inputs.extend(it);
                 break;
+            }
+            if command == "--print-grid" && flag != "--paper" {
+                return Err("方眼には用紙のみ指定できます".into());
             }
             if command == "--measure"
                 && !matches!(flag.as_ref(), "--measure" | "--px-per-cm" | "--calibrate")
@@ -121,11 +125,24 @@ impl Options {
                 "--paper" => opts.paper = Some(value),
                 "--rows" => opts.rows = Some(value.parse()?),
                 "--overlap-mm" => opts.overlap = Some(value.parse()?),
+                "--measured-mm" | "--print-scale" => {
+                    let n: f64 = value.parse()?;
+                    if !(50.0..=200.).contains(&n) || opts.print_scale.is_some() {
+                        return Err(
+                            "実測値または補正率を50～200の範囲で一つ指定してください".into()
+                        );
+                    }
+                    opts.print_scale = Some(if flag == "--measured-mm" {
+                        100. / n
+                    } else {
+                        n / 100.
+                    });
+                }
                 "--height-mm" => opts.height = Some(value.parse()?),
                 _ => return Err(format!("不明なオプション: {flag}").into()),
             }
         }
-        if inputs.is_empty() {
+        if inputs.is_empty() && command != "--print-grid" {
             return Err(HELP.into());
         }
         if opts.angle.is_some_and(|v| !(-45.0..=45.0).contains(&v))
