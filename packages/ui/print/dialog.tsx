@@ -10,6 +10,7 @@ import LengthInput from './site/_components/LengthInput'
 import { CONFIG } from './site/constants'
 import type { PaperSize, PaperOrientation, PrintMode, WsColorMode, WsMemoStyle } from './site/types'
 import { useSplitMessages } from './site/messages'
+import controls from '../controls.css?inline'
 import css from './print.css?inline'
 
 type Props={image:Raster,edit:Edit,backend:BackendAdapter,dialog:HTMLDialogElement,signal:AbortSignal}
@@ -19,6 +20,7 @@ function PrintDialog({image,edit,backend,dialog,signal}:Props){
   const [size,setSize]=useState<PaperSize>('a4')
   const [orientation,orient]=useState<PaperOrientation>('landscape')
   const [cw,setW]=useState(210),[ch,setH]=useState(297)
+  const [sheetHeight,setSheetHeight]=useState<number>(CONFIG.worksheetImageHeightMm)
   const [rows,setRows]=useState(1),[overlap,setOverlap]=useState(5)
   const [mode,setMode]=useState<PrintMode>('fit')
   const [real,setReal]=useState(210),[percent,setPercent]=useState(100)
@@ -36,11 +38,11 @@ function PrintDialog({image,edit,backend,dialog,signal}:Props){
     customWidthMm:cw,customHeightMm:ch,onCustomWidthChange:setW,onCustomHeightChange:setH,
     onCustomSizeBlur:()=>{}}
   const {w,h}=size==='custom'?{w:cw,h:ch}:CONFIG.paperDimensions[size]
-  const landscape=size!=='custom'&&(worksheet||orientation==='landscape')
+  const landscape=size!=='custom'&&orientation==='landscape'
   const [width,height]=landscape?[h,w]:[w,h]
   const band=height/rows
   const options={width,height,rows:worksheet?1:rows,overlap,worksheet,dots:memo==='dots',
-    imageHeight:worksheet?CONFIG.worksheetImageHeightMm:mode==='real'?real*percent/100:band,
+    imageHeight:worksheet?sheetHeight:mode==='real'?real*percent/100:band,
     brightness:worksheet?wb:filter?brightness:1,contrast:worksheet?wc:filter?contrast:1,
     saturation:worksheet?Number(color==='color'):filter?saturation:1,opacity:worksheet?opacity:1}
   const plan=layout(edit,options)
@@ -72,19 +74,35 @@ function PrintDialog({image,edit,backend,dialog,signal}:Props){
   }
   return <>
     <header>
-      <h1>印刷用 PDF</h1>
       <button className="close" onClick={()=>dialog.close()} aria-label="閉じる">×</button>
+      <div className="tabs" inert={!!working}>
+        <button aria-pressed={!worksheet} onClick={()=>{sheet(false);go(0)}}><span>{t.tabPrint}</span></button>
+        <button aria-pressed={worksheet} onClick={()=>{sheet(true);go(0)}}><span>{t.tabWorksheet}</span></button>
+      </div>
+      <button className="pdf" disabled={!!plan.error||!!working} onClick={save}><span>PDF を保存</span></button>
     </header>
-    <main>
-      <fieldset disabled={!!working}>
-        <div className="tabs">
-          <button aria-pressed={!worksheet} onClick={()=>{sheet(false);go(0)}}>{t.tabPrint}</button>
-          <button aria-pressed={worksheet} onClick={()=>{sheet(true);go(0)}}>{t.tabWorksheet}</button>
-        </div>
-        {worksheet?<WorksheetSettings paper={paper} memoHeightMm={Math.max(0,(height-CONFIG.worksheetImageHeightMm)/2)}
+    <main className="himotoku">
+      <fieldset key={String(worksheet)} disabled={!!working} aria-label="印刷設定" onWheel={e=>{
+        if(e.ctrlKey||e.deltaX||!e.deltaY)return
+        e.currentTarget.scrollLeft-=e.deltaY
+      }}>
+        {worksheet?<WorksheetSettings paper={paper}
           wsColorMode={color} onWsColorModeChange={setColor} wsBrightness={wb} onWsBrightnessChange={setWB}
           wsContrast={wc} onWsContrastChange={setWC} wsOpacity={opacity} onWsOpacityChange={setOpacity}
-          wsMemoStyle={memo} onWsMemoStyleChange={setMemo}/>:
+          wsMemoStyle={memo} onWsMemoStyleChange={setMemo}>
+          {size!=='custom'&&<label className="block font-bold">{t.orientation}
+            <span className="vertical-control choice"><select value={orientation} onChange={e=>orient(e.target.value as PaperOrientation)}>
+              <option value="landscape">{t.landscape}</option>
+              <option value="portrait">{t.portrait}</option>
+            </select></span>
+          </label>}
+          <div>
+            <label className="block font-bold">画像の高さ（mm）
+              <LengthInput minMm={0} maxMm={height} valueMm={sheetHeight} onChangeMm={setSheetHeight} className="sheet-height"/>
+            </label>
+            <p>上下の余白　各 {Math.max(0,(height-sheetHeight)/2).toFixed(1)} mm</p>
+          </div>
+        </WorksheetSettings>:
           <PrintSettings paper={paper} paperOrientation={orientation} onPaperOrientationChange={orient}
             rows={rows} onRowsChange={setRows} currentRowHeightMm={band} printMode={mode} onPrintModeChange={setMode}
             realHeightMm={real} onRealHeightMmChange={setReal} scaleOffset={percent} onScaleOffsetChange={setPercent}
@@ -95,6 +113,7 @@ function PrintDialog({image,edit,backend,dialog,signal}:Props){
         </label>
       </fieldset>
       <section aria-label="印刷プレビュー">
+        <span role="status">{plan.error||error||working||(loading?'プレビューを作成中':'印刷倍率は 100% に設定してください。')}</span>
         <div className="summary">{width} × {height} mm　{plan.error?'':total+' 枚'}</div>
         <div className="frame" ref={frame} aria-busy={loading}/>
         <div className="pager">
@@ -104,10 +123,7 @@ function PrintDialog({image,edit,backend,dialog,signal}:Props){
         </div>
       </section>
     </main>
-    <footer>
-      <span role="status">{plan.error||error||working||(loading?'プレビューを作成中':'印刷時の倍率は 100% に設定してください。')}</span>
-      <button className="pdf" disabled={!!plan.error||!!working} onClick={save}>PDF を保存</button>
-    </footer>
+
   </>
 }
 
@@ -127,7 +143,7 @@ export function showPrint(dialog:HTMLDialogElement,image:Raster,edit:Edit,backen
     dialog.onclose=null
     backend.settingsPage?.(false)
   }
-  root.render(<><style>{css}</style><PrintDialog {...{image,edit,backend,dialog,signal:controller.signal}}/></>)
+  root.render(<><style>{controls+css}</style><PrintDialog {...{image,edit,backend,dialog,signal:controller.signal}}/></>)
   dialog.showModal()
   backend.settingsPage?.(true)
 }

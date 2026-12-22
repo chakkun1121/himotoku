@@ -333,12 +333,12 @@ async function test() {
         await wait(()=>evaluate(`!!${panel}.querySelector('[name=wsMemo]:checked')`))
         assert(await evaluate(`(()=>{
           const b=${panel}.querySelector('.pdf'),r=b.getBoundingClientRect()
-          return getComputedStyle(b).writingMode==='horizontal-tb'&&r.bottom<=innerHeight+1&&r.right<=innerWidth+1
+          return getComputedStyle(b).writingMode==='vertical-rl'&&r.bottom<=innerHeight+1&&r.right<=innerWidth+1
         })()`))
         shot('worksheet')
         adb('shell','input','keyevent','4')
         await wait(()=>evaluate("!document.querySelector('dialog.printing-panel').open"))
-        console.log('PASS: horizontal worksheet preview, PDF button and Android back')
+        console.log('PASS: vertical worksheet preview, PDF button and Android back')
       }
       if(process.env.HIMOTOKU_TEST_CACHE){
         const centre=await evaluate(`(()=>{

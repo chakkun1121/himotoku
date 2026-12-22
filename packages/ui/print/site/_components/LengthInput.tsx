@@ -25,7 +25,7 @@ export default function LengthInput({
   const [draft, setDraft] = useState<string | null>(null);
 
   return (
-    <input
+    <span className="vertical-control length"><input
       type="number"
       step="any"
       value={draft ?? String(fromMm(valueMm, unit))}
@@ -40,6 +40,6 @@ export default function LengthInput({
         onBlur?.();
       }}
       className={className}
-    />
+    /></span>
   );
 }

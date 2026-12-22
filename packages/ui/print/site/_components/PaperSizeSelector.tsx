@@ -33,7 +33,7 @@ export default function PaperSizeSelector({
     <>
       <div>
         <label className="block font-bold mb-2">{t.paperSize}</label>
-        <select
+        <span className="vertical-control choice"><select
           value={paperSize}
           onChange={e => onPaperSizeChange(e.currentTarget.value as PaperSize)}
           className="w-full p-3 border border-washi-border rounded bg-white text-sumi focus:outline-none focus:border-enji transition-colors">
@@ -43,7 +43,7 @@ export default function PaperSizeSelector({
             </option>
           ))}
           <option value="custom">{t.customSize}</option>
-        </select>
+        </select></span>
       </div>
 
       {paperSize === "custom" && (

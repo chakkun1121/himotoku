@@ -29,8 +29,6 @@ const ja = {
   overlap: (u: string) => `のりしろ幅 （${u}）`,
 
   // ワークシート設定
-  wsFixed: (image: number, memo: number, u: string) =>
-    `※固定構成: 定形の用紙は横向き / 画像の高さ${image}${u}固定 / 上下${memo}${u}メモ領域`,
   wsImage: "画像の表現",
   wsColor: "カラー",
   wsMono: "白黒（モノクロ）",
@@ -38,9 +36,8 @@ const ja = {
   wsBrightness: "明るさ（全体）",
   wsContrast: "コントラスト（線の明瞭化）",
   wsStandard: "標準",
-  wsOpacity: "鉛筆書き込み用の薄さ（透明度）",
-  wsOpacityTip:
-    "【状態不良時のおすすめ】まず上のコントラストを150%〜200%に上げて細い線をハッキリ浮かせてから、このスライダーを50%〜70%に下げると、「線はよく見えるのに全体は淡くて鉛筆メモの邪魔にならない」という絶妙なワークシートに仕上がります。",
+  wsOpacity: "不透明度",
+  wsOpacityTip: "薄く印刷すると鉛筆で書き込めます。",
   wsMemo: "上下メモ欄のスタイル",
   wsMemoBlank: "無地（余白）",
   wsMemoDots: (gap: number, u: string) => `等間隔の点（${gap}${u}ドット方眼）`,

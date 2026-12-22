@@ -16,7 +16,7 @@
   --length:clamp(96px,36dvh,240px);
   --thickness:40px;
 }
-.himotoku .vertical-control > input {
+.himotoku .vertical-control > :is(input,select) {
   position:absolute;
   left:50%;
   top:50%;

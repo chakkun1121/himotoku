@@ -114,10 +114,10 @@ himotoku 'https://emuseum.nich.go.jp/iiifapi/100958000/manifest.json'
 
 画像は WebView から直接取得するため配信元の CORS 設定が必要です。デスクトップ版は Chrome 互換の UA に himotoku とバージョンを併記します。複数の画像サービスは目録の順に右から左へ並べ、先頭の高さに合わせます。「原寸保存」は PNG に結合します。高さが異なる画像はリサイズされます。
 
-「印刷」または Ctrl+P で横書きの全画面ダイアログを開きます。A4・A3・B4・B5 または任意の寸法を選び、プレビューで各ページを確認して「PDF を保存」を押します。右端から順に最大 300 dpi で出力します。印刷時は用紙に合わせた拡大縮小を解除し、倍率を 100% にします。
+「印刷」または Ctrl+P で縦書きの全画面ダイアログを開きます。A4・A3・B4・B5 または任意の寸法を選び、プレビューで各ページを確認して「PDF を保存」を押します。右端から順に最大 300 dpi で出力します。印刷時は用紙に合わせた拡大縮小を解除し、倍率を 100% にします。
 
 - 「通常分割印刷」では向き、段数、のりしろを指定します。実寸大で印刷する場合は作品の高さを入力して倍率を調整できます。
-- 「調査用ワークシート」では高さ 100 mm の画像の上下にメモ欄を設けます。無地または 5 mm 間隔のドット方眼を選べます。初期設定はモノクロ、不透明度 70% です。カラー、明るさ、コントラスト、不透明度を変更できます。
+- 「調査用ワークシート」では用紙の向きと画像の高さ（初期値 100 mm）を指定し、画像の上下にメモ欄を設けます。無地または 5 mm 間隔のドット方眼を選べます。初期設定はモノクロ、不透明度 70% です。カラー、明るさ、コントラスト、不透明度を変更できます。
 
 ## コマンドライン
 
@@ -157,7 +157,7 @@ himotoku --edit 水平.webp 原本.tif --level 10,90,1300,95
 himotoku --measure 10,20,110,20 原本.tif --px-per-cm 50
 himotoku --info 原本.tif
 himotoku --edit 印刷.pdf 作品.png --paper A3 --rows 2 --height-mm 120 --overlap-mm 5
-himotoku --edit 調査票.pdf 作品.png --worksheet dots --paper A4 --color mono --opacity 70
+himotoku --edit 調査票.pdf 作品.png --worksheet dots --paper A3P --height-mm 150 --color mono --opacity 70
 ```
 
 - 出力先を最初のコマンドの直後に置きます。`--edit` は画像1枚を処理します。`--auto-trim` は `--edit 出力 入力 --auto-trim` の短縮形です。連結や IIIF ダウンロードの後にも同じ編集設定を使えます。
@@ -167,7 +167,7 @@ himotoku --edit 調査票.pdf 作品.png --worksheet dots --paper A4 --color mon
 - `--measure 始点X,始点Y,終点X,終点Y` は画素距離を JSON で返します。`--px-per-cm` または1cmに相当する二点を `--calibrate 10,20,60,20` の形で指定できます。省略時は目盛りを1mmと仮定し、推定した場合は `estimated` が真になります。検出できないときは `cm` が null になります。
 - `--info` は画像のパス、容量、寸法、形式を JSON で出力します。ExifTool があればタグも付加します。未導入の場合は `metadata` が null です。
 - PDF は右端から順に、最大300dpiで配置します。`--paper` は横向きの A4・A3・B4・B5、縦向きの A4P・A3P・B4P・B5P、または幅と高さ（例 `250x180`）、`--rows` は1～32段です。高さとのりしろはmm単位です。既定は A4 横、1段、段の高さに合わせ、のりしろなしです。
-- `--worksheet dots` はドット方眼、`--worksheet blank` は無地のメモ欄です。定形用紙は横向き、1段、画像の高さは100 mm固定、のりしろの既定値は5 mmです。`--color mono|color` と `--opacity 10〜100` が使えます。通常印刷と共通で `--brightness 50〜150`、`--contrast 20〜250`、通常印刷のみ `--saturation 0〜200` をパーセントで指定できます。
+- `--worksheet dots` はドット方眼、`--worksheet blank` は無地のメモ欄です。定形用紙は既定で横向き（縦向きは A4P など）、1段、画像の高さは `--height-mm` で用紙より小さく指定でき（既定は100 mm）、のりしろの既定値は5 mmです。`--color mono|color` と `--opacity 10〜100` が使えます。通常印刷と共通で `--brightness 50〜150`、`--contrast 20〜250`、通常印刷のみ `--saturation 0〜200` をパーセントで指定できます。
 
 ## スマホで巨大な画像を開く
 

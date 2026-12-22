@@ -62,24 +62,22 @@ pub fn save(
         "A3" => (420., 297.),
         "B4" => (364., 257.),
         "B5" => (257., 182.),
-        "A4P" if !sheet => (210., 297.),
-        "A3P" if !sheet => (297., 420.),
-        "B4P" if !sheet => (257., 364.),
-        "B5P" if !sheet => (182., 257.),
+        "A4P" => (210., 297.),
+        "A3P" => (297., 420.),
+        "B4P" => (257., 364.),
+        "B5P" => (182., 257.),
         value => {
             let (w, h) = value.split_once('x').ok_or(
-                "用紙は A4、A3、B4、B5 または 幅x高さ。ワークシートの定形用紙は横向きです",
+                "用紙は A4、A3、B4、B5 または 幅x高さ。縦向きの定形用紙は末尾に P を付けます",
             )?;
             (w.parse()?, h.parse()?)
         }
     };
-    if !(50.0..=1200.).contains(&pw) || !(50.0..=1200.).contains(&ph) || sheet && ph <= 100. {
+    if !(50.0..=1200.).contains(&pw) || !(50.0..=1200.).contains(&ph) {
         return Err("印刷用紙の寸法を確認してください".into());
     }
-    if sheet && (opts.height.is_some() || opts.rows.is_some() || opts.saturation.is_some()) {
-        return Err(
-            "ワークシートは1段・高さ100mm固定です。彩度は --color で指定してください".into(),
-        );
+    if sheet && (opts.rows.is_some() || opts.saturation.is_some()) {
+        return Err("ワークシートは1段固定です。彩度は --color で指定してください".into());
     }
     if !sheet && (opts.opacity.is_some() || opts.color.is_some()) {
         return Err("--color、--opacity はワークシート専用です".into());
@@ -107,7 +105,6 @@ pub fn save(
     let sat = saturation as f64 / 100.;
     let gain = b * c * alpha;
     let offset = (1. - alpha) * 255. + 127.5 * (1. - c) * alpha * if sheet { b } else { 1. };
-    let margin = if sheet { (ph - 100.) / 2. } else { 0. };
     let rows = opts.rows.unwrap_or(1) as usize;
     if !(1..=32).contains(&rows) {
         return Err("段数は1～32です".into());
@@ -118,6 +115,10 @@ pub fn save(
     if !(0.0..=band.min(pw) - 1.).contains(&overlap) || !height.is_finite() || height <= 0. {
         return Err("印刷高さまたはのりしろが不正です".into());
     }
+    if sheet && height >= ph {
+        return Err("画像の高さは用紙の高さより小さくしてください".into());
+    }
+    let margin = if sheet { (ph - height) / 2. } else { 0. };
     let scale = height / e.h as f64;
     let width = scale * e.w as f64;
     let nx = (width / (pw - overlap)).ceil() as usize;

@@ -14,7 +14,7 @@ export function layout(edit:Edit,options:PrintOptions){
   const source={width:edit.w,height:edit.h}
   const grid=computeSliceGrid({source,currentPdfW:width,currentRowHeightMm:band,currentScale:scale,overlapMm:overlap,effectiveRows:rows})
   const error=![width,height].every(n=>n>=CONFIG.customPaperMinMm&&n<=CONFIG.customPaperMaxMm)?'用紙の幅と高さは50〜1200 mmで指定してください。'
-    :worksheet&&height<=CONFIG.worksheetImageHeightMm?'メモ欄を確保するため、用紙の高さを100 mmより大きくしてください。'
+    :worksheet&&height<=imageHeight?'画像の高さは用紙の高さより小さくしてください。'
     :!Number.isFinite(imageHeight)||imageHeight<=0?'作品の高さを入力してください。'
     :!Number.isFinite(overlap)||overlap<0||!grid.totalCells?'のりしろ幅を確認してください。'
     :grid.totalCells>100000?'分割数が多すぎます。印刷範囲を小さくしてください。':''

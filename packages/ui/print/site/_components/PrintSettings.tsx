@@ -60,7 +60,7 @@ export default function PrintSettings({
       {paper.paperSize !== "custom" && (
         <div>
           <label className="block font-bold mb-2">{t.orientation}</label>
-          <select
+          <span className="vertical-control choice"><select
             value={paperOrientation}
             onChange={e =>
               onPaperOrientationChange(e.currentTarget.value as PaperOrientation)
@@ -68,7 +68,7 @@ export default function PrintSettings({
             className="w-full p-3 border border-washi-border rounded bg-white text-sumi focus:outline-none focus:border-enji transition-colors">
             <option value="landscape">{t.landscape}</option>
             <option value="portrait">{t.portrait}</option>
-          </select>
+          </select></span>
         </div>
       )}
 
@@ -77,7 +77,7 @@ export default function PrintSettings({
         <p className="text-sm text-sumi-light mb-2 leading-relaxed">
           {t.rowsHelp}
         </p>
-        <select
+        <span className="vertical-control choice"><select
           value={rows}
           onChange={e => onRowsChange(parseInt(e.currentTarget.value, 10))}
           className="w-full p-3 border border-washi-border rounded bg-white text-sumi focus:outline-none focus:border-enji transition-colors">
@@ -86,7 +86,7 @@ export default function PrintSettings({
           <option value={3}>{t.rowsOption(3)}</option>
           <option value={4}>{t.rowsOption(4)}</option>
           <option value={5}>{t.rowsOption(5)}</option>
-        </select>
+        </select></span>
         <p className="text-xs text-enji mt-1 font-semibold">
           {t.rowHeight(fixedFromMm(currentRowHeightMm, unit), unit)}
         </p>
@@ -137,7 +137,7 @@ export default function PrintSettings({
                   {scaleOffset}%
                 </span>
               </div>
-              <input
+              <span className="vertical-control slider"><input
                 type="range"
                 min="50"
                 max="150"
@@ -147,7 +147,7 @@ export default function PrintSettings({
                   onScaleOffsetChange(parseInt(e.currentTarget.value, 10))
                 }
                 className="w-full accent-enji"
-              />
+              /></span>
             </div>
           </div>
         )}
@@ -171,7 +171,7 @@ export default function PrintSettings({
                 <label className="text-sm font-bold">{t.brightness}</label>
                 <span className="text-sm">{brightness.toFixed(2)}</span>
               </div>
-              <input
+              <span className="vertical-control slider"><input
                 type="range"
                 min="0.5"
                 max="1.5"
@@ -181,14 +181,14 @@ export default function PrintSettings({
                   onBrightnessChange(parseFloat(e.currentTarget.value))
                 }
                 className="w-full accent-enji"
-              />
+              /></span>
             </div>
             <div>
               <div className="flex justify-between mb-1">
                 <label className="text-sm font-bold">{t.contrast}</label>
                 <span className="text-sm">{contrast.toFixed(2)}</span>
               </div>
-              <input
+              <span className="vertical-control slider"><input
                 type="range"
                 min="0.5"
                 max="2.0"
@@ -198,14 +198,14 @@ export default function PrintSettings({
                   onContrastChange(parseFloat(e.currentTarget.value))
                 }
                 className="w-full accent-enji"
-              />
+              /></span>
             </div>
             <div>
               <div className="flex justify-between mb-1">
                 <label className="text-sm font-bold">{t.saturate}</label>
                 <span className="text-sm">{saturate.toFixed(2)}</span>
               </div>
-              <input
+              <span className="vertical-control slider"><input
                 type="range"
                 min="0"
                 max="2.0"
@@ -215,7 +215,7 @@ export default function PrintSettings({
                   onSaturateChange(parseFloat(e.currentTarget.value))
                 }
                 className="w-full accent-enji"
-              />
+              /></span>
             </div>
           </div>
         )}

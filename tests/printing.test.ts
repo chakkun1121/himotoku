@@ -22,3 +22,12 @@ test('メモ欄のない用紙、負ののりしろ、過大な分割を保存�
   }
   expect(layout(image,{...sheet,worksheet:false,rows:2,imageHeight:220}).grid.totalSlicesY).toBe(3)
 })
+test('縦向きA4と高さ90mmの任意用紙でも指定した画像高で中央に配置',()=>{
+  for(const [width,height,imageHeight] of [[210,297,80],[250,90,60]]){
+    const {grid,source,scale,band,error}=layout(image,{...sheet,width,height,imageHeight})
+    expect(error).toBe('')
+    const first=getSliceCell(grid,source,0)!
+    expect((band-first.sH*scale)/2).toBeCloseTo((height-imageHeight)/2)
+    expect(grid.totalPages).toBe(Math.ceil(imageHeight*20/(width-sheet.overlap)))
+  }
+})

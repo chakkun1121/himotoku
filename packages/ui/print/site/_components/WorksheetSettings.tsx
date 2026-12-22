@@ -7,7 +7,7 @@ import PaperSizeSelector, { type PaperSizeProps } from "./PaperSizeSelector";
 
 type WorksheetSettingsProps = {
   paper: PaperSizeProps;
-  memoHeightMm: number;
+  children: React.ReactNode;
   wsColorMode: WsColorMode;
   onWsColorModeChange: (mode: WsColorMode) => void;
   wsBrightness: number;
@@ -22,7 +22,7 @@ type WorksheetSettingsProps = {
 
 export default function WorksheetSettings({
   paper,
-  memoHeightMm,
+  children,
   wsColorMode,
   onWsColorModeChange,
   wsBrightness,
@@ -38,16 +38,8 @@ export default function WorksheetSettings({
   const unit = useUnit();
   return (
     <div className="mb-6 p-4 border border-washi-border bg-white/40 rounded space-y-5">
-      <p className="text-xs text-sumi-light leading-relaxed font-semibold">
-        {/* mm の小数は1桁まで（US Letter は 57.95mm） */}
-        {t.wsFixed(
-          fromMm(CONFIG.worksheetImageHeightMm, unit),
-          fromMm(Math.round(memoHeightMm * 10) / 10, unit),
-          unit,
-        )}
-      </p>
-
       <PaperSizeSelector {...paper} />
+      {children}
 
       <div>
         <label className="block text-sm font-bold mb-2">{t.wsImage}</label>
@@ -89,7 +81,7 @@ export default function WorksheetSettings({
                 : `${Math.round(wsBrightness * 100)}%`}
             </span>
           </div>
-          <input
+          <span className="vertical-control slider"><input
             type="range"
             min="0.5"
             max="1.5"
@@ -99,7 +91,7 @@ export default function WorksheetSettings({
               onWsBrightnessChange(parseFloat(e.currentTarget.value))
             }
             className="w-full accent-enji"
-          />
+          /></span>
         </div>
 
         <div>
@@ -111,7 +103,7 @@ export default function WorksheetSettings({
               {wsContrast === 1.0 ? t.wsStandard : `${Math.round(wsContrast * 100)}%`}
             </span>
           </div>
-          <input
+          <span className="vertical-control slider"><input
             type="range"
             min="0.2"
             max="2.5"
@@ -121,7 +113,7 @@ export default function WorksheetSettings({
               onWsContrastChange(parseFloat(e.currentTarget.value))
             }
             className="w-full accent-enji"
-          />
+          /></span>
         </div>
 
         <div className="bg-white/60 p-2.5 border border-dashed border-washi-border rounded">
@@ -133,7 +125,7 @@ export default function WorksheetSettings({
               {Math.round(wsOpacity * 100)}%
             </span>
           </div>
-          <input
+          <span className="vertical-control slider"><input
             type="range"
             min="0.1"
             max="1.0"
@@ -141,7 +133,7 @@ export default function WorksheetSettings({
             value={wsOpacity}
             onChange={e => onWsOpacityChange(parseFloat(e.currentTarget.value))}
             className="w-full accent-enji"
-          />
+          /></span>
           <p className="text-[10px] text-sumi-light mt-1 leading-relaxed">
             {t.wsOpacityTip}
           </p>
