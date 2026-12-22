@@ -81,3 +81,32 @@ pub fn encode(image: DynamicImage, quality: u8) -> Result<Vec<u8>, String> {
     img_jxl::enc::encode_ex(&surface, &params)
         .map_err(|code| format!("JPEG XL の保存に失敗しました（{code}）"))
 }
+
+// JFLib's std startup code references this Rust-ABI symbol even in a codec-only
+// consumer. Tauri and the Rust test harness each provide their own real main.
+// Match the no-op entry point supplied by jflib-rt's test_main! macro.
+#[cfg(desktop)]
+#[unsafe(no_mangle)]
+fn jfgui_main() -> i32 {
+    0
+}
+
+#[cfg(all(test, desktop))]
+#[test]
+fn desktop_jxl_round_trip() {
+    let dir = tempfile::tempdir().unwrap();
+    let original = decode(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../tests/fixtures/green.jxl")
+            .as_path(),
+    )
+    .unwrap()
+    .unwrap();
+    let path = dir.path().join("roundtrip.jxl");
+    std::fs::write(&path, encode(original.clone(), 0).unwrap()).unwrap();
+    assert_eq!(size(&path).unwrap(), Some((64, 32)));
+    assert_eq!(
+        decode(&path).unwrap().unwrap().to_rgba8(),
+        original.to_rgba8()
+    );
+}
