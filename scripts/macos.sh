@@ -8,6 +8,7 @@ product=$(node -p 'require("./src-tauri/tauri.conf.json").productName')
 app="src-tauri/target/universal-apple-darwin/release/bundle/macos/$product.app"
 executable=$(plutil -extract CFBundleExecutable raw -o - "$app/Contents/Info.plist")
 bin="$app/Contents/MacOS/$executable"
+plutil -insert CFBundleURLTypes -json "[{\"CFBundleURLName\":\"$product\",\"CFBundleURLSchemes\":[\"$product\"]}]" "$app/Contents/Info.plist"
 lipo "$bin" -verify_arch arm64 x86_64
 plutil -extract CFBundleDocumentTypes json -o - "$app/Contents/Info.plist" | grep -q png
 # Development builds have no Developer ID. Sign the combined binary after lipo.

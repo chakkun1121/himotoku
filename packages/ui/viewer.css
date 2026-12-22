@@ -791,3 +791,18 @@ html.android .himotoku:not(.touch-fullscreen) .tools {
   font-synthesis:none;
   letter-spacing:.025em;
 }
+
+.himotoku .app-choice {
+  color:var(--ink); background:var(--paper); margin:auto;
+  border:1px solid var(--edge); border-radius:5px;
+  padding:clamp(12px,4vmin,26px); max-width:calc(100vw - 20px);
+  max-height:calc(100dvh - 24px); font-size:clamp(16px,4.5dvh,20px);
+}
+.himotoku .app-choice[open] { display:flex;flex-direction:column;align-items:center;gap:.7em }
+.himotoku .app-choice::backdrop { background:#19130e88 }
+.himotoku .app-choice h2 { font-size:1.18em;font-weight:400;margin:0 }
+.himotoku .app-choice p { height:min(16em,66dvh);line-height:1.55;font-size:.9em;margin:0 }
+.himotoku .app-choice button { height:auto;padding:.7em 0; border:1px solid var(--edge); border-radius:3px }
+.himotoku .app-choice button span,.himotoku .app-choice p { font-family:NotoUI,Kouzan,serif }
+.himotoku .app-choice .launch-app { background:var(--red);color:var(--paper) }
+.himotoku .app-choice a { color:var(--ink);font-size:.9em;text-underline-offset:.25em }

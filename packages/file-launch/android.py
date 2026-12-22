@@ -12,7 +12,8 @@ if not types or not all(re.fullmatch(r'[a-z0-9.+-]+/[a-z0-9.+-]+', t) for t in t
     raise ValueError('Invalid file types')
 package = re.search(r'^package (.+)$', activity.read_text(), re.MULTILINE)[1]
 template = Path(__file__).with_name('MainActivity.kt.in').read_text()
-activity.write_text(template.replace('__PACKAGE__', package)
+scheme = 'himotoku-beta' if json.loads(Path('public/version.json').read_text())['channel']=='beta' else 'himotoku'
+activity.write_text(template.replace('__PACKAGE__', package).replace('__APP_SCHEME__',scheme)
                     .replace('__MIME_TYPES__', ', '.join(map(json.dumps, types))))
 ns = 'http://schemas.android.com/apk/res/android'
 ET.register_namespace('android', ns)
@@ -58,5 +59,10 @@ for action in ('VIEW', 'SEND', 'SEND_MULTIPLE'):
         if action == 'VIEW':
             attrs[f'{{{ns}}}scheme'] = 'content'
         ET.SubElement(intent, 'data', attrs)
+link = ET.SubElement(main, 'intent-filter')
+ET.SubElement(link,'action',{name:'android.intent.action.VIEW'})
+for category in ('DEFAULT','BROWSABLE'):
+    ET.SubElement(link,'category',{name:'android.intent.category.'+category})
+ET.SubElement(link,'data',{attr+'scheme':scheme,attr+'host':'open'})
 ET.indent(doc)
 doc.write(manifest, encoding='utf-8', xml_declaration=True)

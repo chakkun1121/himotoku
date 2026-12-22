@@ -35,12 +35,33 @@ use tauri::Manager;
 #[path = "mobile.rs"]
 mod gallery;
 
+// Finder can send a URL before the webview has attached its event listener.
+#[cfg(target_os = "macos")]
+#[derive(Default)]
+struct LinkLaunch {
+    ready: bool,
+    pending: Option<String>,
+}
+
 #[cfg(desktop)]
 #[tauri::command]
-fn launch_url() -> Option<String> {
+fn launch_url(#[allow(unused_variables)] app: tauri::AppHandle) -> Option<String> {
+    #[cfg(target_os = "macos")]
+    {
+        let state = app.state::<std::sync::Mutex<LinkLaunch>>();
+        let mut link = state.lock().ok()?;
+        link.ready = true;
+        if let Some(url) = link.pending.take() {
+            return Some(url);
+        }
+    }
     let arg = std::env::args_os().nth(1)?.into_string().ok()?;
     let url = tauri::Url::parse(&arg).ok()?;
-    matches!(url.scheme(), "http" | "https").then_some(arg)
+    matches!(
+        url.scheme(),
+        "http" | "https" | "himotoku" | "himotoku-beta"
+    )
+    .then_some(arg)
 }
 
 #[cfg(desktop)]
@@ -83,7 +104,11 @@ fn open_external(url: &str) -> Result<(), String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     #[cfg(desktop)]
-    if let Some(result) = cli::batch() {
+    if !std::env::args_os().nth(1).is_some_and(|arg| {
+        let arg = arg.to_string_lossy();
+        arg.starts_with("himotoku:") || arg.starts_with("himotoku-beta:")
+    }) && let Some(result) = cli::batch()
+    {
         if let Err(error) = result {
             eprintln!("himotoku: {error}");
             std::process::exit(1);
@@ -94,6 +119,8 @@ pub fn run() {
     #[cfg(target_os = "linux")]
     renderer::prepare(&context.config().identifier);
     let app = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let app = app.manage(std::sync::Mutex::new(LinkLaunch::default()));
     #[cfg(any(desktop, target_os = "android"))]
     let app = app
         .manage(raster::Cache::default())
@@ -169,7 +196,20 @@ pub fn run() {
     #[cfg(target_os = "macos")]
     app.run(|handle, event| {
         if let tauri::RunEvent::Opened { urls } = event {
-            if let Some(path) = urls.iter().find_map(|url| url.to_file_path().ok()) {
+            if let Some(url) = urls
+                .iter()
+                .find(|url| matches!(url.scheme(), "himotoku" | "himotoku-beta"))
+            {
+                let state = handle.state::<std::sync::Mutex<LinkLaunch>>();
+                if let Ok(mut link) = state.lock() {
+                    if link.ready {
+                        drop(link);
+                        let _ = tauri::Emitter::emit(handle, "iiif-open", url.as_str());
+                    } else {
+                        link.pending = Some(url.to_string());
+                    }
+                }
+            } else if let Some(path) = urls.iter().find_map(|url| url.to_file_path().ok()) {
                 gallery::finder_open(handle, path);
             }
         }

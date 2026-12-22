@@ -9,6 +9,7 @@ export const editDrawers = `
   ${button('local-file','ローカルファイル')}
   <button class="remote"><img src="${import.meta.env.BASE_URL}iiif-logo.png" alt="" width="22" height="19"><span>IIIF</span></button>
   ${button('history','履歴から開く')}
+  ${button('native-open','アプリで開く')}
   ${button('close-open','閉じる')}
 </aside>
 <aside class="drawer history-panel" aria-label="履歴から開く" hidden>
@@ -21,7 +22,7 @@ export const editDrawers = `
 </aside>
 <aside class="drawer remote-panel" hidden>
   ${button('back-remote','戻る')}${textBox('address','画像情報・目録','url')}
-  ${button('connect','開く')}${button('full','原寸保存')}
+  ${button('connect','開く')}${button('native-iiif','アプリで開く')}${button('full','原寸保存')}
 </aside>
 <dialog class="printing-panel" aria-label="印刷用 PDF"><div></div></dialog>
 <aside class="drawer combine-panel" hidden>

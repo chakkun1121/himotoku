@@ -112,6 +112,20 @@
 himotoku 'https://emuseum.nich.go.jp/iiifapi/100958000/manifest.json'
 ```
 
+Web 版へのリンクでは、目録または info.json の URL を `iiif` に指定できます。[通常版で開く例](https://himotoku.chakkun1121.com/app/?iiif=https%3A%2F%2Femuseum.nich.go.jp%2Fiiifapi%2F100958000%2Fmanifest.json)と[ベータ版で開く例](https://himotoku.chakkun1121.com/app-beta/?iiif=https%3A%2F%2Femuseum.nich.go.jp%2Fiiifapi%2F100958000%2Fmanifest.json)があります。読み取り直後にアドレスから `iiif` を消します。再読み込みしても同じ作品を自動で開き直しません。共有するリンクには公開 URL を使ってください。
+
+```js
+const viewer = new URL('https://himotoku.chakkun1121.com/app/')
+viewer.searchParams.set('iiif', manifestUrl)
+link.href = viewer.href
+```
+
+IIIF リンクを開くと「アプリで開く」「Web 版で続ける」を選べます。「アプリで開く」を選ぶと、このブラウザーでは次回から同じ版のアプリの起動を自動で試みます。通常版とベータ版の選択は別々に保存します。自動起動できない場合はダイアログから再試行できます。「Web 版で続ける」を選ぶと自動起動を解除します。「設定」→「操作」→「IIIF リンクをアプリで開く」でも変更できます。
+
+「開く」→「アプリで開く」で閲覧中の IIIF の URL を端末のアプリに渡せます。「IIIF」の入力欄からも直接渡せます。通常版は通常版だけを、ベータ版はベータ版だけを呼び出します。ブラウザーで確認が出たら起動を許可してください。渡すのは作品の URL だけです。ローカルファイルと編集内容は転送されません。
+
+この機能にはリンクを登録する版のインストールが必要です。Windows はインストーラー版、Linux は APT または install.sh を使います。単体のポータブル実行ファイルや AppImage は起動先を自動登録しません。
+
 画像は WebView から直接取得するため配信元の CORS 設定が必要です。デスクトップ版は Chrome 互換の UA に himotoku とバージョンを併記します。複数の画像サービスは目録の順に右から左へ並べ、先頭の高さに合わせます。「原寸保存」は PNG に結合します。高さが異なる画像はリサイズされます。
 
 「印刷」または Ctrl+P で縦書きの全画面ダイアログを開きます。A4・A3・B4・B5 または任意の寸法を選び、プレビューで各ページを確認して「PDF を保存」を押します。右端から順に最大 300 dpi で出力します。印刷時は用紙に合わせた拡大縮小を解除し、倍率を 100% にします。

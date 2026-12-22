@@ -36,7 +36,13 @@ with tempfile.TemporaryDirectory() as directory:
         assert activity.get(ns+'resizeableActivity') == 'true'
         assert activity.get(ns+'screenOrientation') is None
         assert {'uiMode','screenSize','screenLayout','density'} <= set(activity.get(ns+'configChanges').split('|'))
-        assert len(activity.findall('intent-filter')) == 3
+        assert len(activity.findall('intent-filter')) == 4
+        scheme = 'himotoku-beta' if channel == 'beta' else 'himotoku'
         for intent in activity.findall('intent-filter'):
+            if intent.find(f"category[@{ns}name='android.intent.category.BROWSABLE']") is not None:
+                assert intent.find('data').get(ns+'scheme') == scheme
+                assert intent.find('data').get(ns+'host') == 'open'
+                assert 'link?.scheme == "'+scheme+'"' in (src / 'MainActivity.kt').read_text()
+                continue
             assert {'image/tiff','image/jxl','image/jp2','image/j2c','image/bmp'} <= {data.get(ns+'mimeType') for data in intent.findall('data')}
         assert '__MIME_TYPES__' not in (src / 'MainActivity.kt').read_text()

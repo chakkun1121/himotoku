@@ -55,6 +55,9 @@
   WriteRegStr HKCU "${HIMO_CAP}" "ApplicationName" "${PRODUCTNAME}"
   WriteRegStr HKCU "${HIMO_CAP}" "ApplicationDescription" "${PRODUCTNAME} image viewer"
   WriteRegStr HKCU "Software\RegisteredApplications" "${PRODUCTNAME}" "${HIMO_CAP}"
+  WriteRegStr HKCU "${HIMO_CLASSES}\${PRODUCTNAME}" "" "URL:${PRODUCTNAME}"
+  WriteRegStr HKCU "${HIMO_CLASSES}\${PRODUCTNAME}" "URL Protocol" ""
+  WriteRegStr HKCU "${HIMO_CLASSES}\${PRODUCTNAME}\shell\open\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" "%1"'
   !insertmacro ImageTypes Install
   !insertmacro UserPath Install
   !undef HIMO_CAP
@@ -62,6 +65,10 @@
 
 !macro NSIS_HOOK_PREUNINSTALL
   !insertmacro HimoKeys
+  ReadRegStr $0 HKCU "${HIMO_CLASSES}\${PRODUCTNAME}\shell\open\command" ""
+  ${If} $0 == '"$INSTDIR\${MAINBINARYNAME}.exe" "%1"'
+    DeleteRegKey HKCU "${HIMO_CLASSES}\${PRODUCTNAME}"
+  ${EndIf}
   !insertmacro ImageTypes Remove
   DeleteRegValue HKCU "Software\RegisteredApplications" "${PRODUCTNAME}"
   DeleteRegKey HKCU "${HIMO_CAP}"

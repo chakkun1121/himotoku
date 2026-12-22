@@ -17,7 +17,7 @@ trap 'rm -f "$temp"' EXIT
 install -s -m755 src-tauri/target/release/himotoku "$temp"
 mv -f "$temp" "$bin/himotoku"
 install -m644 src-tauri/icons/128x128.png "$data/icons/hicolor/128x128/apps/himotoku.png"
-sed "s|^Exec=.*|Exec=\"$bin/himotoku\" %f|" src-tauri/himotoku.desktop > "$desktop"
+sed "s|^Exec=.*|Exec=\"$bin/himotoku\" %u|" src-tauri/himotoku.desktop > "$desktop"
 desktop-file-validate "$desktop"
 update-desktop-database "$apps"
 sh scripts/ensure-path.sh

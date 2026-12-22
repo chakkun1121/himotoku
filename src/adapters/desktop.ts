@@ -1,3 +1,5 @@
+import { readAppLink } from '../../packages/file-launch/iiif-link'
+import build from '../../public/version.json'
 import { listenForFiles } from '../../packages/file-launch'
 import { imageWindow } from './window-size'
 import { getCurrentWindow, currentMonitor, PhysicalSize, PhysicalPosition } from '@tauri-apps/api/window'
@@ -106,7 +108,10 @@ export class TauriDesktopAdapter extends BrowserFallbackAdapter {
   async launchImage(signal?:AbortSignal) {
     await this.listening
     const url = await invoke<string|null>('launch_url')
-    return url ? openIIIF(url,signal) : this.folder('launch')
+    if(!url)return this.folder('launch')
+    if(/^https?:/i.test(url))return openIIIF(url,signal)
+    const source=readAppLink(url,build.channel==='beta')
+    return source?openIIIF(source,signal):undefined
   }
 
   override open(file?: File | File[]) {
@@ -118,7 +123,14 @@ export class TauriDesktopAdapter extends BrowserFallbackAdapter {
       platform: 'desktop',
       open: callback,
       files: files => this.open(files),
-      desktop: open => listen('image-dropped', () => open(() => this.folder('drop')))
+      desktop: async open => {
+        const files=await listen('image-dropped', () => open(() => this.folder('drop')))
+        const links=await listen<string>('iiif-open',event=>open(async()=>{
+          const source=readAppLink(event.payload,build.channel==='beta')
+          return source?openIIIF(source):undefined
+        }))
+        return ()=>{links();files()}
+      }
     })
     return this.listening
   }

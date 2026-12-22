@@ -35,6 +35,8 @@ export type AlignmentOptions = { pair?:[number,number], signal: AbortSignal, pro
 export interface BackendAdapter {
   readonly saveOnApply?: boolean
   readonly browserHistory?: boolean
+  appLink?(source?:string):string
+  listenIIIF?(receive:(source:string)=>void,signal:AbortSignal):void
   openHelp?(): void | Promise<void>
   settingsPage?(show:boolean): void
   setFullscreen?(enabled:boolean): Promise<void>

@@ -1,3 +1,5 @@
+import { launchApp, offerApp, prefersApp, setPreferredApp } from './app-dialog'
+import { openIIIF } from './iiif'
 import { LargeWebImage, showWebLimit } from '../file-launch/web-limit'
 import {readTiles, clearTiles, type Preview} from './preview-cache'
 import { shortcutGuide, shortcutKey } from './shortcuts'
@@ -72,7 +74,9 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
           <div>${textBox('threshold','横幅と高さの比','decimal',8)}
           <button class="apply"><span>適用</span></button></div>
         </section>
-        <section><h3>操作</h3><button class="shortcuts" aria-keyshortcuts="?"><span>ショートカット一覧</span></button></section>
+        <section><h3>操作</h3>
+          ${backend.appLink?'<label><input type="checkbox" class="prefer-app">IIIF リンクをアプリで開く</label>':''}
+          <button class="shortcuts" aria-keyshortcuts="?"><span>ショートカット一覧</span></button></section>
         <section>
           <h3>画像キャッシュ</h3>
           <button class="clear-cache"><span>画像キャッシュを消去</span></button>
@@ -302,6 +306,9 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     finally{clear.disabled=false}
   }
   const settings = get('.settings')
+  const preferApp=root.querySelector<HTMLInputElement>('.prefer-app')
+  const editionLink=backend.appLink?.()
+  if(preferApp&&editionLink)preferApp.onchange=()=>setPreferredApp(editionLink,preferApp.checked)
   const back = get('.options .back')
   function settingsPage(show: boolean) {
     if (show === !options.hidden) return
@@ -313,6 +320,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     settings.setAttribute('aria-expanded',String(show))
     backend.settingsPage?.(show)
     if (show) {
+      if(preferApp&&editionLink)preferApp.checked=prefersApp(editionLink)
       threshold.value = localStorage.getItem('himotoku:threshold') || '8'
       get('.settings-body').scrollLeft = 0
       back.focus({preventScroll:true})
@@ -476,6 +484,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       painter.setPreview()
       navigatorUI.clear()
       current = result
+      address.value=result.url??''
       root.dispatchEvent(new Event('picture-loaded'))
       editor.load(result)
       completed=true
@@ -532,6 +541,24 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   }
   next.onclick = () => step(1)
   prev.onclick = () => step(-1)
+  const address=root.querySelector<HTMLInputElement>('.address')!
+  const handoff=get('.native-open'), remoteHandoff=get('.native-iiif')
+  handoff.hidden=remoteHandoff.hidden=!backend.appLink
+  function handOff(source?:string){
+    try{
+      const link=backend.appLink?.(source)
+      if(link)launchApp(link)
+    }catch{message.textContent='画像のアドレスが不正です'}
+  }
+  handoff.onclick=()=>handOff(current?.url??(!current?address.value.trim():undefined))
+  remoteHandoff.onclick=()=>handOff(address.value.trim()||current?.url)
+  backend.listenIIIF?.(source=>{
+    address.value=source
+    if(source&&backend.appLink){
+      try{offerApp(root,backend.appLink(source),signal)}catch{/* open reports invalid URLs */}
+    }
+    void open(abort=>openIIIF(source,abort))
+  },signal)
   const unlisten = backend.onDrop?.(open)
   if (backend.launchImage) void open(backend.launchImage.bind(backend))
   root.querySelectorAll<HTMLButtonElement>('.open').forEach(b => b.onclick = () => {

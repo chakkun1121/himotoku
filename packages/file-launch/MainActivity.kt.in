@@ -205,6 +205,7 @@ class MainActivity : TauriActivity() {
     }
     private var browser: WebView? = null
     private val reader = Executors.newSingleThreadExecutor()
+    private var pendingLink: String? = null
     private var pending = emptyList<Uri>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -267,6 +268,14 @@ class MainActivity : TauriActivity() {
 
     @Suppress("DEPRECATION")
     private fun receive(intent: Intent) {
+        val link = intent.data
+        if (intent.action == Intent.ACTION_VIEW && link?.scheme == "__APP_SCHEME__" && link.host == "open") {
+            pendingLink = link.toString()
+            pending = emptyList()
+            intent.data = null
+            deliver()
+            return
+        }
         val items = when (intent.action) {
             Intent.ACTION_VIEW -> listOfNotNull(intent.data)
             Intent.ACTION_SEND -> listOfNotNull(intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
@@ -301,7 +310,7 @@ class MainActivity : TauriActivity() {
 
     private fun deliver() {
         val view = browser ?: return
-        if (pending.isEmpty() && pickerPort != null) return
+        if (pendingLink == null && pending.isEmpty() && pickerPort != null) return
         view.evaluateJavascript("window.fileLaunchReady === true") { ready ->
             if (browser !== view) return@evaluateJavascript
             val origin = Uri.parse(view.url ?: "")
@@ -342,6 +351,11 @@ class MainActivity : TauriActivity() {
                     }
                 })
                 view.postWebMessage(WebMessage("file-picker", arrayOf(pair[1])),
+                    Uri.parse("${origin.scheme}://tauri.localhost"))
+            }
+            pendingLink?.let { link ->
+                pendingLink = null
+                view.postWebMessage(WebMessage("iiif-link:" + link),
                     Uri.parse("${origin.scheme}://tauri.localhost"))
             }
             if (pending.isEmpty()) return@evaluateJavascript

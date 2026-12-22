@@ -28,6 +28,25 @@ final class Assets: NSObject, WKURLSchemeHandler {
 @main
 final class App: UIResponder, UIApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     var window: UIWindow?
+    private weak var viewer: WKWebView?
+    private var pendingLink: String?
+    private var ready = false
+
+    func application(_ app: UIApplication, open url: URL,
+                     options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
+        guard let scheme = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String,
+              url.scheme == scheme, url.host == "open" else { return false }
+        pendingLink = url.absoluteString
+        deliverLink()
+        return true
+    }
+
+    private func deliverLink() {
+        guard ready, let link = pendingLink, let browser = viewer, browser.url?.host == "localhost" else { return }
+        pendingLink = nil
+        browser.callAsyncJavaScript("window.dispatchEvent(new CustomEvent('himotoku-link',{detail:link}))",
+            arguments: ["link":link], in: nil, in: .page, completionHandler: nil)
+    }
     let controller = UIViewController()
     var downloads: [ObjectIdentifier: URL] = [:]
 
@@ -36,6 +55,7 @@ final class App: UIResponder, UIApplicationDelegate, WKNavigationDelegate, WKUID
         config.setURLSchemeHandler(Assets(), forURLScheme: "himotoku")
         config.applicationNameForUserAgent = "himotoku/" + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev")
         let browser = WKWebView(frame: .zero, configuration: config)
+        viewer = browser
         browser.navigationDelegate = self
         browser.uiDelegate = self
         browser.scrollView.contentInsetAdjustmentBehavior = .never
@@ -91,8 +111,10 @@ final class App: UIResponder, UIApplicationDelegate, WKNavigationDelegate, WKUID
         controller.present(alert, animated:true)
     }
 
-    #if targetEnvironment(simulator)
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        ready = true
+        deliverLink()
+        #if targetEnvironment(simulator)
         guard ProcessInfo.processInfo.arguments.contains("--smoke") else { return }
         webView.evaluateJavaScript("""
             (()=>{const open=document.querySelector('main button.open')
@@ -105,6 +127,6 @@ final class App: UIResponder, UIApplicationDelegate, WKNavigationDelegate, WKUID
                 try? Data("ok".utf8).write(to: FileManager.default.temporaryDirectory.appendingPathComponent("ready"))
             } else { NSLog("Viewer failed: %@", String(describing:error)) }
         }
+        #endif
     }
-    #endif
 }

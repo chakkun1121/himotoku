@@ -23,6 +23,7 @@ import plistlib,sys
 _,app,name,identity,version,number=sys.argv
 with open(app+'/Info.plist','wb') as f:
     plistlib.dump(dict(CFBundleIdentifier=identity, CFBundleName=name, CFBundleDisplayName=name,
+        CFBundleURLTypes=[dict(CFBundleURLName=identity,CFBundleURLSchemes=[name])],
         CFBundleExecutable='himotoku',CFBundlePackageType='APPL',CFBundleInfoDictionaryVersion='6.0',
         CFBundleDevelopmentRegion='ja',CFBundleShortVersionString=version,CFBundleVersion=number,
         CFBundleSupportedPlatforms=[], LSRequiresIPhoneOS=True, MinimumOSVersion='16.0',UIDeviceFamily=[1,2],
