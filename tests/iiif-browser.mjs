@@ -16,11 +16,13 @@ export async function testIIIF(page,origin) {
   const pages=18
   const base='https://iiif.example.org/'
   const calls=[]
+  let manifests=0
   let hold=false
   await page.route(base+'**',async route=>{
     const path=route.request().url().slice(base.length)
     const headers={'access-control-allow-origin':'*'}
     if (path==='manifest.json') {
+      manifests++
       const items=Array.from({length:pages},(_,i)=>({width:256,height:256,
         items:[{items:[{body:{width:256,height:256,service:[{id:base+i}]}}]}]}))
       return route.fulfill({headers,json:{items}})
@@ -52,17 +54,23 @@ export async function testIIIF(page,origin) {
   }
   for(const [path,scheme] of editions){
     await page.goto(query(path))
-    await page.waitForSelector('.reading')
+    await page.waitForSelector('.app-choice[open]')
     assert.equal(page.url(),origin+'/'+path+'/?keep=yes#here')
     await page.waitForSelector('.app-choice[open]')
     assert.equal(await page.evaluate(()=>window.appRequest),undefined)
     await page.locator('.app-choice .launch-app').click()
     await checkLaunch(scheme)
+    assert.equal(manifests,0)
   }
   for(const [path,scheme] of editions){
+    const before=manifests
     await page.goto(query(path))
     await checkLaunch(scheme)
+    await page.waitForSelector('.app-choice[open]')
+    assert.equal(manifests,before)
     await page.locator('.app-choice .stay-web').click()
+    await page.waitForSelector('.reading')
+    assert.equal(manifests,before+1)
     await page.goto(query(path))
     await page.waitForSelector('.app-choice[open]')
     assert.equal(await page.evaluate(()=>window.appRequest),undefined)

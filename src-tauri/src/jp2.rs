@@ -29,6 +29,7 @@ pub(crate) const CACHE: usize = if cfg!(target_os = "android") {
 };
 pub struct View {
     src: Source,
+    color: crate::color::Transform,
     // Export and matching use exact, unscaled pixels. Keep adjacent blocks
     // across scanlines, independently from the viewer's scaled tile cache.
     blocks: VecDeque<(u32, u32, image::RgbaImage)>,
@@ -40,11 +41,18 @@ impl View {
         let Some(src) = source(path)? else {
             return Ok(None);
         };
+        use std::io::Read;
+        let mut header = Vec::new();
+        File::open(path)
+            .and_then(|f| f.take(1 << 20).read_to_end(&mut header))
+            .map_err(|e| e.to_string())?;
+        let color = crate::color::Transform::new(crate::boxes::profile(&header), 4, 8)?;
         let bytes = CACHE.min(budget() / 4).max(1 << 20);
         let block_h = (bytes / (4 * src.width.div_ceil(512) as usize * 512)).clamp(1, 512) as u32;
         let count = bytes / (4 * 512 * block_h as usize);
         Ok(Some(Self {
             src,
+            color,
             block_h,
             count,
             blocks: VecDeque::new(),
@@ -68,7 +76,7 @@ impl View {
                     self.blocks.pop_back();
                 }
                 let (w, h) = self.dimensions();
-                let im = self.src.region(
+                let mut im = self.src.region(
                     a,
                     b,
                     (w - a).min(512),
@@ -76,6 +84,7 @@ impl View {
                     0,
                     budget(),
                 )?;
+                self.color.bytes(&mut im.rgba)?;
                 let pixels = image::RgbaImage::from_raw(im.width, im.height, im.rgba)
                     .ok_or("JPEG 2000 の寸法が不正です")?;
                 self.blocks.push_front((a, b, pixels));
@@ -109,7 +118,9 @@ impl View {
                 );
                 let im = self.src.region(left, top, sw, sh, reduce, limit)?;
                 if cw == w && ch == h && stride == 1 && im.width == w && im.height == h {
-                    return Ok(im.rgba);
+                    let mut bytes = im.rgba;
+                    self.color.bytes(&mut bytes)?;
+                    return Ok(bytes);
                 }
                 for row in 0..ch {
                     for col in 0..cw {
@@ -124,6 +135,7 @@ impl View {
                 }
             }
         }
+        self.color.bytes(&mut output)?;
         Ok(output)
     }
 }

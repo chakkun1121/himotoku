@@ -27,7 +27,9 @@ impl Surface {
             return Err("PNG の1行が大きすぎます".into());
         }
         let mut bytes = Vec::new();
-        let storage = if len <= budget / 2 && bytes.try_reserve_exact(len).is_ok() {
+        let storage = if len <= budget.saturating_sub((budget / 4).min(512 << 20))
+            && bytes.try_reserve_exact(len).is_ok()
+        {
             bytes.resize(len, 0);
             Storage::Ram(bytes)
         } else {
@@ -100,13 +102,9 @@ impl Surface {
                 .ok_or("画像サイズが不正です")?,
         )
     }
-    pub fn save(self, file: &mut File) -> Result<()> {
+    pub fn save(self, file: &mut File, tags: &crate::export_tags::Tags) -> Result<()> {
         let mut output = BufWriter::new(file);
-        let mut encoder = png::Encoder::new(&mut output, self.width, self.height);
-        encoder.set_color(png::ColorType::Rgba);
-        encoder.set_depth(png::BitDepth::Eight);
-        encoder.set_compression(png::Compression::Fast);
-        let mut writer = encoder.write_header()?;
+        let mut writer = tags.png(&mut output, self.width, self.height)?;
         let mut stream = writer.stream_writer_with_size(128 << 10)?;
         match self.storage {
             Storage::Ram(buf) => stream.write_all(&buf)?,
@@ -160,7 +158,7 @@ mod tests {
         out.put(4, 1, &tile)?;
         out.put(0, 0, &tile)?;
         let mut png = tempfile::tempfile()?;
-        out.save(&mut png)?;
+        out.save(&mut png, &Default::default())?;
         png.rewind()?;
         let image =
             image::load(std::io::BufReader::new(png), image::ImageFormat::Png)?.into_rgba8();

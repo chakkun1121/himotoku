@@ -34,6 +34,7 @@ tauri = { version = "2", features = [] }
 himotoku-jp2 = { path = "../packages/jp2" }
 jxl-image-rs-integration = "=0.8.0"
 png = "0.18"
+moxcms = "0.8.2"
 tiff = "0.11"
 tempfile = "3"
 fs2 = "0.4"
@@ -45,6 +46,7 @@ serde_json = "1"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 sha2 = "0.11"
+kamadak-exif = "0.6.2"
 img_jxl = { package = "jflib-img-jxl", version = "=0.2.2" }
 gfx = { package = "jflib-gfx", version = "=0.2.2" }
 # Use the host application runtime and allocator.

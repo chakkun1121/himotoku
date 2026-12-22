@@ -1,6 +1,8 @@
 import {fromBlob, type GeoTIFFImage} from 'geotiff'
 import type {Region} from '../../packages/core/raster'
 
+import {transform} from '../../packages/archive'
+let correct:Awaited<ReturnType<typeof transform>>|undefined
 let image:GeoTIFFImage
 async function open(file:File) {
   image=await (await fromBlob(file)).getImage()
@@ -8,6 +10,8 @@ async function open(file:File) {
   // A scanner can store a whole uncompressed scan in one strip. Subdivide
   // its in-memory directory at scanline boundaries, leaving the File untouched.
   const dir=image.fileDirectory
+  const profile=dir['ICC Profile']
+  if(profile && dir.PhotometricInterpretation===2)correct=await transform(new Uint8Array(profile))
   const stride=naturalWidth*image.getBytesPerPixel()
   const size=stride*naturalHeight
   const start=dir.StripOffsets?.[0]
@@ -68,6 +72,7 @@ async function render({x,y,w,h,step}:Region) {
     }
     j+=rows
   }
+  correct?.(output.data)
   return output
 }
 

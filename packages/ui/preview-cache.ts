@@ -21,7 +21,7 @@ export function database() {
 }
 
 type Tile={r:Region,blob:Blob}
-type Sheet={digest:string,width:number,height:number,low:Tile[],regions:Region[]}
+type Sheet={space:'srgb',digest:string,width:number,height:number,low:Tile[],regions:Region[]}
 type Legacy={digest:string,width:number,height:number,tiles:Tile[]}
 let epoch=0
 export const cacheEpoch=()=>epoch
@@ -71,7 +71,8 @@ function prune(digest?:string,sheet?:Sheet,active=()=>true,parts:Blob[]=[]){
         if(!digest || !recent.has(digest))return done(false)
         const existing=store.get(digest)
         existing.onsuccess=()=>{
-          if(existing.result?.low)return done(false)
+          if(existing.result?.space==='srgb')return done(false)
+          if(existing.result)remove(tx,digest)
           if(sheet && active()){
             parts.forEach((blob,i)=>tx.objectStore('parts').put(blob,[digest,i]))
             store.put(sheet)
@@ -124,7 +125,7 @@ export async function maintainTiles(image?:Raster,active=()=>true,onLow?:(previe
     size+=blob.size
     low.push({r,blob})
   }
-  const sheet:Sheet={digest,width,height,low,regions:[]}
+  const sheet:Sheet={space:'srgb',digest,width,height,low,regions:[]}
   // Keep a tiny in-memory fallback even if there is no room to persist it.
   if(image.tile && onLow && active()){
     const preview=await prepare({...sheet,regions:[]})
@@ -156,8 +157,9 @@ export async function readTiles(digest:string){
   },'readonly')
   if(!sheet)return
   try{
-    // Existing single-level caches remain usable until the next successful save.
-    return await prepare('low' in sheet?sheet:{...sheet,low:sheet.tiles,regions:[]})
+    // Pre-ICC previews were rendered in source RGB. Rebuild them on demand.
+    if(!('space' in sheet)||sheet.space!=='srgb')return
+    return await prepare(sheet)
   }catch{
     await transact<void>(tx=>remove(tx,digest))
   }

@@ -43,6 +43,17 @@ Web 版だけを確認する場合は `bun run dev` で起動します。
 - `python3 tests/android_manifest.py` で Android の設定生成を確認します。
 - Android 17 の操作試験は Linux/KVM 上で実行します。Android SDK にエミュレーターと `system-images;android-37.0;google_apis;x86_64` を用意し、`bash tests/android-vm.sh path/to/test.apk` に x86_64 用 APK を渡します。専用 VM でのビルドと試験は [AGENT.md 第5節](../AGENT.md) を参照してください。
 
+### 色変換とメタデータ
+
+`src-tauri/src/color.rs` と `packages/archive/src/` を共有します。変更時は WebAssembly を再生成し、生成物もコミットします。Pillow と ExifTool がある環境では、次のテストで ExifTool を使う場合と使わない場合を両方確認できます。最後の引数に Adobe RGB などの RGB ICC ファイルを追加すれば、LittleCMS の変換値とも比較できます。
+
+```sh
+rustup target add wasm32-wasip1
+packages/archive/build-wasm.sh
+cargo build --locked --manifest-path src-tauri/Cargo.toml
+python3 tests/archive_export.py src-tauri/target/debug/himotoku
+```
+
 ## 配布用のビルド
 
 ### Linux

@@ -15,6 +15,12 @@ async function convert(input:File|Uint8ClampedArray<ArrayBuffer>,width=0,height=
 export async function openJP2(file:File){
   if(file.size>budget/2)throw Error('JPEG 2000 の読み込みに必要なメモリが足りません')
   const {bytes,width,height}=await convert(file)
+  const header=new Uint8Array(await file.slice(0,1<<20).arrayBuffer())
+  if(header[4]===106 && header[5]===80){
+    const {transform}=await import('../archive')
+    const correct=await transform(header)
+    correct(bytes)
+  }
   const bitmap=await createImageBitmap(new ImageData(new Uint8ClampedArray(bytes.buffer),width,height))
   return Object.assign(bitmap,{naturalWidth:width,naturalHeight:height,dispose:()=>bitmap.close()})
 }

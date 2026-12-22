@@ -554,10 +554,11 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   remoteHandoff.onclick=()=>handOff(address.value.trim()||current?.url)
   backend.listenIIIF?.(source=>{
     address.value=source
+    const openWeb=()=>void open(abort=>openIIIF(source,abort))
     if(source&&backend.appLink){
-      try{offerApp(root,backend.appLink(source),signal)}catch{/* open reports invalid URLs */}
+      try{return offerApp(root,backend.appLink(source),signal,openWeb)}catch{/* open reports invalid URLs */}
     }
-    void open(abort=>openIIIF(source,abort))
+    openWeb()
   },signal)
   const unlisten = backend.onDrop?.(open)
   if (backend.launchImage) void open(backend.launchImage.bind(backend))

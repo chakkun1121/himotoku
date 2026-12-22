@@ -272,7 +272,11 @@ fn scanlines(
     let info = reader.info();
     if info.interlaced
         || info.bit_depth != png::BitDepth::Eight
-        || info.exif_metadata.is_some()
+        || info
+            .exif_metadata
+            .as_deref()
+            .and_then(image::metadata::Orientation::from_exif_chunk)
+            .is_some_and(|o| o.to_exif() != 1)
         || info.animation_control.is_some()
     {
         return Ok(None);
@@ -283,6 +287,8 @@ fn scanlines(
         png::ColorType::Rgba => 4,
         _ => return Ok(None),
     };
+    let color = crate::color::Transform::new(info.icc_profile.as_deref(), channels, 8)?;
+    let mut converted = Vec::new();
     let bytes = reader.output_buffer_size().ok_or("メモリ不足です")?;
     let mut data = Vec::new();
     let mut writer = if bytes > 32 << 20 || bytes > budget || data.try_reserve_exact(bytes).is_err()
@@ -336,7 +342,14 @@ fn scanlines(
             .next_row()
             .map_err(|e| e.to_string())?
             .ok_or("画像が不完全です")?;
-        let pixels = row.data();
+        let pixels = if matches!(color, crate::color::Transform::None) {
+            row.data()
+        } else {
+            converted.clear();
+            converted.extend_from_slice(row.data());
+            color.bytes(&mut converted)?;
+            &converted
+        };
         if let Some(out) = &mut writer {
             if let Some(p) = progress {
                 if p.active.load(Ordering::Relaxed) != p.generation {
@@ -415,7 +428,9 @@ fn scanlines(
 
 pub fn decode(path: &Path, progress: Option<&Progress>) -> Result<Pixels, String> {
     let format = reader(path)?.format();
-    if format.is_none() && let Some(image) = crate::jxl::decode(path)? {
+    if format.is_none()
+        && let Some(image) = crate::jxl::decode(path)?
+    {
         return Ok(Pixels::Memory(image));
     }
     if format.is_none()
@@ -455,8 +470,10 @@ pub fn decode(path: &Path, progress: Option<&Progress>) -> Result<Pixels, String
     {
         return Err("この形式の画像を展開するメモリが足りません".into());
     }
+    let icc = decoder.icc_profile().map_err(|e| e.to_string())?;
     let orientation = decoder.orientation().ok();
     let mut pixels = DynamicImage::from_decoder(decoder).map_err(|e| e.to_string())?;
+    crate::color::apply(&mut pixels, icc.as_deref())?;
     if let Some(o) = orientation {
         pixels.apply_orientation(o);
     }

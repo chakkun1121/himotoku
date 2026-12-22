@@ -521,25 +521,30 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
       checkJXL(area.w,area.h)
       const canvas=await region(image,area,{x:0,y:0,w:area.w,h:area.h},area.w,area.h)
       const bytes=await encodeJXL(canvas,quality)
-      done=await backend.download('jxl',(async function*(){yield bytes})())
+      const {archiveImage,exportTags}=await import('../archive')
+      done=await backend.download('jxl',archiveImage(bytes,'jxl',await exportTags(opened,area.w,area.h)))
     } else if(hasCompressionMode()){
       const raw=format==='j2k',ext=format
       const {checkJP2,encodeJP2}=await import('../jp2')
       checkJP2(area.w,area.h)
       const canvas=await region(image,area,{x:0,y:0,w:area.w,h:area.h},area.w,area.h)
       const bytes=await encodeJP2(canvas,quality,raw)
-      done=await backend.download(ext,(async function*(){yield bytes})())
+      const {archiveImage,exportTags}=await import('../archive')
+      done=await backend.download(ext,raw?(async function*(){yield bytes})():archiveImage(bytes,'jp2',await exportTags(opened,area.w,area.h)))
     } else if(format==='bmp'){
       const {fullBMP}=await import('./bmp')
       done=await backend.download('bmp',fullBMP(image,area,progress))
-    } else if(format==='png') done=await backend.download('png',fullPNG(image,area,progress))
-    else {
+    } else if(format==='png'){
+      const {exportTags}=await import('../archive')
+      done=await backend.download('png',fullPNG(image,area,progress,await exportTags(opened,area.w,area.h)))
+    } else {
       const canvas=await region(image,area,{x:0,y:0,w:area.w,h:area.h},area.w,area.h)
       const mime=format==='jpg'?'image/jpeg':'image/webp'
       const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,mime,quality/100))
       if (!blob || blob.type!==mime) throw new Error('この形式では保存できません')
       const bytes=new Uint8Array(await blob.arrayBuffer())
-      done=await backend.download(format,(async function*(){yield bytes})())
+      const {exportTags,tagged}=await import('../archive')
+      done=await backend.download(format,tagged(bytes,format,area.w,area.h,await exportTags(opened,area.w,area.h)))
     }
     if (id === version) message.textContent = done ? '保存しました' : ''
     return done && id === version

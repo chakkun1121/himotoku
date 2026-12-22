@@ -24,7 +24,7 @@ pub fn size(path: &Path) -> Result<Option<(u32, u32)>, String> {
 }
 
 pub fn decode(path: &Path) -> Result<Option<DynamicImage>, String> {
-    let Some(decoder) = open(path)? else {
+    let Some(mut decoder) = open(path)? else {
         return Ok(None);
     };
     let (w, h) = decoder.dimensions();
@@ -32,9 +32,11 @@ pub fn decode(path: &Path) -> Result<Option<DynamicImage>, String> {
     if u64::from(w) * u64::from(h) > crate::jp2::budget() as u64 / 48 {
         return Err("JPEG XL の展開に必要なメモリが足りません".into());
     }
-    DynamicImage::from_decoder(decoder)
-        .map(Some)
-        .map_err(|e| format!("JPEG XL を展開できません。{e}"))
+    let icc = decoder.icc_profile().map_err(|e| e.to_string())?;
+    let mut image = DynamicImage::from_decoder(decoder)
+        .map_err(|e| format!("JPEG XL を展開できません。{e}"))?;
+    crate::color::apply(&mut image, icc.as_deref())?;
+    Ok(Some(image))
 }
 
 #[cfg(desktop)]
@@ -49,7 +51,7 @@ pub fn check_save(w: u32, h: u32) -> Result<(), String> {
 }
 
 #[cfg(desktop)]
-pub fn encode(image: DynamicImage, quality: u8) -> Result<Vec<u8>, String> {
+pub fn encode(image: DynamicImage, quality: u8, exif: &[u8]) -> Result<Vec<u8>, String> {
     let mut rgba = image.into_rgba8();
     let (w, h) = rgba.dimensions();
     check_save(w, h)?;
@@ -68,13 +70,13 @@ pub fn encode(image: DynamicImage, quality: u8) -> Result<Vec<u8>, String> {
         blend: 0,
     };
     let params = img_jxl::enc::EncParams {
-        flags: 0,
+        flags: 64, // jflib IOF_EMBED_EXIF
         quality: if quality == 0 {
             100
         } else {
             quality.min(99) as u32
         },
-        exif: None,
+        exif: Some(exif),
         xmp: None,
         cancel: None,
     };
@@ -103,7 +105,7 @@ fn desktop_jxl_round_trip() {
     .unwrap()
     .unwrap();
     let path = dir.path().join("roundtrip.jxl");
-    std::fs::write(&path, encode(original.clone(), 0).unwrap()).unwrap();
+    std::fs::write(&path, encode(original.clone(), 0, &[]).unwrap()).unwrap();
     assert_eq!(size(&path).unwrap(), Some((64, 32)));
     assert_eq!(
         decode(&path).unwrap().unwrap().to_rgba8(),

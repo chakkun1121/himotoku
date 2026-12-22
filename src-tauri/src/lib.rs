@@ -12,6 +12,8 @@ mod edit;
 mod gallery;
 #[cfg(desktop)]
 mod metadata;
+#[cfg(desktop)]
+mod export_tags;
 #[cfg(any(desktop, target_os = "android"))]
 mod memory;
 #[cfg(target_os = "linux")]
@@ -22,6 +24,11 @@ mod recovery;
 mod renderer;
 #[cfg(any(desktop, target_os = "android"))]
 mod raster;
+#[cfg(any(desktop, target_os = "android"))]
+mod color;
+#[cfg(any(desktop,target_os="android"))]
+#[path="../../packages/archive/src/boxes.rs"]
+mod boxes;
 #[cfg(any(desktop, target_os = "android"))]
 mod jp2;
 #[cfg(any(desktop, target_os = "android"))]

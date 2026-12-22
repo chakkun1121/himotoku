@@ -43,7 +43,7 @@ export async function region(image: Raster, edit: Edit, area:Rect, width:number,
   return canvas
 }
 
-export function fullPNG(image:Raster,edit:Edit,progress:Progress) {
+export function fullPNG(image:Raster,edit:Edit,progress:Progress,tags?:import('../archive').Tags) {
   async function* rows(){
     const size=Math.max(1,Math.min(512,Math.floor(16_000_000/edit.w)))
     for(let y=0;y<edit.h;y+=size){
@@ -60,5 +60,5 @@ export function fullPNG(image:Raster,edit:Edit,progress:Progress) {
       yield* lines
     }
   }
-  return png(edit.w,edit.h,rows())
+  return png(edit.w,edit.h,rows(),tags)
 }

@@ -212,7 +212,14 @@ fn run(command: &str, mut args: Vec<OsString>, index: usize) -> Result<()> {
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
-    let mut file = tempfile::NamedTempFile::new_in(dir)?;
+    let tags = if download || format == "pdf" {
+        crate::export_tags::Tags::default()
+    } else {
+        crate::export_tags::Tags::read(&paths)?
+    };
+    let mut file = tempfile::Builder::new()
+        .suffix(&format!(".{format}"))
+        .tempfile_in(dir)?;
     if grid {
         print::grid(file.as_file_mut(), &opts)?;
     } else if joining || download {
@@ -227,15 +234,15 @@ fn run(command: &str, mut args: Vec<OsString>, index: usize) -> Result<()> {
             && opts.angle.is_none()
             && opts.ratio.is_none()
         {
-            surface.save(file.as_file_mut())?;
+            surface.save(file.as_file_mut(), &tags)?;
         } else {
-            surface.view(|v| process::export(v, &opts, format, file.as_file_mut()))?;
+            surface.view(|v| process::export(v, &opts, format, file.as_file_mut(), &tags))?;
         }
     } else {
         let pixels = raster::decode(&paths[0], None)?;
-        process::local(&pixels, &opts, format, file.as_file_mut())?;
+        process::local(&pixels, &opts, format, file.as_file_mut(), &tags)?;
     }
-    file.persist_noclobber(&out)?;
+    tags.publish(file, &out, format)?;
     eprintln!("保存しました: {}", out.display());
     Ok(())
 }

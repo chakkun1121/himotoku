@@ -121,9 +121,10 @@ pub fn local(
     opts: &Options,
     format: &str,
     file: &mut File,
+    tags: &crate::export_tags::Tags,
 ) -> Result<()> {
     let e = local_area(pixels, opts)?;
-    pixels.read(|src| write(src, opts, format, file, e))?
+    pixels.read(|src| write(src, opts, format, file, tags, e))?
 }
 
 pub fn report(pixels: &crate::raster::Pixels, opts: &Options) -> Result<()> {
@@ -215,9 +216,10 @@ pub fn export(
     opts: &Options,
     format: &str,
     file: &mut File,
+    tags: &crate::export_tags::Tags,
 ) -> Result<()> {
     let e = area(src, opts, src.dimensions())?;
-    write(src, opts, format, file, e)
+    write(src, opts, format, file, tags, e)
 }
 
 fn write(
@@ -225,6 +227,7 @@ fn write(
     opts: &Options,
     format: &str,
     file: &mut File,
+    tags: &crate::export_tags::Tags,
     e: Edit,
 ) -> Result<()> {
     eprintln!("書き出し {}", serde_json::to_string(&e)?);
@@ -248,13 +251,20 @@ fn write(
     } else {
         opts.quality.unwrap_or(95)
     };
-    if matches!(format, "btf" | "jp2" | "j2k") {
-        return Ok(edit::stream_image(file, e, format, quality, |rect| {
-            Ok(render(rect))
-        })?);
+    if matches!(format, "png" | "tiff" | "btf" | "jp2" | "j2k") {
+        return Ok(edit::stream_image(
+            tags,
+            file,
+            e,
+            format,
+            quality,
+            |rect| Ok(render(rect)),
+        )?);
     }
-    if format != "png" {
-        if format == "jxl" { crate::jxl::check_save(e.w,e.h)?; }
+    {
+        if format == "jxl" {
+            crate::jxl::check_save(e.w, e.h)?;
+        }
         if format == "webp" && e.w.max(e.h) > 16383 {
             return Err("WebP は一辺16383画素以内です".into());
         }
@@ -262,31 +272,11 @@ fn write(
             return Err("メモリ不足です。PNG を指定してください".into());
         }
         return Ok(edit::encode(
+            tags,
             DynamicImage::ImageRgba8(render(e)),
             format,
             quality,
             file.try_clone()?,
         )?);
     }
-    if u64::from(e.w) > budget.max(16 << 20) / 16 {
-        return Err("PNG の１行が大きすぎます".into());
-    }
-    let mut encoder = png::Encoder::new(file, e.w, e.h);
-    encoder.set_color(png::ColorType::Rgba);
-    encoder.set_depth(png::BitDepth::Eight);
-    encoder.set_compression(png::Compression::Fast);
-    let mut writer = encoder.write_header()?;
-    let mut stream = writer.stream_writer_with_size(128 << 10)?;
-    let step = (1024 * 1024 / e.w).clamp(1, 256);
-    for y in (0..e.h).step_by(step as usize) {
-        let strip = render(Edit {
-            y: e.y + y,
-            h: step.min(e.h - y),
-            ..e
-        });
-        stream.write_all(strip.as_raw())?;
-    }
-    stream.finish()?;
-    writer.finish()?;
-    Ok(())
 }

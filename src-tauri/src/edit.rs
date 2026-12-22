@@ -196,8 +196,26 @@ pub(crate) fn strip(src: &crate::raster::View, w: u32, h: u32, y: u32, rows: u32
     dst
 }
 
-// Keep BigTIFF export bounded even when the output exceeds 4 GiB.
-pub(crate) fn big_tiff(
+// Retain a complete composite only when both it and the decoder working set
+// fit. TIFF still uses bounded on-disk strips for efficient later viewing.
+fn fits_output(area: Edit, budget: usize) -> bool {
+    u64::from(area.w) * u64::from(area.h) <= budget.saturating_sub(16 << 20) as u64 / 8
+}
+#[test]
+fn export_memory_policy() {
+    let area = Edit {
+        x: 0,
+        y: 0,
+        w: 10000,
+        h: 10000,
+        angle: 0.,
+    };
+    assert!(fits_output(area, 2 << 30));
+    assert!(!fits_output(area, 256 << 20));
+}
+
+fn tiff_strips<K: tiff::encoder::TiffKind>(
+    tags: &crate::export_tags::Tags,
     file: &mut std::fs::File,
     area: Edit,
     mut render: impl FnMut(Edit) -> Result<RgbaImage, String>,
@@ -210,12 +228,28 @@ pub(crate) fn big_tiff(
     let rows = ((budget / 8).min(1 << 20) / area.w as usize).clamp(1, 256) as u32;
     let mut out = BufWriter::new(file);
     let err = |e: tiff::TiffError| e.to_string();
-    let mut t = tiff::encoder::TiffEncoder::new_big(&mut out).map_err(err)?;
+    let mut t = tiff::encoder::TiffEncoder::<_, K>::new_generic(&mut out).map_err(err)?;
     let mut image = t
         .new_image::<tiff::encoder::colortype::RGBA8>(area.w, area.h)
         .map_err(err)?;
+    tags.tiff(image.encoder()).map_err(|e| e.to_string())?;
     image.rows_per_strip(rows).map_err(err)?;
+    let full = if fits_output(area, budget) {
+        Some(render(area)?)
+    } else {
+        None
+    };
     for y in (0..area.h).step_by(rows as usize) {
+        if let Some(pixels) = &full {
+            let stride = area.w as usize * 4;
+            image
+                .write_strip(
+                    &pixels.as_raw()
+                        [y as usize * stride..(y + rows.min(area.h - y)) as usize * stride],
+                )
+                .map_err(err)?;
+            continue;
+        }
         let pixels = render(Edit {
             y: area.y + y,
             h: rows.min(area.h - y),
@@ -228,6 +262,7 @@ pub(crate) fn big_tiff(
 }
 
 pub(crate) fn stream_image(
+    tags: &crate::export_tags::Tags,
     file: &mut std::fs::File,
     area: Edit,
     format: &str,
@@ -235,7 +270,41 @@ pub(crate) fn stream_image(
     mut render: impl FnMut(Edit) -> Result<RgbaImage, String>,
 ) -> Result<(), String> {
     if format == "btf" {
-        return big_tiff(file, area, render);
+        return tiff_strips::<tiff::encoder::TiffKindBig>(tags, file, area, render);
+    }
+    if format == "tiff" {
+        if u64::from(area.w) * u64::from(area.h) * 4 > u64::from(u32::MAX) - (16 << 20) {
+            return Err("BigTIFF を選んでください".into());
+        }
+        return tiff_strips::<tiff::encoder::TiffKindStandard>(tags, file, area, render);
+    }
+    if format == "png" {
+        use std::io::Write;
+        let budget = crate::memory::Memory::current().budget(0);
+        if area.w as usize > budget.max(16 << 20) / 16 {
+            return Err("PNG の１行が大きすぎます".into());
+        }
+        let mut writer = tags.png(file, area.w, area.h).map_err(|e| e.to_string())?;
+        let mut stream = writer
+            .stream_writer_with_size(128 << 10)
+            .map_err(|e| e.to_string())?;
+        let rows = if fits_output(area, budget) {
+            area.h
+        } else {
+            (1_048_576 / area.w).clamp(1, 256)
+        };
+        for y in (0..area.h).step_by(rows as usize) {
+            let pixels = render(Edit {
+                y: area.y + y,
+                h: rows.min(area.h - y),
+                ..area
+            })?;
+            stream
+                .write_all(pixels.as_raw())
+                .map_err(|e| e.to_string())?;
+        }
+        stream.finish().map_err(|e| e.to_string())?;
+        return writer.finish().map_err(|e| e.to_string());
     }
     if crate::jp2::budget() < 24 << 20 {
         return Err("JPEG 2000 の保存に必要なメモリが足りません".into());
@@ -256,10 +325,21 @@ pub(crate) fn stream_image(
             })?
             .into_raw())
         },
-    )
+    )?;
+    if format == "jp2" {
+        use std::io::{Seek, SeekFrom, Write};
+        let data = tags.exif(area.w, area.h).map_err(|e| e.to_string())?;
+        file.seek(SeekFrom::End(0))
+            .and_then(|_| file.write_all(&((data.len() + 24) as u32).to_be_bytes()))
+            .and_then(|_| file.write_all(b"uuidJpgTiffExif->JP2"))
+            .and_then(|_| file.write_all(&data))
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
 
 pub(crate) fn encode(
+    tags: &crate::export_tags::Tags,
     image: DynamicImage,
     format: &str,
     quality: u8,
@@ -267,30 +347,50 @@ pub(crate) fn encode(
 ) -> Result<(), String> {
     use std::io::Write;
     let mut out = BufWriter::new(file);
+    let (image_width, image_height) = image.dimensions();
     match format {
-        "jpg" => image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, quality)
-            .encode_image(&image.into_rgb8())
-            .map_err(|e| e.to_string())?,
+        "jpg" => {
+            use image::ImageEncoder;
+            let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, quality);
+            encoder
+                .set_icc_profile(crate::color::srgb())
+                .map_err(|e| e.to_string())?;
+            let exif = tags
+                .exif(image.width(), image.height())
+                .map_err(|e| e.to_string())?;
+            if exif.len() > 65527 {
+                return Err("JPEG に収まらない EXIF です。PNG を選んでください".into());
+            }
+            encoder.set_exif_metadata(exif).map_err(|e| e.to_string())?;
+            encoder
+                .encode_image(&image.into_rgb8())
+                .map_err(|e| e.to_string())?;
+        }
         "webp" => {
             let rgba = image.into_rgba8();
             let encoded = webp::Encoder::from_rgba(&rgba, rgba.width(), rgba.height())
                 .encode_simple(quality == 100, quality as f32)
                 .map_err(|e| format!("{e:?}"))?;
-            out.write_all(&encoded).map_err(|e| e.to_string())?;
+            tags.webp(
+                &mut out,
+                &encoded,
+                rgba.width(),
+                rgba.height(),
+                rgba.pixels().any(|p| p[3] != 255),
+            )
+            .map_err(|e| e.to_string())?;
         }
-        "jxl" => out.write_all(&crate::jxl::encode(image, quality)?).map_err(|e| e.to_string())?,
+        "jxl" => out
+            .write_all(&crate::jxl::encode(
+                image,
+                quality,
+                &tags
+                    .exif(image_width, image_height)
+                    .map_err(|e| e.to_string())?,
+            )?)
+            .map_err(|e| e.to_string())?,
         "bmp" => image
             .write_to(&mut out, ImageFormat::Bmp)
-            .map_err(|e| e.to_string())?,
-        "png" | "tiff" => image
-            .write_to(
-                &mut out,
-                if format == "png" {
-                    ImageFormat::Png
-                } else {
-                    ImageFormat::Tiff
-                },
-            )
             .map_err(|e| e.to_string())?,
         _ => return Err("形式が不正です".into()),
     }
@@ -330,7 +430,9 @@ pub async fn export_scene(
     {
         return Err("切り出し範囲が不正です".into());
     }
-    if format == "jxl" { crate::jxl::check_save(edit.w,edit.h)?; }
+    if format == "jxl" {
+        crate::jxl::check_save(edit.w, edit.h)?;
+    }
     if format == "webp" && edit.w.max(edit.h) > 16383 {
         return Err("ＷｅｂＰの一辺は１６３８３画素までです".into());
     }
@@ -384,22 +486,36 @@ pub async fn export_scene(
         }
         Ok(pixels)
     };
-    if matches!(format.as_str(), "btf" | "jp2" | "j2k") {
-        let mut file =
-            std::fs::File::create_new(&path).map_err(|_| "別のファイル名を指定してください")?;
-        if let Err(error) = stream_image(&mut file, edit, &format, quality, render) {
-            drop(file);
-            let _ = std::fs::remove_file(path);
-            return Err(error);
+    if path.exists() {
+        return Err("別のファイル名を指定してください".into());
+    }
+    let sources = layers
+        .iter()
+        .map(|l| gallery::path(&gallery, l.source.id, l.source.index))
+        .collect::<Result<Vec<_>, _>>()?;
+    let tags = crate::export_tags::Tags::read(&sources).map_err(|e| e.to_string())?;
+    let mut file = tempfile::Builder::new()
+        .suffix(&format!(".{format}"))
+        .tempfile_in(path.parent().ok_or("保存先が不正です")?)
+        .map_err(|e| e.to_string())?;
+    if matches!(format.as_str(), "png" | "tiff" | "btf" | "jp2" | "j2k") {
+        stream_image(&tags, file.as_file_mut(), edit, &format, quality, render)?;
+    } else {
+        if u64::from(edit.w) * u64::from(edit.h)
+            > crate::memory::Memory::current().budget(0) as u64 / 12
+        {
+            return Err("メモリ不足です。PNG または BigTIFF を選んでください".into());
         }
-        return Ok(true);
+        encode(
+            &tags,
+            DynamicImage::ImageRgba8(render(edit)?),
+            &format,
+            quality,
+            file.reopen().map_err(|e| e.to_string())?,
+        )?;
     }
-    let pixels = render(edit)?;
-    let file = std::fs::File::create_new(&path).map_err(|_| "別のファイル名を指定してください")?;
-    if let Err(error) = encode(DynamicImage::ImageRgba8(pixels), &format, quality, file) {
-        let _ = std::fs::remove_file(path);
-        return Err(error);
-    }
+    tags.publish(file, &path, &format)
+        .map_err(|e| e.to_string())?;
     Ok(true)
 }
 
@@ -491,7 +607,24 @@ mod tests {
             let path =
                 std::env::temp_dir().join(format!("himotoku-export-{}.{fmt}", std::process::id()));
             let file = std::fs::File::create_new(&path).map_err(|e| e.to_string())?;
-            encode(scene.clone(), fmt, 92, file)?;
+            if matches!(fmt, "png" | "tiff") {
+                stream_image(
+                    &Default::default(),
+                    &mut { file },
+                    Edit {
+                        x: 0,
+                        y: 0,
+                        w: 5,
+                        h: 3,
+                        angle: 0.,
+                    },
+                    fmt,
+                    92,
+                    |_| Ok(scene.to_rgba8()),
+                )?;
+            } else {
+                encode(&Default::default(), scene.clone(), fmt, 92, file)?;
+            }
             assert_eq!(raster::decode(&path, None)?.dimensions(), (5, 3));
             std::fs::remove_file(path).map_err(|e| e.to_string())?;
         }

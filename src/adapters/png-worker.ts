@@ -45,7 +45,31 @@ class Tiles {
   async snapshot(){ this.close();return this.file?.getFile() }
 }
 
+async function pngTransform(file:Blob){
+  for(let i=8;i+12<=file.size;){
+    const header=new DataView(await file.slice(i,i+8).arrayBuffer())
+    const size=header.getUint32(0),type=header.getUint32(4)
+    if(type===0x49444154 || type===0x49454e44)break
+    if(type===0x69434350){
+      const name=new Uint8Array(await file.slice(i+8,i+88).arrayBuffer()).indexOf(0)
+      if(name<1||size>8<<20)throw Error('ICC プロファイルが不正です')
+      const stream=file.slice(i+10+name,i+8+size).stream().pipeThrough(new DecompressionStream('deflate'))
+      const reader=stream.getReader()
+      const bytes=new Uint8Array(8<<20)
+      let n=0
+      for(;;){
+        const {value,done}=await reader.read()
+        if(done)break
+        bytes.set(value,n)
+        n+=value.length
+      }
+      return (await import('../../packages/archive')).transform(bytes.subarray(0,n))
+    }
+    i+=size+12
+  }
+}
 async function build(job:Job){
+  const correct=await pngTransform(job.file)
   const {width,height,channels,budget}=job
   const tw=512
   // Keep each band bounded even for scans several hundred thousand pixels across.
@@ -80,6 +104,7 @@ async function build(job:Job){
       if(y%th===0 || y===height){
         for(let i=0;i<strip.length;i++){
           canvas.width=strip[i].width;canvas.height=strip[i].height
+          correct?.(strip[i].data)
           ctx.putImageData(strip[i],0,0)
           await tiles.set([1,i,Math.floor((y-1)/th)].join('/'),await canvas.convertToBlob())
         }

@@ -24,7 +24,7 @@ export function launchApp(link:string){
   anchor.click()
 }
 
-export function offerApp(root:HTMLElement,link:string,signal:AbortSignal){
+export function offerApp(root:HTMLElement,link:string,signal:AbortSignal,openWeb:()=>void){
   const beta=new URL(link).protocol==='himotoku-beta:'
   const automatic=prefersApp(link)
   const dialog=document.createElement('dialog')
@@ -38,29 +38,36 @@ export function offerApp(root:HTMLElement,link:string,signal:AbortSignal){
     ${button('stay-web','Web 版で続ける')}
     <a href="/download/" target="_blank" rel="noopener noreferrer">入手方法</a>`
   root.append(dialog)
+  let timer:number|undefined
+  let launchedAt=-Infinity
+  const switched=()=>{
+    if(!document.hidden || performance.now()-launchedAt>5000)return
+    // Only a disposable window opened by a script. Never close a normal
+    // browsing tab, or treat a timeout as proof of a successful handoff.
+    if(window.opener && history.length===1)window.close()
+    launchedAt=-Infinity
+  }
   const finish=()=>{
     clearTimeout(timer)
     document.removeEventListener('visibilitychange',switched)
     signal.removeEventListener('abort',finish)
     dialog.remove()
   }
-  const switched=()=>{if(document.hidden)finish()}
   const show=()=>{if(dialog.isConnected&&!dialog.open)dialog.showModal()}
-  // Some browsers require a fresh user gesture. Keep a manual path available
-  // when a remembered launch does not move the browser into the background.
-  const timer=window.setTimeout(show,automatic?1500:0)
+  const launch=()=>{
+    launchedAt=performance.now()
+    dialog.querySelector('p')!.textContent='再試行できます。Web 版を選ぶと自動起動を解除します。'
+    try{launchApp(link)}catch{show()}
+  }
   signal.addEventListener('abort',finish,{once:true})
+  document.addEventListener('visibilitychange',switched)
   dialog.onclose=finish
   dialog.querySelector<HTMLButtonElement>('.stay-web')!.onclick=()=>{
     setPreferredApp(link,false)
     finish()
+    openWeb()
   }
-  dialog.querySelector<HTMLButtonElement>('.launch-app')!.onclick=()=>{
-    launchApp(link)
-    finish()
-  }
-  if(automatic){
-    document.addEventListener('visibilitychange',switched)
-    try{launchApp(link)}catch{show()}
-  }
+  dialog.querySelector<HTMLButtonElement>('.launch-app')!.onclick=launch
+  if(automatic)launch()
+  timer=window.setTimeout(show,automatic?1500:0)
 }

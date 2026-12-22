@@ -29,6 +29,7 @@ enum Source {
 }
 
 pub struct TiffView {
+    color: crate::color::Transform,
     source: Source,
     width: u32,
     height: u32,
@@ -69,6 +70,8 @@ impl TiffView {
         {
             return Ok(None);
         }
+        let icc = dec.get_tag_u8_vec(Tag::IccProfile).ok();
+        let color = crate::color::Transform::new(icc.as_deref(), channels, bits)?;
         let (cw, rows) = dec.chunk_dimensions();
         let mut ch = rows.min(height);
         if cw == 0 || ch == 0 || width == 0 {
@@ -108,6 +111,7 @@ impl TiffView {
         };
         let capacity = (CACHE / (stride * ch as usize)).clamp(1, 128);
         Ok(Some(Self {
+            color,
             source,
             width,
             height,
@@ -135,7 +139,7 @@ impl TiffView {
         if self.slots.len() >= self.capacity {
             self.slots.pop_back();
         }
-        let data = match &mut self.source {
+        let mut data = match &mut self.source {
             Source::Chunks(dec) => dec.read_chunk(index).map_err(|e| e.to_string())?,
             Source::Raw { file, offset } => {
                 let start = index * self.ch;
@@ -150,6 +154,11 @@ impl TiffView {
                 DecodingResult::U8(bytes)
             }
         };
+        match &mut data {
+            DecodingResult::U8(buf) => self.color.bytes(buf)?,
+            DecodingResult::U16(buf) => self.color.words(buf)?,
+            _ => return Err(BAD.into()),
+        }
         self.slots.push_front((index, data));
         Ok(())
     }

@@ -14,7 +14,7 @@ use tempfile::TempPath;
 static ROOT: OnceLock<PathBuf> = OnceLock::new();
 static LOCK: Mutex<()> = Mutex::new(());
 const MIB: u64 = 1 << 20;
-const MAGIC: &[u8] = b"HIMOB01\0";
+const MAGIC: &[u8] = b"HIMOB02\0";
 
 pub fn init(base: PathBuf) {
     let dir = base.join("decoded-v1");
