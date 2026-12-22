@@ -778,3 +778,15 @@ html.android .himotoku:not(.touch-fullscreen) .tools {
 .himotoku .joinFiles button[aria-pressed=true], .himotoku .combine-panel .trash:enabled { background:var(--red); color:var(--paper) }
 .himotoku .combine-panel .trash:disabled { opacity:.4 }
 .himotoku > canvas.held-frame { pointer-events:none; background:var(--paper) }
+
+.himotoku dialog.printing-panel {
+  position: fixed; inset: 0; margin: 0; width: 100%; height: 100%;
+  max-width: none; max-height: none; border: 0; overflow: hidden;
+  color: var(--ink); background: var(--paper);
+  padding: max(var(--safe-top,0px),env(safe-area-inset-top,0px)) max(var(--safe-right,0px),env(safe-area-inset-right,0px)) max(var(--safe-bottom,0px),env(safe-area-inset-bottom,0px)) max(var(--safe-left,0px),env(safe-area-inset-left,0px));
+}
+.himotoku dialog.printing-panel, .himotoku dialog.printing-panel > div { writing-mode: horizontal-tb }
+.himotoku dialog.printing-panel > div {
+  font:15px/1.55 "Noto Sans CJK JP","Yu Gothic",sans-serif;
+  letter-spacing:.025em;
+}

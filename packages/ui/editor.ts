@@ -4,7 +4,7 @@ import { mountRatioPicker } from './ratio-picker'
 import { drawFrame, handleAt, handleCursor, resizeArea, type Handle } from './crop-frame'
 import { detectRuler } from './ruler'
 import { openIIIF } from './iiif'
-import { fullPNG, printPDF, region } from './render'
+import { fullPNG, region } from './render'
 import { excludePages, level, original, selection, selectedArea, type Edit, type Point, type Format } from '../core/edit'
 import type { BackendAdapter, OpenedImage, Viewport } from '../core'
 import type { Raster } from '../core/raster'
@@ -71,7 +71,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
   let first: Point | undefined, last: Point | undefined
   let grid = false, format: Format = 'png'
   let version = 0
-  const panels = ['combine','adjustments','saving','printing','remote','history']
+  const panels = ['combine','adjustments','saving','remote','history']
   const close = () => {
     const highlighted=picking() && exclude.pages.size>0
     el('open-panel').hidden=true
@@ -272,6 +272,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
   function load(value: OpenedImage) {
     running?.abort()
     running = undefined
+    printing.close()
     dialog.close()
     opened = value
     order=value.gallery?.order??[]
@@ -465,10 +466,6 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     else {updateArea();draw()}
   }
   el('full').hidden=true
-  input('rows').value='1'
-  input('over').value='5'
-  let paper: [number,number]=[297,210]
-  let landscape=true
   const progress = (s:string) => { message.textContent=s }
   bind('connect', () => open(signal=>openIIIF(input('address').value.trim(),signal)))
   bind('full', async () => {
@@ -476,21 +473,16 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     const done=await backend.download('png',fullPNG(image,original(image),progress))
     progress(done?'保存しました':'')
   })
-  bind('paper',()=>{
-    paper=paper[0]===297?[420,297]:[297,210]
-    el('paper').querySelector('span')!.textContent=paper[0]===297?'A4':'A3'
+  const printing=el('printing-panel') as HTMLDialogElement
+  printing.addEventListener('close',()=>{
+    if(printing.returnValue==='saved')progress('保存しました')
   })
-  bind('direction',()=>{
-    landscape=!landscape
-    el('direction').querySelector('span')!.textContent=landscape?'横長':'縦長'
-  })
-  bind('pdf',async()=>{
-    const rows=read('rows'),overlap=read('over'),height=read('printheight')
-    if(!Number.isInteger(rows)||rows<1||overlap<0||height<0) throw new Error('印刷寸法を確認してください')
+  bind('printing',async()=>{
+    cancel()
+    closeOthers()
     close()
-    const pdf=printPDF(image,edit,landscape?paper:[paper[1],paper[0]],rows,overlap,height,progress)
-    const done=await backend.download('pdf',pdf)
-    progress(done?'保存しました':'')
+    const {showPrint}=await import('./print/dialog')
+    showPrint(printing,image,edit,backend)
   })
   let reversible=true
   const hasCompressionMode=()=>format==='jxl'||format==='jp2'||format==='j2k'
@@ -758,6 +750,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     return true
   }
   return { close() {
+    printing.close()
     close()
     if (mode) rollbackTool()
   }, seamKey:(key:string)=>mode==='seamToggle' && seam.key(key), escape, load, pointer, paint, interruptSelection, get image(){return image}, get edit(){return edit} }

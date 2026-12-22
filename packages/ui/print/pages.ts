@@ -1,0 +1,107 @@
+import type { Raster } from '../../core/raster'
+import type { Edit } from '../../core/edit'
+import { computeSliceGrid, getSliceCell } from '../../core/printing'
+import { region } from '../render'
+import { CONFIG } from './site/constants'
+
+export type PrintOptions = {
+  width:number, height:number, rows:number, overlap:number, imageHeight:number,
+  worksheet:boolean, dots:boolean, brightness:number, contrast:number, saturation:number, opacity:number
+}
+export function layout(edit:Edit,options:PrintOptions){
+  const {width,height,rows,overlap,imageHeight,worksheet}=options
+  const band=height/rows, scale=imageHeight/edit.h
+  const source={width:edit.w,height:edit.h}
+  const grid=computeSliceGrid({source,currentPdfW:width,currentRowHeightMm:band,currentScale:scale,overlapMm:overlap,effectiveRows:rows})
+  const error=![width,height].every(n=>n>=CONFIG.customPaperMinMm&&n<=CONFIG.customPaperMaxMm)?'用紙の幅と高さは50〜1200 mmで指定してください。'
+    :worksheet&&height<=CONFIG.worksheetImageHeightMm?'メモ欄を確保するため、用紙の高さを100 mmより大きくしてください。'
+    :!Number.isFinite(imageHeight)||imageHeight<=0?'作品の高さを入力してください。'
+    :!Number.isFinite(overlap)||overlap<0||!grid.totalCells?'のりしろ幅を確認してください。'
+    :grid.totalCells>100000?'分割数が多すぎます。印刷範囲を小さくしてください。':''
+  return {options,source,grid,scale,band,error}
+}
+type Plan=ReturnType<typeof layout>
+
+// Canvas filters are unavailable on some WebKit versions. Process narrow bands
+// so the preview and the exported image use the same adjustments everywhere.
+function tone(canvas:HTMLCanvasElement,o:PrintOptions){
+  const {brightness:b,contrast:c,saturation:s,opacity}=o
+  const ctx=canvas.getContext('2d')!
+  const {width,height}=canvas
+  ctx.resetTransform()
+  ctx.globalCompositeOperation='destination-over'
+  ctx.fillStyle='white'
+  ctx.fillRect(0,0,width,height)
+  if(b===1&&c===1&&s===1&&opacity===1)return
+  const gain=b*c*opacity, offset=(1-opacity)*255+127.5*(1-c)*opacity*(o.worksheet?b:1)
+  for(let y=0;y<height;y+=128){
+    const pixels=ctx.getImageData(0,y,width,Math.min(128,height-y)),p=pixels.data
+    for(let i=0;i<p.length;i+=4){
+      const gray=(.2126*p[i]+.7152*p[i+1]+.0722*p[i+2])*(1-s)
+      for(let k=i;k<i+3;k++)p[k]=(gray+s*p[k])*gain+offset
+    }
+    ctx.putImageData(pixels,0,y)
+  }
+}
+
+async function page(image:Raster,edit:Edit,plan:Plan,index:number,density:number,
+  place:(canvas:HTMLCanvasElement,y:number,w:number,h:number)=>void,
+  dot:(x:number,y:number)=>void,signal:AbortSignal){
+  const {options:o,grid,source,scale,band}=plan
+  const margin=o.worksheet?(o.height-o.imageHeight)/2:0
+  for(let row=0;row<o.rows;row++){
+    signal.throwIfAborted()
+    const cell=getSliceCell(grid,source,index*o.rows+row)
+    if(!cell)continue
+    const {sX:x,sY:y,sW:w,sH:h}=cell
+    const factor=Math.min(1,scale*density,Math.sqrt(12000000/(w*h)),8192/Math.max(w,h))
+    const canvas=await region(image,edit,{x,y,w,h},Math.max(1,Math.round(w*factor)),Math.max(1,Math.round(h*factor)))
+    try{
+      signal.throwIfAborted()
+      tone(canvas,o)
+      place(canvas,row*band+margin,w*scale,h*scale)
+    }finally{canvas.width=0}
+  }
+  if(o.worksheet&&o.dots){
+    const gap=CONFIG.worksheetDotGapMm
+    for(let x=gap;x<o.width;x+=gap)for(let y=gap;y<margin-.01;y+=gap){
+      dot(x,y)
+      dot(x,o.height-margin+y)
+    }
+  }
+}
+export async function preview(image:Raster,edit:Edit,plan:Plan,index:number,signal:AbortSignal){
+  const {width,height}=plan.options
+  const canvas=document.createElement('canvas')
+  const density=1200/Math.max(width,height)
+  canvas.width=Math.round(width*density)
+  canvas.height=Math.round(height*density)
+  const ctx=canvas.getContext('2d')!
+  ctx.scale(density,density)
+  ctx.fillStyle='white'
+  ctx.fillRect(0,0,width,height)
+  ctx.fillStyle='#aaa'
+  await page(image,edit,plan,index,density,(c,y,w,h)=>ctx.drawImage(c,0,y,w,h),(x,y)=>{
+    ctx.beginPath();ctx.arc(x,y,Math.max(.15,.8/density),0,Math.PI*2);ctx.fill()
+  },signal)
+  return canvas
+}
+export async function* printPDF(image:Raster,edit:Edit,plan:Plan,progress:(s:string)=>void,signal:AbortSignal){
+  if(plan.error)throw Error(plan.error)
+  const {width,height}=plan.options
+  const paper:[number,number]=[width,height]
+  const {jsPDF}=await import('jspdf')
+  const orientation=width>height?'landscape':'portrait'
+  const pdf=new jsPDF({unit:'mm',format:paper,orientation,compress:true})
+  for(let i=0;i<plan.grid.totalPages;i++){
+    signal.throwIfAborted()
+    if(i)pdf.addPage(paper,orientation)
+    progress('PDF 作成中　'+(i+1)+' / '+plan.grid.totalPages)
+    pdf.setFillColor(180,180,180)
+    await page(image,edit,plan,i,300/25.4,(c,y,w,h)=>pdf.addImage(c.toDataURL('image/jpeg',.95),'JPEG',0,y,w,h),
+      (x,y)=>pdf.circle(x,y,.15,'F'),signal)
+    await new Promise(resolve=>setTimeout(resolve,0))
+  }
+  signal.throwIfAborted()
+  yield new Uint8Array(pdf.output('arraybuffer'))
+}

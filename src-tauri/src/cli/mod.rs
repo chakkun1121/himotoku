@@ -29,7 +29,9 @@ himotoku --measure X,Y,X2,Y2 画像 [--px-per-cm 数値]   距離を JSON で表
   --calibrate X,Y,X2,Y2   この二点を１㎝とする（測定用）
   --auto-pair 区間   --concat で指定した区間だけ自動補正
   --exclude 番号,番号   --seam 区間,重なり幅,上下差 (連結時、右から1始まり)
-  --paper A4|A3|A4P|A3P   --rows 段数   --overlap-mm のりしろ   --height-mm 高さ
+  --paper A4|A3|B4|B5|A4P|A3P|B4P|B5P|幅x高さ   --rows 段数   --overlap-mm のりしろ   --height-mm 高さ
+  --worksheet dots|blank [--color mono|color] [--opacity 10～100]
+  --brightness 50～150 --contrast 20～250 --saturation 0～200（通常印刷のみ）
 -j は --join、-d は --download と同じです。ファイル名は自然順。* と ? に対応。既存ファイルは上書きしません。";
 
 pub fn expand(args: impl Iterator<Item = OsString>) -> std::result::Result<Vec<PathBuf>, String> {
@@ -182,7 +184,13 @@ fn run(command: &str, mut args: Vec<OsString>, index: usize) -> Result<()> {
         return Err("品質は JPEG・WebP・非可逆の JPEG 2000・JPEG XL で指定できます".into());
     }
     if format != "pdf"
-        && (opts.paper.is_some()
+        && (opts.worksheet.is_some()
+            || opts.color.is_some()
+            || opts.opacity.is_some()
+            || opts.brightness.is_some()
+            || opts.contrast.is_some()
+            || opts.saturation.is_some()
+            || opts.paper.is_some()
             || opts.rows.is_some()
             || opts.overlap.is_some()
             || opts.height.is_some())

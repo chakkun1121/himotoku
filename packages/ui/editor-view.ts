@@ -23,11 +23,7 @@ export const editDrawers = `
   ${button('back-remote','戻る')}${textBox('address','画像情報・目録','url')}
   ${button('connect','開く')}${button('full','原寸保存')}
 </aside>
-<aside class="drawer printing-panel" hidden>
-  ${button('paper','A4')}${button('direction','横長')}
-  ${textBox('rows','段数')}${textBox('over','のりしろ㎜')}${textBox('printheight','絵の高さ㎜・零で自動')}
-  ${button('pdf','PDF保存')}
-</aside>
+<dialog class="printing-panel" aria-label="印刷用 PDF"><div></div></dialog>
 <aside class="drawer combine-panel" hidden>
   ${excludeTools}
   ${button('plain','並べる')}${button('align','重なり補正')}${button('separate','解除')}

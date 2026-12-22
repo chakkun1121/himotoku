@@ -18,6 +18,12 @@ pub(super) struct Options {
     pub exclude: BTreeSet<usize>,
     pub auto_pairs: BTreeSet<usize>,
     pub seams: BTreeMap<usize, (i32, i32)>,
+    pub worksheet: Option<String>,
+    pub color: Option<String>,
+    pub opacity: Option<u32>,
+    pub brightness: Option<u32>,
+    pub contrast: Option<u32>,
+    pub saturation: Option<u32>,
     pub paper: Option<String>,
     pub rows: Option<u32>,
     pub overlap: Option<f64>,
@@ -106,6 +112,12 @@ impl Options {
                         return Err("区間番号が不正または重複しています".into());
                     }
                 }
+                "--worksheet" => opts.worksheet = Some(value),
+                "--color" => opts.color = Some(value),
+                "--opacity" => opts.opacity = Some(value.parse()?),
+                "--brightness" => opts.brightness = Some(value.parse()?),
+                "--contrast" => opts.contrast = Some(value.parse()?),
+                "--saturation" => opts.saturation = Some(value.parse()?),
                 "--paper" => opts.paper = Some(value),
                 "--rows" => opts.rows = Some(value.parse()?),
                 "--overlap-mm" => opts.overlap = Some(value.parse()?),

@@ -137,3 +137,9 @@ gh workflow run winget-test.yml --repo chakkun1121/himotoku --ref dev -f submit_
 ### macOS のビルド時間
 
 ベータ版の macOS ジョブは `CARGO_PROFILE_RELEASE_LTO=off` でリンク時最適化を省きます。正式版は ThinLTO を維持し、キャッシュを分けます。どちらも Apple Silicon と Intel の実行ファイルを含む Universal 版を作り、Rust テスト、両アーキテクチャの確認、署名検証を実行します。
+
+## 印刷コンポーネントの同期
+
+「紐解く絵巻物」の `src/pages/split` から印刷設定、ワークシート設定、用紙選択、寸法入力と依存する設定を取り込みます。初回の取り込み元は `chakkun1121/emakimono` の `0f56f4c0` です。更新時はリポジトリのルートで `node scripts/sync-print.mjs ../emakimono` を実行し、`packages/ui/print/site` の差分を確認します。通常のビルドは隣のリポジトリを必要としません。
+
+印刷画面の外枠と PDF 処理は `packages/ui/print`、分割計算は `packages/core/printing.ts` にあります。印刷ボタンを押したときに React と設定画面を読み込みます。表示の確認には `bun run test:browser`、CLI の確認には `python3 tests/desktop_cli.py src-tauri/target/debug/himotoku` を使います。

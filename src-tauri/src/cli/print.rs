@@ -51,20 +51,70 @@ pub fn save(
     opts: &Options,
     src: &impl GenericImageView<Pixel = Rgba<u8>>,
 ) -> Result<()> {
-    let (pw, ph) = match opts.paper.as_deref().unwrap_or("A4") {
-        "A4" => (297., 210.),
-        "A4P" => (210., 297.),
-        "A3" => (420., 297.),
-        "A3P" => (297., 420.),
-        _ => return Err("用紙は A4、A3、A4P、A3P です".into()),
+    let sheet = opts.worksheet.is_some();
+    let dots = match opts.worksheet.as_deref() {
+        Some("dots") => true,
+        Some("blank") | None => false,
+        _ => return Err("メモ欄は dots または blank を指定してください".into()),
     };
+    let (pw, ph): (f64, f64) = match opts.paper.as_deref().unwrap_or("A4") {
+        "A4" => (297., 210.),
+        "A3" => (420., 297.),
+        "B4" => (364., 257.),
+        "B5" => (257., 182.),
+        "A4P" if !sheet => (210., 297.),
+        "A3P" if !sheet => (297., 420.),
+        "B4P" if !sheet => (257., 364.),
+        "B5P" if !sheet => (182., 257.),
+        value => {
+            let (w, h) = value.split_once('x').ok_or(
+                "用紙は A4、A3、B4、B5 または 幅x高さ。ワークシートの定形用紙は横向きです",
+            )?;
+            (w.parse()?, h.parse()?)
+        }
+    };
+    if !(50.0..=1200.).contains(&pw) || !(50.0..=1200.).contains(&ph) || sheet && ph <= 100. {
+        return Err("印刷用紙の寸法を確認してください".into());
+    }
+    if sheet && (opts.height.is_some() || opts.rows.is_some() || opts.saturation.is_some()) {
+        return Err(
+            "ワークシートは1段・高さ100mm固定です。彩度は --color で指定してください".into(),
+        );
+    }
+    if !sheet && (opts.opacity.is_some() || opts.color.is_some()) {
+        return Err("--color、--opacity はワークシート専用です".into());
+    }
+    let mono = match opts.color.as_deref() {
+        Some("mono") => true,
+        Some("color") => false,
+        None => sheet,
+        _ => return Err("色は mono または color を指定してください".into()),
+    };
+    let brightness = opts.brightness.unwrap_or(100);
+    let contrast = opts.contrast.unwrap_or(100);
+    let opacity = opts.opacity.unwrap_or(if sheet { 70 } else { 100 });
+    let saturation = opts.saturation.unwrap_or(if mono { 0 } else { 100 });
+    if !(50..=150).contains(&brightness)
+        || !(20..=250).contains(&contrast)
+        || !(10..=100).contains(&opacity)
+        || saturation > 200
+    {
+        return Err("明るさ、コントラスト、不透明度、彩度の範囲を確認してください".into());
+    }
+    let b = brightness as f64 / 100.;
+    let c = contrast as f64 / 100.;
+    let alpha = opacity as f64 / 100.;
+    let sat = saturation as f64 / 100.;
+    let gain = b * c * alpha;
+    let offset = (1. - alpha) * 255. + 127.5 * (1. - c) * alpha * if sheet { b } else { 1. };
+    let margin = if sheet { (ph - 100.) / 2. } else { 0. };
     let rows = opts.rows.unwrap_or(1) as usize;
     if !(1..=32).contains(&rows) {
         return Err("段数は1～32です".into());
     }
     let band = ph / rows as f64;
-    let overlap = opts.overlap.unwrap_or(0.);
-    let height = opts.height.unwrap_or(band);
+    let overlap = opts.overlap.unwrap_or(if sheet { 5. } else { 0. });
+    let height = opts.height.unwrap_or(if sheet { 100. } else { band });
     if !(0.0..=band.min(pw) - 1.).contains(&overlap) || !height.is_finite() || height <= 0. {
         return Err("印刷高さまたはのりしろが不正です".into());
     }
@@ -99,15 +149,38 @@ pub fn save(
     let dpi = (1. / scale).min(300. / 25.4);
     let (sin, cos) = e.angle.to_radians().sin_cos();
     let (cx, cy) = (src.width() as f64 / 2., src.height() as f64 / 2.);
+    let mut guides = String::new();
+    if dots {
+        guides.push_str("q 0.706 G 1 J 0.85 w\n");
+        let mut y = 5.;
+        while y < margin - 0.01 {
+            for py in [y, ph - margin + y] {
+                let mut x = 5.;
+                while x < pw {
+                    guides.push_str(&format!(
+                        "{0:.3} {1:.3} m {0:.3} {1:.3} l S\n",
+                        x * pt,
+                        py * pt
+                    ));
+                    x += 5.;
+                }
+            }
+            y += 5.;
+        }
+        guides.push_str("Q\n");
+    }
     for page in 0..pages {
         let mut resources = String::new();
-        let mut commands = String::new();
+        let mut commands = guides.clone();
         let id = 3 + page * 2;
         for i in page * rows..((page + 1) * rows).min(cells) {
             let x = (nx - 1 - i / ny) as f64 * (pw - overlap);
             let y = (i % ny) as f64 * (band - overlap);
             let w = (width - x).min(pw);
             let h = (height - y).min(band);
+            let dpi = dpi
+                .min((12_000_000. / (w * h)).sqrt())
+                .min(8192. / w.max(h));
             let rgb = RgbImage::from_fn(
                 (w * dpi).round().max(1.) as u32,
                 (h * dpi).round().max(1.) as u32,
@@ -120,9 +193,11 @@ pub fn save(
                         return Rgb([255; 3]);
                     }
                     let p = src.get_pixel(a as u32, b as u32);
-                    Rgb(std::array::from_fn(|k| {
-                        255 - ((255 - p[k] as u16) * p[3] as u16 / 255) as u8
-                    }))
+                    let channels: [f64; 3] =
+                        std::array::from_fn(|k| 255. - (255. - p[k] as f64) * p[3] as f64 / 255.);
+                    let gray = (0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2])
+                        * (1. - sat);
+                    Rgb(channels.map(|v| ((gray + v * sat) * gain + offset).round() as u8))
                 },
             );
             let mut data = Vec::new();
@@ -134,7 +209,7 @@ pub fn save(
                 "q {:.5} 0 0 {:.5} 0 {:.5} cm /I{i} Do Q\n",
                 w * pt,
                 h * pt,
-                (ph - (i % rows) as f64 * band - h) * pt
+                (ph - margin - (i % rows) as f64 * band - h) * pt
             ));
         }
         doc.object(id,&format!("/Type /Page /Parent 2 0 R /MediaBox [0 0 {:.5} {:.5}] /Resources << /XObject << {resources} >> >> /Contents {} 0 R",pw*pt,ph*pt,id+1),None)?;

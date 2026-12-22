@@ -204,7 +204,40 @@ async function run() {
   assert.equal(await find('output').textContent(),moved)
   await page.keyboard.press('Control+p')
   await shown('.printing-panel')
+  await shown('.printing-panel .frame canvas')
+  assert.equal(await find('.printing-panel select').first().evaluate(e=>getComputedStyle(e).writingMode),'horizontal-tb')
+  await find('.printing-panel select').nth(2).selectOption('2')
+  await click('.printing-panel .tabs button:last-child')
+  await shown('.printing-panel [name=wsMemo]:checked')
+  for(const [width,height] of [[360,660],[844,390],[1366,768]]){
+    await size(width,height)
+    await page.waitForFunction(()=>document.querySelector('.printing-panel').clientWidth===innerWidth)
+    for(const selector of ['.pdf','.close','.frame canvas']){
+      const box=await find('.printing-panel '+selector).boundingBox()
+      assert(box&&box.width>0&&box.height>0&&box.x>=0&&box.y>=0&&box.x+box.width<=width+1&&box.y+box.height<=height+1,selector)
+    }
+    if(process.env.PRINT_SHOTS){
+      const {data}=await session.send('Page.captureScreenshot')
+      const {writeFileSync}=await import('node:fs')
+      writeFileSync('/tmp/dialog-'+width+'.png',Buffer.from(data,'base64'))
+    }
+  }
+  await laptop(1366)
+  await click('.printing-panel .pager button:last-child')
+  await shown('.printing-panel .frame[aria-busy=false]')
+  assert.match(await find('.printing-panel .pager span').textContent(),/^2 \//)
+  const download=page.waitForEvent('download')
+  await click('.printing-panel .pdf')
+  const sheet=await download
+  const pdf=readFileSync(await sheet.path())
+  assert.equal(pdf.subarray(0,4).toString(),'%PDF')
+  assert(pdf.toString('latin1').includes('/Count 7'))
+  await find('.printing-panel').waitFor({state:'hidden'})
+  await click('nav .printing')
+  await shown('.printing-panel .tabs')
   await page.keyboard.press('Escape')
+  await find('.printing-panel').waitFor({state:'hidden'})
+  console.log('OK  全画面の横書き印刷、縦横プレビュー、調査用ワークシート7枚のPDFと閲覧復帰')
   for(const width of [683,1366]) {
     await laptop(width)
     await page.waitForFunction(width=>{

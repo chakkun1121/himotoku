@@ -129,6 +129,17 @@ with tempfile.TemporaryDirectory() as folder, HTTPServer(("127.0.0.1", 0), IIIF)
     pdf = root / "print.pdf"
     run("--edit", pdf, source, "--paper", "A4P", "--rows", "2", "--height-mm", "220", "--overlap-mm", "5")
     assert pdf.read_bytes().startswith(b"%PDF-1.4") and b"/Count 3 " in pdf.read_bytes()
+    for memo in ["dots", "blank"]:
+        target = root / (memo+".pdf")
+        run("--edit", target, source, "--worksheet", memo, "--paper", "B5",
+            "--color", "mono", "--opacity", "70", "--contrast", "120")
+        data = target.read_bytes()
+        assert b"/Count 1 " in data and (b"0.706 G" in data) == (memo=="dots")
+        assert b"283.46457 0 116.22047 cm" in data  # 100 mm tall, 41 mm above lower edge
+    run("--edit",root/"custom.pdf",source,"--worksheet","blank","--paper","250x180","--color","color")
+    for option in [("--worksheet","invalid"),("--worksheet","dots","--rows","2"),
+                   ("--worksheet","dots","--paper","210x90"),("--opacity","50")]:
+        run("--edit",root/"bad.pdf",source,*option,success=False)
     for args in [("--quality","90"),("--rotate","NaN"),("--crop","600,0,10,10"),("--ratio","3:0")]:
         run("--edit", root / "bad.png", source,*args,success=False)
         assert not (root / "bad.png").exists()

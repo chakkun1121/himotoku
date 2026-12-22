@@ -1,6 +1,5 @@
 import { visibleTiles, type Raster } from '../core/raster'
 import { original, type Edit, type Rect } from '../core/edit'
-import { computeSliceGrid, getSliceCell } from '../core/printing'
 import { png } from '../core/png'
 
 type Progress = (progress: string) => void
@@ -62,33 +61,4 @@ export function fullPNG(image:Raster,edit:Edit,progress:Progress) {
     }
   }
   return png(edit.w,edit.h,rows())
-}
-
-export async function* printPDF(image:Raster,edit:Edit,paper:[number,number],rows:number,overlap:number,printHeight:number,progress:Progress) {
-  const [width,height]=paper
-  const band=height/rows
-  const scale=(printHeight||band)/edit.h
-  const source={width:edit.w,height:edit.h}
-  const grid=computeSliceGrid({source,currentPdfW:width,currentRowHeightMm:band,currentScale:scale,overlapMm:overlap,effectiveRows:rows})
-  if(!grid.totalCells) throw new Error('のりしろを小さくしてください')
-  const {jsPDF}=await import('jspdf')
-  const orientation=width>height?'landscape':'portrait'
-  const pdf=new jsPDF({unit:'mm',format:paper,orientation,compress:true})
-  for(let i=0;i<grid.totalCells;i++){
-    const cell=getSliceCell(grid,source,i)
-    if (!cell) continue
-    if(i && i%rows===0) pdf.addPage(paper,orientation)
-    const {sX:x,sY:y,sW:w,sH:h}=cell
-    const dpi=Math.min(1,scale*300/25.4)
-    const canvas=await region(image,edit,{x,y,w,h},Math.max(1,Math.round(w*dpi)),Math.max(1,Math.round(h*dpi)))
-    const ctx=canvas.getContext('2d')!
-    ctx.resetTransform()
-    ctx.globalCompositeOperation='destination-over'
-    ctx.fillStyle='white'
-    ctx.fillRect(0,0,canvas.width,canvas.height)
-    pdf.addImage(canvas.toDataURL('image/jpeg',.95),'JPEG',0,(i%rows)*band,w*scale,h*scale)
-    canvas.width=0
-    progress('印刷用紙　'+(1+Math.floor(i/rows))+'／'+grid.totalPages)
-  }
-  yield new Uint8Array(pdf.output('arraybuffer'))
 }

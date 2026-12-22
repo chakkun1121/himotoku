@@ -86,6 +86,10 @@ async function clearSystemPrompts() {
       if (error.status!==137 || !error.stdout?.toString().includes('dumped to: '+path)) throw error
     }
     const ui = adb('exec-out','cat','/sdcard/himotoku-ui.xml').toString()
+    if(!ui.trimEnd().endsWith('</hierarchy>') && attempt<2){
+      await delay(1200)
+      continue
+    }
     assert.ok(ui.trimEnd().endsWith('</hierarchy>'),'Incomplete Android UI dump')
     // A first-boot launcher or System UI ANR may cover the app on slow runners.
     // Never dismiss a failure dialog for the application under test.
@@ -321,6 +325,21 @@ async function test() {
       adb('shell','am','start','-a','android.intent.action.VIEW','-t','image/tiff','-d',base+'/'+id,'--grant-read-uri-permission','-p',app)
       await wait(()=>evaluate(`document.title.includes('${name}')`))
       await wait(()=>evaluate(`(()=>{const c=document.querySelector('canvas');return c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data[1]===180})()`))
+      if(await evaluate("!!document.querySelector('dialog.printing-panel')")){
+        await evaluate("document.querySelector('nav .printing').click()")
+        const panel="document.querySelector('.printing-panel > div').shadowRoot"
+        await wait(()=>evaluate(`!!${panel}?.querySelector('.frame canvas')`))
+        await evaluate(`${panel}.querySelector('.tabs button:last-child').click()`)
+        await wait(()=>evaluate(`!!${panel}.querySelector('[name=wsMemo]:checked')`))
+        assert(await evaluate(`(()=>{
+          const b=${panel}.querySelector('.pdf'),r=b.getBoundingClientRect()
+          return getComputedStyle(b).writingMode==='horizontal-tb'&&r.bottom<=innerHeight+1&&r.right<=innerWidth+1
+        })()`))
+        shot('worksheet')
+        adb('shell','input','keyevent','4')
+        await wait(()=>evaluate("!document.querySelector('dialog.printing-panel').open"))
+        console.log('PASS: horizontal worksheet preview, PDF button and Android back')
+      }
       if(process.env.HIMOTOKU_TEST_CACHE){
         const centre=await evaluate(`(()=>{
           const c=document.querySelector('canvas'),r=c.getBoundingClientRect()
