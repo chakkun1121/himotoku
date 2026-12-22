@@ -30,6 +30,20 @@ export function* gridLines(width:number,height:number){
   }
 }
 
+// The first visible tick reveals how far the print driver clips the PDF.
+export function* edgeTicks(width:number,height:number){
+  const cx=width/2,cy=height/2
+  for(let d=1;d<=20;d++){
+    const half=d%5===0?5:2.5
+    for(const x of [d,width-d]){
+      yield {line:[x,cy-half,x,cy+half] as const,x,y:cy-7,d}
+    }
+    for(const y of [d,height-d]){
+      yield {line:[cx-half,y,cx+half,y] as const,x:cx+8,y,d}
+    }
+  }
+}
+
 function frames(width:number,height:number){
   // The outer stroke is wholly inside the page. The inner stroke centres are 100 mm apart.
   return [[(width-100)/2,(height-100)/2,100,100,.5],[.5,.5,width-1,height-1,1]]
@@ -57,6 +71,18 @@ export function gridPreview(width:number,height:number){
     ctx.lineWidth=Math.max(stroke,1/density)
     ctx.strokeRect(x,y,w,h)
   }
+  ctx.lineWidth=Math.max(.16,1/density)
+  ctx.fillStyle='#000'
+  ctx.textAlign='center'
+  ctx.textBaseline='middle'
+  ctx.font='2.47px sans-serif'
+  for(const {line,x,y,d} of edgeTicks(width,height)){
+    ctx.beginPath()
+    ctx.moveTo(line[0],line[1])
+    ctx.lineTo(line[2],line[3])
+    ctx.stroke()
+    if(d%5===0)ctx.fillText(String(d),x,y)
+  }
   return canvas
 }
 
@@ -73,6 +99,12 @@ export async function* gridPDF(width:number,height:number){
     pdf.setLineWidth(stroke)
     pdf.rect(x,y,w,h)
   }
+  pdf.setLineWidth(.16)
+  pdf.setFontSize(7)
+  for(const {line,x,y,d} of edgeTicks(width,height)){
+    pdf.line(...line)
+    if(d%5===0)pdf.text(String(d),x,y,{align:'center',baseline:'middle'})
+  }
   yield new Uint8Array(pdf.output('arraybuffer'))
 }
 
@@ -87,7 +119,7 @@ export function Calibration({width,height,current,fit,download,apply,cancel}:Pro
     <div>
       <strong>寸法調節の手順</strong>
       <p>一　作品と同じ用紙・向き・倍率・余白の設定で方眼を印刷します。</p>
-      <p>二　用紙の端の太枠で印刷の欠けを確認します。細線は 10 mm 間隔です。</p>
+      <p>二　四辺の目盛りは紙端から 1 mm 刻みです。太枠が欠けたら「印刷可能領域に合わせる」などで試し直してください。</p>
       <p>三　中央の正方形の一辺を、線の中心から中心まで定規で測ります。実測値を入力して「適用」を押します。</p>
       <button className="grid-pdf" disabled={!ready} onClick={download}><span>方眼を再保存</span></button>
       {!ready&&<p>用紙は縦横とも 110〜1200 mm にしてください。</p>}

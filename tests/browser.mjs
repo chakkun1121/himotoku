@@ -238,6 +238,7 @@ async function run() {
   await find('.printing-panel .sheet-height').fill('100')
   assert.match(await find('.printing-panel .summary').textContent(),/297 × 420/)
   await shown('.printing-panel .frame[aria-busy=false] canvas')
+  assert.match(await find('.printing-panel [role=status]').textContent(),/赤い破線/)
   for(const [width,height] of [[360,660],[844,390],[1366,768]]){
     await size(width,height)
     await page.waitForFunction(()=>document.querySelector('.printing-panel').clientWidth===innerWidth)

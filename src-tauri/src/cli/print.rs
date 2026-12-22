@@ -76,12 +76,12 @@ pub fn grid(file: &mut File, opts: &Options) -> Result<()> {
     let pt = 72. / 25.4;
     let mut doc = Document {
         file: BufWriter::new(file),
-        offsets: vec![0; 5],
+        offsets: vec![0; 6],
     };
     writeln!(doc.file, "%PDF-1.4")?;
     doc.object(1, "/Type /Catalog /Pages 2 0 R", None)?;
     doc.object(2, "/Type /Pages /Count 1 /Kids [3 0 R]", None)?;
-    doc.object(3,&format!("/Type /Page /Parent 2 0 R /MediaBox [0 0 {:.5} {:.5}] /Resources << >> /Contents 4 0 R",pw*pt,ph*pt),None)?;
+    doc.object(3,&format!("/Type /Page /Parent 2 0 R /MediaBox [0 0 {:.5} {:.5}] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R",pw*pt,ph*pt),None)?;
     // Centre the 10 mm grid, allowing partial squares at the sheet edges.
     let mut lines = format!("0.6 G {:.5} w\n", 0.15 * pt);
     for (span, vertical) in [(pw, true), (ph, false)] {
@@ -106,7 +106,44 @@ pub fn grid(file: &mut File, opts: &Options) -> Result<()> {
             h * pt
         ));
     }
+    // Four paper-edge rulers. Coordinates are PDF millimetres, before driver scaling.
+    lines.push_str("0 G 0 g 0.45 w\n");
+    for i in 1..=20 {
+        let d = i as f64;
+        let tick = if i % 5 == 0 { 5. } else { 2.5 };
+        let (cx, cy) = (pw / 2., ph / 2.);
+        for (x, y, dx, dy) in [
+            (d, cy, 0., tick),
+            (pw - d, cy, 0., tick),
+            (cx, d, tick, 0.),
+            (cx, ph - d, tick, 0.),
+        ] {
+            lines.push_str(&format!(
+                "{:.5} {:.5} m {:.5} {:.5} l S\n",
+                (x - dx) * pt,
+                (y - dy) * pt,
+                (x + dx) * pt,
+                (y + dy) * pt
+            ));
+        }
+        if i % 5 == 0 {
+            let half = if i == 5 { 0.7 } else { 1.4 };
+            for (x, y) in [
+                (d, cy + 7.),
+                (pw - d, cy + 7.),
+                (cx + 8., d),
+                (cx + 8., ph - d),
+            ] {
+                lines.push_str(&format!(
+                    "BT /F1 7 Tf {:.5} {:.5} Td ({i}) Tj ET\n",
+                    (x - half) * pt,
+                    (y - 0.85) * pt
+                ));
+            }
+        }
+    }
     doc.object(4, "", Some(lines.as_bytes()))?;
+    doc.object(5, "/Type /Font /Subtype /Type1 /BaseFont /Helvetica", None)?;
     doc.finish()
 }
 

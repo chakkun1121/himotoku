@@ -52,3 +52,16 @@ test('試し刷り用の方眼は縦横とも紙端まで続き、中央から10
     expect(horizontal.length).toBe(2*Math.ceil(h/20)-1)
   }
 })
+
+test('紙端の目盛りは四辺とも1〜20 mm、プレビューの警告は作品が接する辺だけ',async()=>{
+  const {edgeTicks}=await import('../packages/ui/print/calibration')
+  const {pageEdges}=await import('../packages/ui/print/pages')
+  const ticks=[...edgeTicks(297,210)]
+  expect(ticks.length).toBe(80)
+  expect(ticks.slice(-4).map(t=>[t.x,t.y])).toEqual([[20,98],[277,98],[156.5,20],[156.5,190]])
+  const plan=layout(image,sheet)
+  expect([...pageEdges(plan,0).keys()]).toEqual(['左'])
+  expect([...pageEdges(plan,1).keys()]).toEqual(['左','右'])
+  const normal=layout(image,{...sheet,worksheet:false,imageHeight:210})
+  expect([...pageEdges(normal,1).keys()]).toEqual(['左','右','上','下'])
+})

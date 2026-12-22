@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client'
 import type { BackendAdapter } from '../../core'
 import type { Edit } from '../../core/edit'
 import type { Raster } from '../../core/raster'
-import { layout, preview, printPDF } from './pages'
+import { layout, pageEdges, preview, printPDF } from './pages'
 import PrintSettings from './site/_components/PrintSettings'
 import WorksheetSettings from './site/_components/WorksheetSettings'
 import LengthInput from './site/_components/LengthInput'
@@ -54,6 +54,8 @@ function PrintDialog({image,edit,backend,dialog,signal}:Props){
     saturation:worksheet?Number(color==='color'):filter?saturation:1,opacity:worksheet?opacity:1}
   const plan=layout(edit,options)
   const total=plan.grid.totalPages,index=Math.max(0,Math.min(page,total-1))
+  const sides=calibrating||plan.error?'':Array.from(pageEdges(plan,index).keys()).join('・')
+  const hint=sides?`赤い破線（${sides}）は紙端です。試し刷りで欠けを確認してください。`:'方眼と作品は同じ設定で印刷してください。'
   const key=JSON.stringify(options)
   useEffect(()=>{
     const controller=new AbortController()
@@ -152,7 +154,7 @@ function PrintDialog({image,edit,backend,dialog,signal}:Props){
         </>}
       </fieldset>
       <section aria-label="印刷プレビュー">
-        <span role="status">{error||working||(!calibrating&&plan.error)||(calibrating||factor!==1?'方眼と作品は同じ設定で印刷してください。':loading?'プレビューを作成中':'印刷倍率は 100% に設定してください。')}</span>
+        <span role="status">{error||working||(!calibrating&&plan.error)||(loading?'プレビューを作成中':hint)}</span>
         <div className="summary">{width} × {height} mm　{calibrating?'基準方眼':plan.error?'':total+' 枚'}</div>
         <div className="frame" ref={frame} aria-busy={loading}/>
         {!calibrating&&<div className="pager">

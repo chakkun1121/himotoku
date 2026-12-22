@@ -46,6 +46,27 @@ function tone(canvas:HTMLCanvasElement,o:PrintOptions){
   }
 }
 
+// Only flag actual contact with the PDF edge. Hardware margins are unknown.
+export function pageEdges(plan:Plan,index:number){
+  const {options:o,grid,source,scale,band}=plan
+  const edges=new Map<string,number[][]>()
+  function add(side:string,segment:number[]){
+    if(!edges.has(side))edges.set(side,[])
+    edges.get(side)!.push(segment)
+  }
+  const margin=o.worksheet?(o.height-o.imageHeight)/2:0
+  for(let row=0;row<o.rows;row++){
+    const cell=getSliceCell(grid,source,index*o.rows+row)
+    if(!cell)continue
+    const top=row*band+margin,bottom=top+cell.sH*scale,right=cell.sW*scale
+    add('左',[0,top,0,bottom])
+    if(right>=o.width-1e-6)add('右',[right,top,right,bottom])
+    if(top===0)add('上',[0,top,right,top])
+    if(bottom>=o.height-1e-6)add('下',[0,bottom,right,bottom])
+  }
+  return edges
+}
+
 async function page(image:Raster,edit:Edit,plan:Plan,index:number,density:number,
   place:(canvas:HTMLCanvasElement,y:number,w:number,h:number)=>void,
   dot:(x:number,y:number)=>void,signal:AbortSignal){
@@ -86,6 +107,18 @@ export async function preview(image:Raster,edit:Edit,plan:Plan,index:number,sign
   await page(image,edit,plan,index,density,(c,y,w,h)=>ctx.drawImage(c,0,y,w,h),(x,y)=>{
     ctx.beginPath();ctx.arc(x,y,Math.max(.15,.8/density),0,Math.PI*2);ctx.fill()
   },signal)
+  // These guides are not part of the exported artwork.
+  ctx.strokeStyle='#bc3524'
+  ctx.lineWidth=8/density
+  ctx.setLineDash([16/density,8/density])
+  for(const segments of pageEdges(plan,index).values()){
+    for(const [x,y,u,v] of segments){
+      ctx.beginPath()
+      ctx.moveTo(x,y)
+      ctx.lineTo(u,v)
+      ctx.stroke()
+    }
+  }
   return canvas
 }
 export async function* printPDF(image:Raster,edit:Edit,plan:Plan,progress:(s:string)=>void,signal:AbortSignal){
