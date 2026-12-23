@@ -1,6 +1,7 @@
 import type { BackendAdapter, OpenedImage } from '../core'
 import type { Raster } from '../core/raster'
 import { decodeText, embeddedFields, fields, originalText, restoreText, toolFields, type Encoding, type Field } from '../core/metadata'
+import { iiifCredit } from '../core/iiif'
 import { nativeSizes } from '../file-launch/android'
 
 // Labels augment tag identifiers. They never determine which fields are shown.
@@ -102,6 +103,11 @@ export function imageDetails(root:HTMLElement, backend:BackendAdapter) {
     }
     if(item.url) {
       row('形式','IIIF')
+      const credit=iiifCredit(item.metadata,item.url)
+      if(credit.title)row('作品名',credit.title)
+      row('出典',credit.source)
+      if(credit.provider&&credit.provider!==credit.source)row('提供元',credit.provider)
+      if(credit.rights)row('利用条件',credit.rights)
       row('URL',item.url)
       const {metadata,...other}=item.metadata??{}
       const records=Array.isArray(metadata)?metadata.flatMap(entry=>

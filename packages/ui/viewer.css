@@ -806,3 +806,37 @@ html.android .himotoku:not(.touch-fullscreen) .tools {
 .himotoku .app-choice button span,.himotoku .app-choice p { font-family:NotoUI,Kouzan,serif }
 .himotoku .app-choice .launch-app { background:var(--red);color:var(--paper) }
 .himotoku .app-choice a { color:var(--ink);font-size:.9em;text-underline-offset:.25em }
+
+.himotoku button.iiif-credit, .himotoku .drawer button.ndl-example {
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:.2em;
+  width:auto;
+  height:auto;
+  padding:.55em .45em;
+  border:1px solid var(--edge);
+  border-radius:3px;
+  background:color-mix(in srgb,var(--paper) 90%,transparent);
+}
+.himotoku button.iiif-credit {
+  position:absolute;
+  left:max(12px,var(--safe-left,0px));
+  bottom:calc(12px + var(--dock-height,0px));
+  font:15px Kouzan,serif;
+  letter-spacing:.04em;
+}
+.himotoku output:not([hidden]):not(:empty) + .iiif-credit {
+  bottom:calc(46px + var(--dock-height,0px));
+}
+.himotoku button.iiif-credit span {
+  font-family:NotoUI,Kouzan,serif;
+  max-height:min(15em,42dvh);
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.himotoku .iiif-credit span + span, .himotoku .ndl-example span + span {
+  color:var(--red);
+  font-size:.9em;
+}
+.himotoku:is(.immersive,.edit-mode,.cached-loading) .iiif-credit {display:none}

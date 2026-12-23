@@ -1,5 +1,5 @@
 import {expect,test} from 'bun:test'
-import {services,parseInfo} from '../packages/core/iiif'
+import {services,parseInfo,iiifCredit,ndlExample} from '../packages/core/iiif'
 import {computeSliceGrid,getSliceCell} from '../packages/core/printing'
 import {png} from '../packages/core/png'
 import {unzlibSync} from 'fflate'
@@ -58,4 +58,23 @@ test('固定タイルしかない巨大画像の全体表示は列挙前に件�
   expect(visibleTiles(image,.001,0,0,200000,70000,1024)).toBeUndefined()
   expect(visibleTiles(image,1,0,0,256,256,1)?.length).toBe(1)
   expect(()=>parseInfo({width:200000,height:70000,tiles:[{width:200000}]},'https://example.org/info.json')).toThrow()
+})
+
+test('IIIF 2 の作品名と出典は日本語を優先し、利用条件も残す',()=>{
+  const credit=iiifCredit({label:[{'@language':'en','@value':'Scroll'},{'@language':'ja','@value':'百鬼夜行絵巻'}],
+    attribution:'国立国会図書館 National Diet Library, JAPAN',license:['https://example.org/license']},ndlExample)
+  expect(credit.title).toBe('百鬼夜行絵巻')
+  expect(credit.source).toBe('国立国会図書館 National Diet Library, JAPAN')
+  expect(credit.rights).toBe('https://example.org/license')
+})
+
+test('IIIF 3 の権利表記と提供元を区別し、記載がなければ配信ドメインを表示',()=>{
+  const url='https://example.org/info.json'
+  const provider=[{label:{en:['Museum'],ja:['博物館']}}]
+  const credit=iiifCredit({provider,requiredStatement:{label:{ja:['出典']},value:{ja:['<b>甲 &amp; 乙</b>']}}},url)
+  expect(credit.source).toBe('甲 & 乙')
+  expect(credit.provider).toBe('博物館')
+  expect(iiifCredit({provider},url).source).toBe('博物館')
+  expect(iiifCredit({metadata:[{label:'所蔵',value:'資料館'}]},url).source).toBe('資料館')
+  expect(iiifCredit({},url).source).toBe('example.org')
 })

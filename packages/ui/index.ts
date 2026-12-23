@@ -1,5 +1,6 @@
 import { launchApp, offerApp, prefersApp, setPreferredApp } from './app-dialog'
 import { openIIIF } from './iiif'
+import { iiifCredit } from '../core/iiif'
 import { LargeWebImage, showWebLimit } from '../file-launch/web-limit'
 import {readTiles, clearTiles, type Preview} from './preview-cache'
 import { shortcutGuide, shortcutKey } from './shortcuts'
@@ -92,6 +93,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     </section>
     <div class="loading" role="status" hidden></div>
     <output></output>
+    <button class="iiif-credit" aria-haspopup="dialog" hidden><span>出典</span></button>
     <div role="alert"></div>`
   const get = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!
   for (const label of root.querySelectorAll('.build-label'))
@@ -102,6 +104,22 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   const message = get('[role=alert]')
   const loading = get('.loading')
   const status = get('output')
+  const credit=get<HTMLButtonElement>('.iiif-credit')
+  function updateCredit(item:OpenedImage){
+    credit.hidden=!item.url
+    credit.replaceChildren()
+    credit.title=''
+    if(!item.url)return
+    const {title,source}=iiifCredit(item.metadata,item.url)
+    const short=source.replace(/^国立国会図書館 National Diet Library, JAPAN$/,'国立国会図書館')
+    credit.title=[title,source,'画像情報を表示'].filter(Boolean).join('　')
+    credit.setAttribute('aria-label','出典　'+credit.title)
+    for(const label of [title,'出典　'+short].filter(Boolean)){
+      const span=document.createElement('span')
+      span.textContent=label
+      credit.append(span)
+    }
+  }
   const showProgress=get<HTMLInputElement>('.show-progress')
   showProgress.checked=localStorage.getItem('himotoku:progress')!=='0'
   function syncStatus(){
@@ -137,7 +155,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
   let current: OpenedImage | undefined
   const details = imageDetails(root, backend)
   const infoButton = get<HTMLButtonElement>('.imageInfo')
-  infoButton.onclick = () => {
+  credit.onclick = infoButton.onclick = () => {
     if (!current) return
     stop()
     details.show(current, editor.image)
@@ -275,7 +293,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     canvas.classList.add('tap-zoom')
     tick(start)
   }
-  function reset() {
+  function reset(initialProgress=0) {
     if(cachedView && !cachedView.loaded){
       view=new Viewport(root.clientWidth,root.clientHeight,cachedView.tiles.width/cachedView.tiles.height,Number(threshold.value)||8)
       resize()
@@ -285,6 +303,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     const picture = editor.image
     stop()
     if(!cachedView || !view) view = new Viewport(root.clientWidth, root.clientHeight, editor.edit.w / editor.edit.h, picture.layers || picture.remote ? 0 : Number(localStorage.getItem('himotoku:threshold')) || 8)
+    if(initialProgress)view.move(initialProgress*view.range)
     const count = current.gallery?.names.length ?? 0
     status.classList.toggle('scroll-progress', view.isScroll)
     syncStatus()
@@ -484,6 +503,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       painter.setPreview()
       navigatorUI.clear()
       current = result
+      updateCredit(result)
       address.value=result.url??''
       root.dispatchEvent(new Event('picture-loaded'))
       editor.load(result)
@@ -493,7 +513,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
       get('.cover').hidden = true
       closeOptions()
       root.classList.add('reading')
-      reset()
+      reset(result.initialProgress)
       recents.remember(result)
       onOpen?.(result.name)
       if (!navigating) void backend.fitWindow?.(result.image.naturalWidth, result.image.naturalHeight).catch(console.error)
@@ -568,7 +588,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
     get('.open-panel').hidden=!show
   })
   get('.local-file').onclick=()=>{closeOptions();void open(()=>backend.open())}
-  get('.reset').onclick = reset
+  get('.reset').onclick = () => reset()
   function fit() {
     stop()
     view?.fit()

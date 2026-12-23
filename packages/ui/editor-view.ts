@@ -23,6 +23,7 @@ export const editDrawers = `
 <aside class="drawer remote-panel" hidden>
   ${button('back-remote','戻る')}${textBox('address','画像情報・目録','url')}
   ${button('connect','開く')}${button('native-iiif','アプリで開く')}${button('full','原寸保存')}
+  <button class="ndl-example" title="国立国会図書館の百鬼夜行絵巻を開く"><span>例　百鬼夜行絵巻</span><span>国立国会図書館</span></button>
 </aside>
 <dialog class="printing-panel" aria-label="印刷用 PDF"><div></div></dialog>
 <aside class="drawer combine-panel" hidden>

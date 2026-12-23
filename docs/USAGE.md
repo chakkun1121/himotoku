@@ -115,13 +115,19 @@
 
 ## IIIF と印刷
 
-「開く」→「[IIIF](https://iiif.io/get-involved/outreach-materials/)」から Presentation 2・3 の目録または Image API の info.json を指定します。デスクトップ版では引数でも開けます。
+「開く」→「[IIIF](https://iiif.io/get-involved/outreach-materials/)」から Presentation 2・3 の目録または Image API の info.json を指定します。
+
+「開く」→「IIIF」→「例　百鬼夜行絵巻」で、[国立国会図書館デジタルコレクションの『百鬼夜行絵巻』](https://dl.ndl.go.jp/pid/2541003/1/1)を連結し、妖怪が集まる場面（進行率49%）から開けます。巻頭に戻るには「巻頭へ」または Home キーを使います。
+
+画面左下の出典を押すと、画像情報で出典の全文や目録に記載された利用条件を確認できます。全画面表示と編集中は出典を隠します。
+
+デスクトップ版で次のように目録を直接指定すると巻頭から開きます。
 
 ```sh
-himotoku 'https://emuseum.nich.go.jp/iiifapi/100958000/manifest.json'
+himotoku 'https://dl.ndl.go.jp/api/iiif/2541003/manifest.json'
 ```
 
-Web 版へのリンクでは、目録または info.json の URL を `iiif` に指定できます。[通常版で開く例](https://himotoku.chakkun1121.com/app/?iiif=https%3A%2F%2Femuseum.nich.go.jp%2Fiiifapi%2F100958000%2Fmanifest.json)と[ベータ版で開く例](https://himotoku.chakkun1121.com/app-beta/?iiif=https%3A%2F%2Femuseum.nich.go.jp%2Fiiifapi%2F100958000%2Fmanifest.json)があります。読み取り直後にアドレスから `iiif` を消します。再読み込みしても同じ作品を自動で開き直しません。共有するリンクには公開 URL を使ってください。
+Web 版へのリンクでは、目録または info.json の URL を `iiif` に指定できます。[通常版で開く例](https://himotoku.chakkun1121.com/app/?iiif=https%3A%2F%2Fdl.ndl.go.jp%2Fapi%2Fiiif%2F2541003%2Fmanifest.json%23himotoku-example)と[ベータ版で開く例](https://himotoku.chakkun1121.com/app-beta/?iiif=https%3A%2F%2Fdl.ndl.go.jp%2Fapi%2Fiiif%2F2541003%2Fmanifest.json%23himotoku-example)があります。読み取り直後にアドレスから `iiif` を消します。再読み込みしても同じ作品を自動で開き直しません。共有するリンクには公開 URL を使ってください。
 
 ```js
 const viewer = new URL('https://himotoku.chakkun1121.com/app/')
@@ -167,7 +173,8 @@ himotoku 01.png 03.png 10.png
 ### ウィンドウを開かずに保存
 
 ```sh
-himotoku -d 全体.png "https://emuseum.nich.go.jp/iiifapi/100958000/manifest.json"
+# この例は全32コマを原寸で連結するため、大量のメモリと保存容量を使います。
+himotoku -d 全体.png "https://dl.ndl.go.jp/api/iiif/2541003/manifest.json"
 himotoku --join 補正済み.png "第一巻/*.jpg"
 himotoku --concat 並べた結果.png "第一巻/*.jpg"
 himotoku --help
@@ -262,7 +269,7 @@ Linux 版は起動時の空きメモリが 1.5 GiB または OS 用の予約量�
 Linux で高解像度の画面を使っていて IIIF 表示時にメモリ消費が大きい場合は、次のコマンドで今回の起動だけ WebKit の DMA-BUF 描画を無効にできます。効果は GPU やドライバーによって異なります。通常の起動方法に戻すと設定も元に戻ります。
 
 ```sh
-WEBKIT_DISABLE_DMABUF_RENDERER=1 himotoku 'https://emuseum.nich.go.jp/iiifapi/100951000/manifest.json'
+WEBKIT_DISABLE_DMABUF_RENDERER=1 himotoku 'https://dl.ndl.go.jp/api/iiif/2541003/manifest.json'
 ```
 
 ほかの作業に CPU を残したいときは、systemd のユーザーセッションが使える Linux で、今回起動するアプリと子プロセスの CPU 時間を合わせて論理 CPU 1.5 個分までに制限できます。操作が重く感じる場合は上限を緩めてください。

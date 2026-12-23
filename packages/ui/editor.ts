@@ -4,6 +4,7 @@ import { mountRatioPicker } from './ratio-picker'
 import { drawFrame, handleAt, handleCursor, resizeArea, type Handle } from './crop-frame'
 import { detectRuler } from './ruler'
 import { openIIIF } from './iiif'
+import { ndlExample } from '../core/iiif'
 import { fullPNG, region } from './render'
 import { excludePages, level, original, selection, selectedArea, type Edit, type Point, type Format } from '../core/edit'
 import type { BackendAdapter, OpenedImage, Viewport } from '../core'
@@ -467,6 +468,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
   }
   el('full').hidden=true
   const progress = (s:string) => { message.textContent=s }
+  bind('ndl-example',()=>open(signal=>openIIIF(ndlExample,signal)))
   bind('connect', () => open(signal=>openIIIF(input('address').value.trim(),signal)))
   bind('full', async () => {
     close()

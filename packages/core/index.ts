@@ -4,6 +4,7 @@ export type OpenedImage = {
   image: Raster
   name: string
   url?: string
+  initialProgress?: number
   metadata?: Record<string,unknown>
   file?: File
   gallery?: Gallery

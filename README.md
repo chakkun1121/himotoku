@@ -14,6 +14,8 @@
 
 「開く」から「ローカルファイル」「IIIF」「履歴から開く」を選びます。IIIF 対応の資料は、目録（Manifest）または画像情報（info.json）の URL を貼り付けてください。Web 版は [IIIF のリンクから直接開く](docs/USAGE.md#iiif-と印刷)こともできます。「開く」→「アプリで開く」で通常版・ベータ版それぞれのアプリへ渡せます。
 
+[国立国会図書館『百鬼夜行絵巻』で IIIF を試す](https://himotoku.chakkun1121.com/app/?iiif=https%3A%2F%2Fdl.ndl.go.jp%2Fapi%2Fiiif%2F2541003%2Fmanifest.json%23himotoku-example)
+
 | やりたいこと | 操作 |
 | --- | --- |
 | キーボード操作を見る | `?` または「設定」→「ショートカット一覧」 |
