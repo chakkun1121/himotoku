@@ -76,25 +76,26 @@ async function run() {
   const {version} = JSON.parse(dist.get('/version.json'))
   const base = 'https://github.com/chakkun1121/himotoku/releases/download/v'+version+'/'
   const files = await find('a[href*="/releases/download/"]').evaluateAll(items=>items.map(a=>a.href))
-  for (const file of ['install.sh','himotoku-macos-universal.zip','himotoku-arm64-debug.apk','himotoku-ios-unsigned.ipa',
+  for (const file of ['install.sh','himotoku-iiif-ndl.zip','himotoku-macos-universal.zip','himotoku-arm64-debug.apk','himotoku-ios-unsigned.ipa',
     ...['amd64','arm64'].flatMap(cpu=>['himotoku_'+version+'_'+cpu+'.deb','himotoku-'+cpu+'.AppImage']),
     ...['x64','arm64'].map(cpu=>'himotoku-windows-'+cpu+'-setup.exe')])
     assert(files.includes(base+file),file)
   beta = [{prerelease:true,tag_name:'v1.2.3-beta.1',assets:[
     {name:'himotoku-beta-v1.2.3-beta.1-windows-x64-setup.exe',state:'uploaded'},
     {name:'himotoku-beta-v1.2.3-beta.1-ios-unsigned.ipa',state:'uploaded'},
+    {name:'himotoku-beta-v1.2.3-beta.1-iiif-ndl.zip',state:'uploaded'},
     {name:'himotoku-beta-v1.2.3-beta.1-winget.zip',state:'uploaded'},
     {name:'himotoku-beta-v1.2.3-beta.1-linux-amd64.AppImage',state:'uploaded'}]}]
   await page.reload()
   await shown('#beta-links a[href$="-winget.zip"]')
-  assert.equal(await find('#beta-links a').count(),4)
+  assert.equal(await find('#beta-links a').count(),5)
   assert.equal(await find('#beta-status').textContent(),'v1.2.3~beta.1')
   assert.match(await find('#beta-links a').first().getAttribute('href'),/download\/v1\.2\.3-beta\.1\//)
   beta.unshift({prerelease:true,tag_name:'v1.2.3-beta.2',assets:[
     {name:'himotoku-beta-v1.2.3-beta.2-android-arm64-debug.apk',state:'uploaded'}]})
   await page.reload()
   await shown('#beta-links a[href$=".apk"]')
-  assert.equal(await find('#beta-links a').count(),5)
+  assert.equal(await find('#beta-links a').count(),6)
   assert.match(await find('#beta-links a[href$="-winget.zip"]').textContent(),/v1\.2\.3~beta\.1/)
   const ua = await page.evaluate(()=>navigator.userAgent)
   for (const [userAgent,suffix] of [['Android Linux','.apk'],['Windows NT 10.0','x64-setup.exe'],

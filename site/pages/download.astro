@@ -11,7 +11,7 @@ const release = 'https://github.com/chakkun1121/himotoku/releases/download/v'+ve
       <a id="recommended" class="open" href="/app/">ブラウザーで開く</a>
       <nav aria-label="端末の選択">
         <a href="#windows">Windows</a><a href="#mac">Mac</a><a href="#linux">Linux</a>
-        <a href="#android">Android</a><a href="#ios">iPhone・iPad</a>
+        <a href="#android">Android</a><a href="#ios">iPhone・iPad</a><a href="#extension">Chrome 拡張機能</a>
       </nav>
       <p>お使いの端末をお選びください。<br>配布元は「ひもとく」の公式リポジトリです。ファイルは GitHub から直接ダウンロードされます。</p>
       <a class="open" href="/app/">ブラウザーで開く</a>
@@ -52,6 +52,12 @@ const release = 'https://github.com/chakkun1121/himotoku/releases/download/v'+ve
       <nav><a href={`${release}/himotoku-ios-unsigned.ipa`}>通常版の未署名 IPA を入手</a></nav>
       <p>ブラウザー版を Safari で開き、共有メニューの「ホーム画面に追加」を選びます。アプリ内の「開く」→「ローカルファイル」から画像を選べます。</p>
       <a class="open" href="/app/">ブラウザーで開く</a>
+    </section>
+    <section id="extension">
+      <h2>Chrome 拡張機能</h2>
+      <p>国立国会図書館で IIIF の目録や画像情報を直接開いたときに、ひもとくへ切り替えます。ほかのサイトへのアクセス権限は求めません。</p>
+      <nav><a href={`${release}/himotoku-iiif-ndl.zip`}>通常版の拡張機能を入手</a>
+        <a href="https://github.com/chakkun1121/himotoku/blob/main/extension/README.md">導入方法と権限の説明</a></nav>
     </section>
     <section id="beta">
       <h2>ベータ版</h2>

@@ -47,11 +47,14 @@ else:
 
     for suffix in ["android-arm64-debug.apk","linux-amd64.AppImage","linux-arm64.AppImage"]:
         (packages / (prefix + suffix)).write_text(suffix)
+    publish("extension", fail=True)
+    (packages / (prefix + "iiif-ndl.zip")).write_bytes(b"extension")
+    publish("extension")
     publish("android")
     publish("windows", fail=True)
     publish("linux")
     first = (assets / "SHA256SUMS").read_text()
-    assert len(first.splitlines()) == 3
+    assert len(first.splitlines()) == 4
     publish("android")
     assert (assets / "SHA256SUMS").read_text() == first
     subprocess.run(["sha256sum","-c","SHA256SUMS"],cwd=assets,check=True)

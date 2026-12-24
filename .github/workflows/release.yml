@@ -159,6 +159,13 @@ jobs:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
       - run: node scripts/version.mjs --stable "${{ needs.tag.outputs.version }}"
+      - run: node scripts/extension.mjs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: extension
+          path: artifacts/himotoku-iiif-ndl.zip
+          if-no-files-found: error
+          retention-days: 2
       - name: Test and build PWA for Pages
         run: |
           bun test
@@ -262,7 +269,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          pattern: '{linux-amd64,linux-arm64,windows-x64,windows-arm64,winget,macos-universal,android,ios}'
+          pattern: '{linux-amd64,linux-arm64,windows-x64,windows-arm64,winget,macos-universal,android,ios,extension}'
           path: packages
           merge-multiple: true
       - name: Verify release versions
@@ -274,6 +281,7 @@ jobs:
             test "$(dpkg-deb -f "$deb" Architecture)" = "$arch"
             test -s "packages/himotoku-$arch.AppImage"
           done
+          unzip -tq packages/himotoku-iiif-ndl.zip
           unzip -tq packages/himotoku-ios-unsigned.ipa
           unzip -tq packages/himotoku-macos-universal.zip
           manifest=$(unzip -p packages/himotoku-winget.zip chakkun1121.himotoku.installer.yaml)
@@ -320,7 +328,7 @@ jobs:
           fi
           gh release create "$TAG" "${flags[@]}" --verify-tag --title "$TAG" \
             --notes "Linux amd64・arm64（deb、AppImage）、install.sh、Windows x64・ARM64（NSIS、WinGet マニフェスト）、macOS Universal（未公証）、Android ARM64 動作確認用デバッグ APK。iPhone・iPad は利用者による署名が必要な未署名 IPA です。ビルド元 $GITHUB_SHA" \
-            *.deb himotoku-winget.zip himotoku-macos-universal.zip *.exe *.apk *.ipa *.AppImage install.sh himotoku.png himotoku.sources SHA256SUMS.asc InRelease Packages Packages.gz Release SHA256SUMS 2> "$RUNNER_TEMP/release.log" || {
+            *.deb himotoku-iiif-ndl.zip himotoku-winget.zip himotoku-macos-universal.zip *.exe *.apk *.ipa *.AppImage install.sh himotoku.png himotoku.sources SHA256SUMS.asc InRelease Packages Packages.gz Release SHA256SUMS 2> "$RUNNER_TEMP/release.log" || {
               echo "::error::$(tail -1 "$RUNNER_TEMP/release.log")"
               exit 1
             }

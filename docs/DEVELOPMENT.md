@@ -93,6 +93,12 @@ bun run build:macos
 
 `artifacts/himotoku-macos-universal.zip` にアプリを格納します。開発用のアドホック署名で、Apple の Developer ID 署名と公証はありません。ダウンロードしたアプリは macOS のセキュリティ設定により起動できない場合があります。
 
+### 国立国会図書館の IIIF 用 Chrome 拡張機能
+
+[導入手順と対象範囲](../extension/README.md)に沿って試せます。Actions では版番号を設定した後に `node scripts/extension.mjs` を実行します。通常版は `artifacts/himotoku-iiif-ndl.zip`、ベータ版は `artifacts/himotoku-beta-vX.Y.Z-beta.N-iiif-ndl.zip` です。Chrome の数値版番号の四番目にベータ番号を入れ、表示用の `version_name` に元の版番号を残します。
+
+`bun test tests/extension.test.ts` は両方の ZIP をメモリ上で展開し、権限、転送条件、通常版とベータ版の起動先を確認します。ベータ版の拡張機能は検証後すぐに配布します。起動先の `/app-beta/` は次回の Pages 公開まで前回の配信内容です。
+
 ### PWA
 
 ベータ版は `bun run build:pwa-beta` で `dist/app-beta/` に生成できます。通常版と一緒に確認するときは `bun run build:pwa` の後に実行します。インストール先、サービスワーカー、キャッシュは通常版と分かれます。`dev` ではビルド結果を Actions の `web-preview` に30日間保存します。Pages は `main` の公開時に、最新の成功したベータ版の成果物があれば `/app-beta/` に含めます。
