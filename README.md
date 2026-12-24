@@ -39,7 +39,7 @@
 
 ## 端末による機能の違い
 
-JPEG（JFIF を含む）・JPEG 2000・JPEG XL・PNG・WebP・GIF・BMP・TIFF（BigTIFF を含む） の閲覧、IIIF、履歴、画像情報の表示と検索、長さ測定、範囲選択と書き出しは各版で使えます。デスクトップ版は Linux・Windows・macOS 共通です。iPhone・iPad では Web 版と、利用者による署名が必要な試験用 IPA を用意しています。
+JPEG（JFIF を含む）・JPEG 2000・JPEG XL・PNG・WebP・GIF・BMP・TIFF（BigTIFF を含む） の閲覧、IIIF、履歴、画像情報の表示と検索、長さ測定、範囲選択と書き出しは各版で使えます。デスクトップ版は Linux・Windows 向けです。macOS 版は未公証・実機未検証のため参考配布です。iPhone・iPad では Web 版と、利用者による署名が必要な試験用 IPA を用意しています。
 
 | 機能 | デスクトップ版 | Android 版 | Web 版・PWA |
 | --- | --- | --- | --- |

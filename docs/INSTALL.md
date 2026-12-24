@@ -180,7 +180,7 @@ winget install --manifest $dir
 
 ## macOS
 
-v0.3.0 から [Apple Silicon・Intel 共通版](https://himotoku.chakkun1121.com/download/#mac) を配布します。Finder の「このアプリケーションで開く」、ドラッグ＆ドロップ、同一フォルダー内の画像送り、連結はデスクトップ版の機能を使用します。
+macOS は [Apple Silicon・Intel 共通版](https://himotoku.chakkun1121.com/download/#mac) を参考配布しています。実機での動作は未確認です。Finder の「このアプリケーションで開く」、ドラッグ＆ドロップ、同一フォルダー内の画像送り、連結はデスクトップ版の機能を使用します。
 
 ダウンロードした ZIP を展開し、アプリケーションフォルダーに移します。開発用のアドホック署名で、Apple の Developer ID 署名と公証はありません。macOS のセキュリティ設定により起動できない場合があります。
 
