@@ -1,10 +1,15 @@
 ---
 const {name,alt} = Astro.props
-const [title,id] = name==='viewer'
-  ? ['鳥獣戯画（模本）','A-1530']
-  : ['伴大納言絵巻（模本）','A-11871']
+const source = name === 'iiif'
+  ? {title:'百鬼夜行絵巻', label:'国立国会図書館デジタルコレクション', url:'https://dl.ndl.go.jp/pid/2541003/1/1'}
+  : {
+      title:name === 'viewer' ? '鳥獣戯画（模本）' : '伴大納言絵巻（模本）',
+      label:'東京国立博物館蔵・ColBase',
+      url:'https://colbase.nich.go.jp/collection_items/tnm/' + (name === 'viewer' ? 'A-1530' : 'A-11871')
+    }
+const src = `/screenshots/${name}.jpg`
 ---
 <figure class="example">
-  <img src={`/screenshots/${name}.jpg`} alt={alt} width="1120" height="600" />
-  <figcaption>『{title}』東京国立博物館蔵（<a href={`https://colbase.nich.go.jp/collection_items/tnm/${id}`}>ColBase</a> の画像を一部表示）</figcaption>
+  <a href={src} aria-label={alt + 'を拡大表示'}><img src={src} alt={alt} width="1120" height="600" /></a>
+  <figcaption>『{source.title}』<a href={source.url}>{source.label}</a>の画像を一部表示</figcaption>
 </figure>

@@ -7,6 +7,7 @@ const articles = Object.values(import.meta.glob<MarkdownInstance<{title:string,d
 <Page kind="help" title="手引き" description="ひもとくで画像を開く方法や、鑑賞、編集、保存の手順を紹介します。">
   <section>
     <h1>操作の手引き</h1>
+    <p>撮影データの点検は「分割画像をつなぐ」から、公開中の資料の確認は「画像を開いて鑑賞する」から始めてください。手引きの画面写真は押すと拡大できます。</p>
     <ol>
       {articles.map(({url,frontmatter})=><li>
         <a href={url?.replace(/\/?$/, '/')}>{frontmatter.title}</a>

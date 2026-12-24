@@ -31,3 +31,5 @@ main figure.example figcaption { margin-right:.4em }
 .app-choice button { writing-mode:inherit; padding:.7em .4em; border:1px solid #8c3a3a; border-radius:3px; cursor:pointer }
 .app-choice .launch-app,.app-choice button:hover { background:#8c3a3a; color:#fcfaf2 }
 .app-choice a { text-decoration:underline; text-underline-offset:.25em }
+main figure.example > a { display:block; float:none; padding:0; max-height:none; cursor:zoom-in }
+main article code { font-family:NotoUI, Kouzan, serif; text-orientation:mixed; overflow-wrap:anywhere }

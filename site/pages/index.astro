@@ -2,22 +2,27 @@
 import Page from '../layouts/Page.astro'
 import Example from '../components/Example.astro'
 ---
-<Page kind="home" title="絵巻物ビューワー" description="手元の画像や博物館が公開する IIIF 資料を開き、絵巻を右から左へ手繰って鑑賞できます。">
+<Page kind="home" title="絵巻物ビューワー" description="分割撮影した絵巻の継ぎ目を調整し、IIIF の配信を確認して、展示や目録に使う場面を書き出せます。">
   <script slot="head" is:inline>
     // Installed copies of the original manifest still launch at the site root.
     if (matchMedia('(display-mode: standalone)').matches || navigator.standalone ||
         new URLSearchParams(location.search).has('share')) location.replace('/app/' + location.search)
   </script>
-  <p class="intro">「ひもとく」は、絵巻を右から左へ手繰りながら読むための画像ビューワーです。お手元の画像や、博物館が公開する IIIF 資料を開けます。</p>
+  <p class="intro">「ひもとく」は、博物館や図書館で絵巻の撮影画像を扱う方のための画像ビューワーです。手元の分割画像をつなぎ、公開中の IIIF 資料を開いて、展示や目録に使う一場面を切り出せます。</p>
   <p class="start"><a href="/app/" data-open-app>アプリを開く</a>　<a href="/download/">ダウンロード</a>　<a href="/help/">操作の手引き</a></p>
-  <h2>一、絵巻を読む</h2>
+  <p>ひもとくに作品画像は付属しません。博物館や図書館などが公開している絵巻の画像のうち、転載できるものの多くを姉妹サイトの<a href="https://emakimono.chakkun1121.com/">紐解く絵巻物</a>に掲載しています。絵巻を探してそのまま読みたい方は、そちらへどうぞ。</p>
+  <h2>一、撮影した順に並べる</h2>
+  <Example name="join" alt="右の連結メニューで並べるか重なり補正かを選ぶ画面" />
+  <p>パソコン版で画像を開き、「連結」から「並べる」を選ぶと、フォルダーの画像が右から左に並びます。合成画像を保存する前に、巻頭の位置や撮り直したコマの重複を確認できます。</p>
+  <p><a href="/help/join/">不要なコマを外し、継ぎ目を合わせる手順</a></p>
+  <h2>二、公開した絵巻を読む</h2>
   <Example name="viewer" alt="兎と蛙の相撲を拡大して鑑賞する画面とミニマップ" />
-  <p>画面をつかんで右へ引くと、左から次の場面が現れます。長い絵巻のどこまで読んだかは、画面下のミニマップで確かめられます。</p>
-  <p>作品画像は提供していません。絵巻を探す方は姉妹サイトの<a href="https://emakimono.chakkun1121.com/">紐解く絵巻物</a>をご覧ください。</p>
-  <h2>二、場面を切り出す</h2>
+  <p>画像を右へ引くと、左から次の場面が現れます。「設定」でミニマップをオンにすると、画面下で巻全体のどこを見ているか分かります。</p>
+  <p>自館の IIIF 目録を開けば、コマの順序や出典の表示も確かめられます。<a href="/help/view/">国立国会図書館の『百鬼夜行絵巻』で試す</a></p>
+  <h2>三、展示用に場面を切り出す</h2>
   <Example name="crop" alt="切り取りで縦横比を指定して場面を囲んだ画面" />
-  <p>鉛筆を押すと、切り取り、傾き補正、長さ測定を選べます。気になった場面を囲み、切り取り道具から選択範囲だけを書き出せます。</p>
-  <p><a href="/help/edit/">場面を切り出す手順</a></p>
-  <h2>三、手元に置く</h2>
+  <p>右の鉛筆から「切り取り」を選び、掲載先の縦横比に合わせて場面を囲みます。「選択範囲を書き出す」で、その部分だけを別の画像にできます。</p>
+  <p><a href="/help/edit/">切り取りと保存の手順</a>　<a href="/help/archive/">公開前に色と撮影情報を確かめる</a></p>
+  <h2>四、手元に置く</h2>
   <p>ブラウザーからそのまま使えるほか、パソコンやスマートフォンにもインストールできます。<a href="/download/">ダウンロードページ</a>で通常版とベータ版を配布しています。</p>
 </Page>

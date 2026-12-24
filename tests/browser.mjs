@@ -65,11 +65,11 @@ async function run() {
     await page.evaluate(()=>document.fonts.ready)
     const header=await find('header').boundingBox()
     assert(Math.abs(header.x+header.width-w)<1,JSON.stringify({w,h,header}))
-    assert(await find('.example img').evaluateAll(images=>images.length===2 && images.every(img=>img.naturalWidth>0)))
+    assert(await find('.example img').evaluateAll(images=>images.length===3 && images.every(img=>img.naturalWidth>0)))
     assert.equal(await find('.example').first().evaluate(el=>getComputedStyle(el).float),'right')
   }
   assert.deepEqual(await find('figure figcaption a').evaluateAll(links=>links.map(a=>a.pathname)),
-    ['/collection_items/tnm/A-1530','/collection_items/tnm/A-11871'])
+    ['/collection_items/tnm/A-11871','/collection_items/tnm/A-1530','/collection_items/tnm/A-11871'])
   await click('.start a[href="/download/"]')
   await shown('#beta-status')
   await page.waitForFunction(()=>document.querySelector('#beta-status').textContent.includes('ありません'))
@@ -792,12 +792,20 @@ async function run() {
     console.log('OK  /app-beta/ の専用キャッシュとオフライン起動')
   }
   revision = 'offline'
-  for (const [path,selector] of [['/','.intro'],['/download/','#linux'],['/help','ol a[href="/help/view/"]'],['/help/edit/','article h1'],['/app','.cover'],['/app/','.cover']]) {
+  for (const [path,selector] of [['/','.intro'],['/download/','#linux'],['/help','ol a[href="/help/view/"]'],['/help/edit/','article h1'],['/help/view/','article h1'],['/help/join/','article h1'],['/help/archive/','article h1'],['/app','.cover'],['/app/','.cover']]) {
     await page.goto(origin+path)
     await shown(selector)
-    if(path==='/help/edit/') {
-      await find('article img').evaluate(img=>img.decode())
-      assert.equal(await find('article figcaption a').getAttribute('href'),'https://colbase.nich.go.jp/collection_items/tnm/A-11871')
+    const examples = page.locator('main figure.example')
+    const count = {'/':3,'/help/edit/':2,'/help/view/':1,'/help/join/':3}[path] ?? 0
+    assert.equal(await examples.count(),count)
+    for (const figure of await examples.all()) {
+      const img = figure.locator('img')
+      await img.evaluate(node=>node.decode())
+      assert.equal(await figure.locator('a:has(img)').getAttribute('href'),await img.getAttribute('src'))
+      const source = await figure.locator('figcaption a').getAttribute('href')
+      const file = await img.getAttribute('src')
+      assert.equal(source,file.endsWith('/iiif.jpg') ? 'https://dl.ndl.go.jp/pid/2541003/1/1'
+        : 'https://colbase.nich.go.jp/collection_items/tnm/'+(file.endsWith('/viewer.jpg')?'A-1530':'A-11871'))
     }
   }
   await page.goto(origin+'/app/?share=oversize')
