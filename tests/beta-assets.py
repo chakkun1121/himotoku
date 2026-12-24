@@ -33,8 +33,12 @@ elif args[0]=='release':
     if args[1]=='create':
         assert '--prerelease' in args and '--latest=false' in args
         files.mkdir()
-    for arg in args[3:]:
-        if Path(arg).is_file():
+    # Do not stat option values such as a multi-line release description.
+    remaining = iter(args[3:])
+    for arg in remaining:
+        if arg in ('--notes', '--target', '--title'):
+            next(remaining)
+        elif not arg.startswith('--'):
             shutil.copyfile(arg, files/arg)
 else:
     sys.exit(1)
