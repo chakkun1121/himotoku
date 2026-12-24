@@ -5,6 +5,12 @@
   "lang": "ja",
   "start_url": "./app/",
   "scope": "./",
+  "related_applications": [
+    {"platform":"webapp","url":"./manifest.webmanifest","id":"https://himotoku.chakkun1121.com/"}
+  ],
+  "protocol_handlers": [
+    {"protocol":"web+himotoku","url":"./app/#%s"}
+  ],
   "display": "standalone",
   "background_color": "#fcfaf2",
   "theme_color": "#fcfaf2",

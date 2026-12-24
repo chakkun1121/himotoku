@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css'
+import AppLauncher from '../components/AppLauncher.astro'
 import SiteHeader from '../components/SiteHeader.astro'
 import OpeningScroll from '../components/OpeningScroll.astro'
 const {title, description, kind} = Astro.props
@@ -29,12 +30,13 @@ const {title, description, kind} = Astro.props
     <p class="text-sumi font-bold text-sm tracking-wide m-0">← 左へスクロールして読み進めます</p>
   </div>
   <SiteHeader />
+  <AppLauncher />
   <main class="p-8 md:p-12 leading-loose font-serif text-sumi bg-washi min-h-dvh tracking-wider space-y-2 flow-root">
     <slot />
   </main>
   <footer class="text-center text-sm text-sumi-light py-6">
     <div>© 2026 chakkun1121</div>
-    <div><a class="text-enji hover:underline" href="/app/">アプリを開く</a></div>
+    <div><a class="text-enji hover:underline" href="/app/" data-open-app>アプリを開く</a></div>
     <div><a class="text-enji hover:underline" href="/download/">ダウンロード</a></div>
     <div><a class="text-enji hover:underline" href="/help/">操作の手引き</a></div>
     <div><a class="text-enji hover:underline" href="https://emakimono.chakkun1121.com/">紐解く絵巻物</a></div>

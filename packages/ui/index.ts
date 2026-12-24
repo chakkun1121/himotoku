@@ -76,7 +76,7 @@ export function mount(root: HTMLElement, backend: BackendAdapter, onOpen?: (name
           <button class="apply"><span>適用</span></button></div>
         </section>
         <section><h3>操作</h3>
-          ${backend.appLink?'<label><input type="checkbox" class="prefer-app">IIIF リンクをアプリで開く</label>':''}
+          ${backend.appLink?'<label><input type="checkbox" class="prefer-app">リンクをアプリで開く</label>':''}
           <button class="shortcuts" aria-keyshortcuts="?"><span>ショートカット一覧</span></button></section>
         <section>
           <h3>画像キャッシュ</h3>

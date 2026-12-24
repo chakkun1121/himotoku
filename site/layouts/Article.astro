@@ -9,6 +9,6 @@ const {title, description, screenshot, alt} = Astro.props.frontmatter
     <h1>{title}</h1>
     {screenshot && <Example name={screenshot} alt={alt} />}
     <slot />
-    <a href="/app/">アプリを開く</a>
+    <a href="/app/" data-open-app>アプリを開く</a>
   </article>
 </Page>

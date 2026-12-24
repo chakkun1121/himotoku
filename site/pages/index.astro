@@ -9,7 +9,7 @@ import Example from '../components/Example.astro'
         new URLSearchParams(location.search).has('share')) location.replace('/app/' + location.search)
   </script>
   <p class="intro">「ひもとく」は、絵巻を右から左へ手繰りながら読むための画像ビューワーです。お手元の画像や、博物館が公開する IIIF 資料を開けます。</p>
-  <p class="start"><a href="/app/">アプリを開く</a>　<a href="/download/">ダウンロード</a>　<a href="/help/">操作の手引き</a></p>
+  <p class="start"><a href="/app/" data-open-app>アプリを開く</a>　<a href="/download/">ダウンロード</a>　<a href="/help/">操作の手引き</a></p>
   <h2>一、絵巻を読む</h2>
   <Example name="viewer" alt="兎と蛙の相撲を拡大して鑑賞する画面とミニマップ" />
   <p>画面をつかんで右へ引くと、左から次の場面が現れます。長い絵巻のどこまで読んだかは、画面下のミニマップで確かめられます。</p>

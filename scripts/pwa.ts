@@ -12,6 +12,8 @@ if(beta){
   await Bun.write(out+'/index.html',app)
   manifest.name='ひもとく ベータ版'
   manifest.short_name=manifest.name
+  manifest.related_applications[0].id=new URL('/app-beta/',manifest.related_applications[0].id).href
+  manifest.protocol_handlers=[{protocol:'web+himotokubeta',url:'./#%s'}]
   manifest.start_url=manifest.file_handlers[0].action='./'
   await Bun.write(out+'/manifest.webmanifest', JSON.stringify(manifest))
   await Bun.write(out+'/register.js',Bun.file('pwa/register.js'))

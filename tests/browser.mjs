@@ -1,3 +1,4 @@
+import { testLauncher } from './launcher-browser.mjs'
 import { testUpdates } from './updates-browser.mjs'
 import { testAlignment } from './align-browser.mjs'
 import { testIIIF } from './iiif-browser.mjs'
@@ -40,6 +41,7 @@ async function run() {
     : await chromium.launch({channel:'chrome', headless:false, args:['--password-store=basic']})
   await testUpdates(browser,origin)
   const context = browser.contexts()[0] ?? await browser.newContext()
+  await testLauncher(context,origin)
   const page = await context.newPage()
   const session = await context.newCDPSession(page)
   const size = (width,height)=>session.send('Emulation.setDeviceMetricsOverride',

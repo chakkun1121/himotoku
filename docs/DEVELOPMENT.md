@@ -76,6 +76,8 @@ himotoku /home/ubuntu/Pictures/scroll.jpg
 
 ### Windows
 
+[正式版を出す前の Windows VM テスト](WINDOWS-TEST.md)
+
 Windows 上でのビルドには Visual Studio の C++ デスクトップ開発環境、WebView2、Rust MSVC と Bun を使います。`bun install --frozen-lockfile`、`bun run build:windows` の順に実行すると `src-tauri/target/release/bundle/nsis/` にインストーラーができます。
 
 ### macOS

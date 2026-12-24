@@ -1,0 +1,60 @@
+<script>
+  import { appLink } from '../../packages/file-launch/iiif-link'
+  import { offerApp, prefersApp } from '../../packages/ui/app-dialog'
+
+  type Related = {platform:string, url?:string, id?:string}
+  const browser = navigator as Navigator & {
+    standalone?: boolean
+    getInstalledRelatedApps?: () => Promise<Related[]>
+    install?: () => Promise<unknown>
+  }
+  const native = appLink(false)
+  const manifest = new URL('/manifest.webmanifest',location.href).href
+  const standalone = () => browser.standalone || matchMedia('(display-mode: standalone)').matches
+  let available = false
+  let revision = 0
+  // Check before the click. Opening a PWA requires a live user gesture.
+  async function refresh(){
+    const request = ++revision
+    available = false
+    if(standalone() || !browser.getInstalledRelatedApps)return
+    try {
+      const apps = await browser.getInstalledRelatedApps()
+      if(request===revision)available = apps.some(app=>app.platform==='webapp' &&
+        (!app.id || new URL(app.id,location.href).href===location.origin+'/') &&
+        (app.url ? new URL(app.url,location.href).href===manifest : !!app.id))
+    } catch { /* The normal chooser still works with detection disabled. */ }
+  }
+  window.addEventListener('pageshow',refresh)
+  window.addEventListener('focus',refresh)
+  window.addEventListener('appinstalled',refresh)
+  void refresh()
+
+  let pending:AbortController|undefined
+  for(const link of document.querySelectorAll<HTMLAnchorElement>('a[data-open-app]')){
+    link.addEventListener('click',async event=>{
+      if(event.defaultPrevented || event.button || event.ctrlKey || event.metaKey ||
+        event.altKey || event.shiftKey || standalone())return
+      event.preventDefault()
+      pending?.abort()
+      const request = pending = new AbortController()
+      const choose = () => {
+        if(!request.signal.aborted)offerApp(document.body,native,request.signal,()=>location.assign(link.href))
+      }
+      if(!available || prefersApp(native))return choose()
+      if(browser.install){
+        // With a confirmed installation the browser offers to open the PWA.
+        try { await browser.install() } catch { choose() }
+        return
+      }
+      // Older browsers can dispatch a protocol registered by the installed PWA.
+      const launch = document.createElement('a')
+      launch.href='web+himotoku:open'
+      const timer = window.setTimeout(choose,1500)
+      document.addEventListener('visibilitychange',()=>{
+        if(document.hidden)clearTimeout(timer)
+      },{once:true,signal:request.signal})
+      launch.click()
+    })
+  }
+</script>
