@@ -39,6 +39,24 @@ try {
     assert.equal(await trigger.getAttribute('value'),'')
     await page.locator('#night').click()
   }
+  await story('format')
+  for(const [width,height] of [[360,640],[844,390],[640,320],[1280,720]]){
+    await page.setViewportSize({width,height})
+    await page.locator('.format').click()
+    const picker=page.getByRole('dialog')
+    await picker.waitFor()
+    await page.evaluate(()=>document.fonts.ready)
+    const options=picker.locator('button[value]')
+    assert.equal(await options.count(),9)
+    assert(await options.evaluateAll(items=>items.every(b=>b.scrollWidth<=b.clientWidth+1 &&
+      b.scrollHeight<=b.clientHeight+1 && getComputedStyle(b.firstElementChild).writingMode==='vertical-rl')))
+    await options.last().click()
+    await page.locator('.format').click()
+    assert.equal(await picker.locator('[aria-pressed=true]').getAttribute('value'),'jxl')
+    await page.keyboard.press('Escape')
+    await picker.waitFor({state:'hidden'})
+    await page.locator('#night').click()
+  }
   await story('angle')
   const a=await vertical('.angle')
   for(const frac of [.2,.8]){
@@ -54,7 +72,7 @@ try {
   }
   await story('action')
   await page.getByRole('button',{name:'切り抜く'}).click()
-  console.log('PASS: 縦横比、角度、数値欄、URL 欄、ボタン')
+  console.log('PASS: 保存形式、縦横比、角度、数値欄、URL 欄、ボタン')
 } finally {
   await browser.close()
   await server.close()

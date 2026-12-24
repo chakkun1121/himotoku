@@ -1,3 +1,4 @@
+import { mountFormatPicker } from './format-picker'
 import { excludeTool } from './exclude-tool'
 import { seamTool } from './seam-tool'
 import { mountRatioPicker } from './ratio-picker'
@@ -424,6 +425,10 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     }catch(error){if(request===scan)throw error}
     finally{button.disabled=false}
   })
+  const pickFormat=mountFormatPicker(root,!!backend.save,value=>{
+    format=value
+    syncFormat()
+  })
   if(!backend.join) {
     const dialog=document.createElement('dialog')
     dialog.className='alignDialog install-prompt'
@@ -438,9 +443,8 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
       const port=(window as Window & {imagePicker?:MessagePort}).imagePicker
       if(port){e.preventDefault();port.postMessage('downloads')}
     }
-    el('tiff-save').hidden=false
     for(const item of root.querySelectorAll<HTMLButtonElement>('.pc-only,.combine,.trim')) {
-      const label=item.matches('.combine')?'連結・重なり補正':item.textContent!.trim()
+      const label=item.matches('.combine')?'連結・重なり補正':item.dataset.prompt??item.textContent!.trim()
       item.classList.add('pc-only')
       item.setAttribute('aria-description','デスクトップ版のインストール案内を開きます')
       item.setAttribute('aria-haspopup','dialog')
@@ -488,7 +492,6 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
   })
   let reversible=true
   const hasCompressionMode=()=>format==='jxl'||format==='jp2'||format==='j2k'
-  const formats: Format[] = ['png','webp','jpg','tiff','jp2','j2k','jxl','bmp','btf']
   bind('jp2Mode',()=>{reversible=!reversible;syncFormat()})
   function syncQuality(){
     const value=input('quality').value+'%'
@@ -504,12 +507,7 @@ export function createEditor(root: HTMLElement, backend: BackendAdapter, draw: (
     syncQuality()
   }
   syncFormat()
-  bind('format', () => {
-    const native=image.source||image.layers?.[0].image.source
-    const choices=native?formats:formats.filter(f=>f!=='tiff'&&f!=='btf')
-    format = choices[(choices.indexOf(format)+1)%choices.length]
-    syncFormat()
-  })
+  bind('format',()=>pickFormat(format,!!(image.source||image.layers?.[0].image.source)))
   async function save(area: Edit) {
     const id = version
     if (!before) close()

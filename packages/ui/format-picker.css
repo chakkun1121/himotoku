@@ -1,0 +1,66 @@
+.himotoku .format-picker {
+  --rows:3;
+  margin:auto;
+  max-width:calc(100vw - 24px);
+  max-height:calc(100dvh - 24px);
+  padding:10px;
+  border:1px solid var(--edge);
+  border-radius:5px;
+  color:var(--ink);
+  background:var(--paper);
+  font-size:18px;
+}
+.himotoku .format-picker[open] { display:flex; flex-direction:column; gap:10px }
+.himotoku .format-picker::backdrop { background:#19130e88 }
+.himotoku .format-picker header {
+  display:flex;
+  flex:none;
+  align-items:center;
+  justify-content:space-between;
+}
+.himotoku .format-picker strong { font-weight:normal; letter-spacing:.2em }
+.himotoku .format-picker button {
+  border:1px solid var(--edge);
+  height:auto;
+  width:auto;
+  padding:8px 6px;
+  border-radius:4px;
+  font-size:16px;
+}
+.himotoku .format-picker div {
+  display:grid;
+  grid-template-columns:repeat(var(--rows), min(186px,calc((100dvh - 78px) / var(--rows))));
+  gap:6px;
+  overflow:auto;
+  min-width:0;
+  overscroll-behavior:contain;
+}
+.himotoku .format-picker button[value] {
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:2px;
+  text-align:start;
+  letter-spacing:0;
+}
+.himotoku .format-picker button[value] span {
+  font:clamp(14px,2.6dvh,16px)/1.3 NotoUI,Kouzan,serif;
+}
+.himotoku .format-picker button[value] span:nth-child(2) {
+  margin-left:4px;
+  font-size:13px;
+  color:var(--red);
+}
+.himotoku .format-picker button:disabled { opacity:.55; cursor:default }
+.himotoku .format-picker button:not(:disabled):hover { border-color:var(--red) }
+.himotoku .format-picker button[aria-pressed=true] { background:var(--red); color:var(--paper) }
+.himotoku .format-picker button[aria-pressed=true] span { color:inherit }
+.himotoku .format-picker button:focus-visible { outline:2px solid currentColor; outline-offset:-4px }
+@media (max-height:550px) { .himotoku .format-picker { --rows:2 } }
+@media (max-height:380px) { .himotoku .format-picker { --rows:1 } }
+@media (max-width:420px) {
+  .himotoku .format-picker { padding:6px; gap:5px; max-width:calc(100vw - 12px) }
+  .himotoku .format-picker div { gap:4px }
+  .himotoku .format-picker button[value] { gap:1px; padding:6px 3px }
+  .himotoku .format-picker button[value] span { font-size:14px }
+}

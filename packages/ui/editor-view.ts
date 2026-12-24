@@ -62,7 +62,7 @@ export const editDrawers = `
   ${seamTools}
 </aside>
 <aside class="drawer saving-panel" hidden>
-  ${button('format','PNG')}<button class="jp2Mode" hidden title="圧縮方式を切り替える"><span>可逆</span></button><button class="pc-only tiff-save" hidden><span>TIFF 保存</span></button><label class="quality-control" hidden>品質<span class="quality-value"></span>${slider('quality','品質',1,100,1,92)}</label>
+  ${button('format','PNG')}<button class="jp2Mode" hidden title="圧縮方式を切り替える"><span>可逆</span></button><label class="quality-control" hidden>品質<span class="quality-value"></span>${slider('quality','品質',1,100,1,92)}</label>
   <button class="scene" hidden><span>選択範囲を書き出す</span></button>
   ${button('all','全体保存')}${button('visible','表示範囲')}${button('backEdit','編集に戻る')}
 </aside>`

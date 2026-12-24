@@ -77,6 +77,8 @@ export async function testAlignment(page) {
     await page.keyboard.press('Control+s')
     await page.locator('.saving-panel').waitFor({state:'visible'})
     for(const [format,quality] of [['PNG',false],['WEBP',true],['JPG',true],['TIFF',false],['JP2',false],['J2K',false],['JXL',false],['BMP',false],['BigTIFF',false]]){
+      await click('.format')
+      await click('.format-picker button[value="'+(format==='BigTIFF'?'btf':format.toLowerCase())+'"]')
       assert.equal(await page.locator('.format').textContent(),format)
       assert.equal(await page.locator('.quality').isVisible(),quality)
       if(format==='JP2'||format==='J2K'||format==='JXL'){
@@ -85,7 +87,6 @@ export async function testAlignment(page) {
         assert(await page.locator('.quality').isVisible())
         await click('.jp2Mode')
       }
-      await click('.format')
     }
     await page.keyboard.press('Escape')
     console.log('OK  デスクトップ版のPNG・TIFFは品質設定なし、JPEG 2000・JPEG XL は非可逆のときだけ品質を表示')
