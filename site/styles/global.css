@@ -4,6 +4,7 @@
  * 言語ごとの違い（文字の向き・フォント・日本語の組版）は ja.css / en.css に書く。
  */
 @import "./ja.css";
+@import "./ja-content.css";
 
 @theme {
   --font-serif: var(--font-page);

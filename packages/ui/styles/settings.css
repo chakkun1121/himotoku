@@ -1,0 +1,74 @@
+/* Keep the viewer mounted and measured while the settings page is active. */
+.himotoku.settings-page::before { display: none }
+.himotoku.settings-page > :not(.options,[role=alert],.loading,.install-prompt,.shortcut-guide) { visibility: hidden }
+.himotoku.settings-page .window-controls:not([hidden]),
+.himotoku.settings-page .window-grip:not([hidden]) { visibility: visible }
+.himotoku.settings-page:has(.window-controls:not([hidden])) .options { padding-right: 42px }
+.himotoku .options {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  padding: var(--safe-top,0px) var(--safe-right,0px) var(--safe-bottom,0px) var(--safe-left,0px);
+  font-size: clamp(16px, 2.5dvh, 21px);
+  background: var(--paper);
+}
+.himotoku .options header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 1.5em;
+  border-left: 1px solid var(--edge);
+  padding: 1em .5em;
+  background: color-mix(in srgb, var(--edge) 26%, var(--paper));
+}
+.himotoku .options :is(h2,h3) { margin: 0; font-weight: normal; letter-spacing: .16em }
+.himotoku .options h3 { color: var(--red); border-right: 2px solid; padding-right: .45em }
+.himotoku .settings-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  overflow: auto;
+  min-width: 0;
+  width: 100%;
+  padding: clamp(12px, 5dvh, 48px) clamp(12px, 3vw, 48px);
+  gap: clamp(26px, 5vw, 72px);
+}
+.himotoku .settings-body section {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: .5em;
+  align-items: flex-start;
+}
+.himotoku .settings-body section > div { display: flex; align-items: center; gap: .6em; flex-wrap: wrap }
+.himotoku .options button {
+  border: 1px solid var(--edge);
+  border-radius: 3px;
+  width: max(42px, 2.25em);
+  height: auto;
+  padding: .75em 0;
+}
+.himotoku .options .back { background: var(--red); color: var(--paper); border: none }
+.himotoku .options label {
+  display: flex;
+  align-items: center;
+  gap: .65em;
+  min-width: 42px;
+  cursor: pointer;
+}
+.himotoku .options input[type=checkbox] {
+  width: 1.15em; height: 1.15em; margin: 0; accent-color: var(--red); cursor: pointer;
+}
+.himotoku .settings-body small { font-size: .88em; line-height: 1.55 }
+.himotoku.settings-page [role=alert] { z-index: 4; max-height: 88%; overflow: auto }
+@media (orientation: portrait) and (max-width: 600px) {
+  .himotoku .settings-body {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 1.4em;
+  }
+  .himotoku .settings-body section { height: max-content; max-height: 100% }
+  .himotoku .settings-body .build-label { align-self: flex-start }
+}

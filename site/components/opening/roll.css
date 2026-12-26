@@ -1,0 +1,99 @@
+/* 巻いた円筒（軸首 + 本体） */
+/* 毛筆が読み込まれるまでは題簽だけを隠す（藍色の巻物は先に出して、下のサイトが透けないようにする）。読み込めたら題簽をフェードイン */
+:where(#opening-scroll) .daisen {
+  transition: opacity 0.3s ease-out;
+}
+#opening-scroll:not(.ready) .daisen {
+  opacity: 0 !important;
+}
+
+/* 高さは CSS で画面に合わせる（モバイルのアドレスバーの出入りなどで画面の高さが変わっても下が空かないように） */
+:where(#opening-scroll) .roll {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  will-change: transform;
+}
+
+:where(#opening-scroll) .cap {
+  position: absolute;
+  left: 30%;
+  width: 40%;
+  height: 1.5%;
+  background: #d9c29a;
+  border-radius: 3px;
+  box-shadow: inset -2px 0 0 rgba(0, 0, 0, 0.12);
+}
+:where(#opening-scroll) .cap-top {
+  top: 1.5%;
+}
+:where(#opening-scroll) .cap-bottom {
+  bottom: 1.5%;
+}
+
+:where(#opening-scroll) .body {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 3%;
+  bottom: 3%;
+  border-radius: 4px;
+  overflow: hidden;
+  /* 紙の面（巻物の内側）。光源は左上。陰影は固定（回転しても動かない） */
+  background-image:
+    radial-gradient(ellipse 120% 55% at 28% 22%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 60%),
+    linear-gradient(
+      to right,
+      /* 本紙の裏。本来は無地だが、サイトの紙と見分けられるようにごく薄く色を付ける */
+      #ddd6c6 0%,
+      #ebe5d7 22%,
+      #f1ece0 45%,
+      #e9e3d4 72%,
+      #d6cebc 100%
+    );
+  box-shadow: 12px 0 26px -6px rgba(40, 25, 10, 0.34), 0 0 6px rgba(40, 25, 10, 0.2);
+}
+
+/* 表面の繊維。回転に合わせて background-position を動かす */
+:where(#opening-scroll) .texture {
+  position: absolute;
+  inset: 0;
+  background-image: var(--paper-noise);
+  background-size: 180px 180px;
+  background-position: 0 0;
+  mix-blend-mode: multiply;
+}
+
+/* 外側の藍色の布。回ると左へ流れて消え、右から白い紙が入ってくる（境目は縦の直線） */
+:where(#opening-scroll) .indigo {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  background-color: #1b2a52;
+  background-image:
+    var(--indigo-noise),
+    linear-gradient(to right, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 35%),
+    linear-gradient(to right, #14204a, #22345f 40%, #1a2850);
+  background-size: 160px 160px, 100% 100%, 100% 100%;
+  background-repeat: repeat, no-repeat, no-repeat;
+}
+
+/* 上下の端に、巻いた紙の層（渦の断面） */
+:where(#opening-scroll) .swirl {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3%;
+  border-radius: 50%;
+  background: repeating-linear-gradient(to bottom, rgba(110, 90, 60, 0.28) 0 1px, transparent 1px 3px);
+  opacity: 0.35;
+}
+:where(#opening-scroll) .swirl-top {
+  top: 0;
+}
+:where(#opening-scroll) .swirl-bottom {
+  bottom: 0;
+}

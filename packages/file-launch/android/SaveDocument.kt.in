@@ -1,0 +1,49 @@
+    private var pickerPort: WebMessagePort? = null
+    private var output: java.io.OutputStream? = null
+    private fun reply(value: String) {
+        browser?.post { pickerPort?.postMessage(WebMessage(value)) }
+    }
+    private val destination = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val uri = result.data?.data
+        if (result.resultCode != RESULT_OK || uri == null) reply("cancel")
+        else reader.execute {
+            try {
+                output = requireNotNull(contentResolver.openOutputStream(uri, "w")).buffered()
+                reply("ready")
+            } catch (_: Exception) { reply("error") }
+        }
+    }
+    private fun saveMessage(data: String) {
+        if (data.startsWith("save:")) {
+            val ext = data.removePrefix("save:")
+            val mime = when (ext) {
+                "j2k" -> "image/j2c"
+                "png", "webp", "jp2", "jxl", "bmp" -> "image/$ext"
+                "jpg" -> "image/jpeg"
+                "pdf" -> "application/pdf"
+                else -> return reply("error")
+            }
+            try {
+                destination.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    setType(mime)
+                    putExtra(Intent.EXTRA_TITLE, "himotoku.$ext")
+                })
+            } catch (_: Exception) { reply("error") }
+            return
+        }
+        reader.execute {
+            try {
+                when {
+                    data.startsWith("write:") -> requireNotNull(output).write(Base64.decode(data.substring(6), Base64.NO_WRAP))
+                    data == "finish" || data == "abort" -> {
+                        val stream = output
+                        output = null
+                        stream?.close()
+                    }
+                    else -> error("Unknown save command")
+                }
+                reply("ok")
+            } catch (_: Exception) { reply("error") }
+        }
+    }

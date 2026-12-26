@@ -81,4 +81,4 @@ Android・Web 版では、灰色のボタンを押すとデスクトップ版の
 
 ---
 
-[開発・テスト・配布の手順](docs/DEVELOPMENT.md) ・ [プロジェクトの仕様と作業ルール](AGENT.md)
+[開発・テスト・配布の手順](docs/DEVELOPMENT.md) ・ [設計仕様](docs/SPEC.md)

@@ -1,0 +1,64 @@
+    private fun openBrowser(url: String, fallback: String = url) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (_: android.content.ActivityNotFoundException) {
+            android.widget.Toast.makeText(this, fallback, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun viewerAction(data: String) {
+        when (data) {
+            "downloads", "help" -> {
+                val path = if (data == "help") "help" else "download"
+                openBrowser("https://himotoku.chakkun1121.com/$path/",
+                    "ブラウザーで himotoku.chakkun1121.com を開いてください")
+            }
+            "open" -> picker.launch(arrayOf(__MIME_TYPES__))
+            "fullscreen" -> fullscreen(true)
+            "windowed" -> fullscreen(false)
+            "settings" -> exitSettings.isEnabled = true
+            "viewer" -> exitSettings.isEnabled = false
+            else -> when {
+                data.startsWith("recent:") || data.startsWith("forget:") || data.startsWith("retain:") ->
+                    recentDocument(data)
+                data.matches(Regex("""release:v\d+\.\d+\.\d+(-beta\.\d+)?""")) ->
+                    openBrowser("https://github.com/chakkun1121/himotoku/releases/tag/" + data.removePrefix("release:"))
+                else -> saveMessage(data)
+            }
+        }
+    }
+
+    private fun deliver() {
+        val view = browser ?: return
+        if (pendingLink == null && pending.isEmpty() && pickerPort != null) return
+        view.evaluateJavascript("window.fileLaunchReady === true") { ready ->
+            if (browser !== view) return@evaluateJavascript
+            val origin = Uri.parse(view.url ?: "")
+            if (ready != "true" || origin.host != "tauri.localhost" || origin.scheme !in listOf("http","https")) {
+                view.postDelayed({ deliver() }, 150)
+                return@evaluateJavascript
+            }
+            val target = Uri.parse("${origin.scheme}://tauri.localhost")
+            if (pickerPort == null) {
+                val pair = view.createWebMessageChannel()
+                pickerPort = pair[0]
+                refreshWindow()
+                pair[0].setWebMessageCallback(object : WebMessagePort.WebMessageCallback() {
+                    override fun onMessage(port: WebMessagePort, message: WebMessage) {
+                        message.data?.let { viewerAction(it) }
+                    }
+                })
+                view.postWebMessage(WebMessage("file-picker", arrayOf(pair[1])), target)
+            }
+            pendingLink?.let { link ->
+                pendingLink = null
+                view.postWebMessage(WebMessage("iiif-link:" + link), target)
+            }
+            if (pending.isEmpty()) return@evaluateJavascript
+            reportMemory(false)
+            val files = pending
+            documents = files.associateBy { historyKey(it) }
+            pending = emptyList()
+            transferFiles(view, target, files)
+        }
+    }

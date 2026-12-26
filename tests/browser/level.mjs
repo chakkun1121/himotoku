@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict'
+
+export async function testLevel({page,click,shown,find,verticalSlider}) {
+  await page.keyboard.press('e')
+  await page.keyboard.press('r')
+  await shown('.levelTools')
+  await page.keyboard.press('g')
+  assert.equal(await find('.grid').getAttribute('aria-pressed'),'true')
+  await page.keyboard.press('Enter')
+  assert(!await find('.levelTools').isVisible())
+  await page.keyboard.press('m')
+  await shown('.measureTools')
+  await page.keyboard.press('Escape')
+  assert(!await find('nav .remote').isVisible())
+  assert(!await find('.degrees').isVisible())
+  assert(!await find('.ratio').isVisible())
+  assert(!await find('.measureTools').isVisible())
+  await click('.level')
+  await page.keyboard.press('Home')
+  const firstPoint=await page.evaluate(()=>{
+    const canvas=document.querySelector('main > canvas')
+    const ctx=canvas.getContext('2d')
+    const stroke=ctx.strokeRect
+    const points=[]
+    ctx.strokeRect=function(x,y,w,h) {
+      if(w===6 && h===6) points.push([x+3,y+3])
+      stroke.call(this,x,y,w,h)
+    }
+    const r=canvas.getBoundingClientRect()
+    const point=(x,y)=>canvas.dispatchEvent(new PointerEvent('pointerup',{clientX:r.left+x,clientY:r.top+y,pointerType:'mouse'}))
+    point(180,120)
+    window.dispatchEvent(new CustomEvent('himotoku-pinch',{detail:[2,r.left+130,r.top+80]}))
+    const last=points.at(-1)
+    ctx.strokeRect=stroke
+    point(300,last[1])
+    return [points[0],last]
+  })
+  assert(Math.abs(firstPoint[1][0]-firstPoint[0][0]-50)<1)
+  assert(Math.abs(firstPoint[1][1]-firstPoint[0][1]-40)<1)
+  assert.equal(await find('.degrees').inputValue(),'0')
+  await page.mouse.click(120,100)
+  await page.keyboard.press('Escape')
+  assert.equal(await find('.level').getAttribute('aria-pressed'),'true')
+  await page.keyboard.press('Escape')
+  assert(!await find('.degrees').isVisible())
+  assert(await find('.crop').isVisible())
+  await page.keyboard.press('Home')
+  console.log('OK  傾き補正の始点が拡大に追従し、Esc で一点ずつ戻る')
+  const rotate = async degrees=>{
+    await click('.level')
+    const text=await find('.degrees').boundingBox()
+    assert(text.height>text.width*2)
+    await verticalSlider('.angle')
+    await find('.degrees').fill(String(degrees))
+    await find('.degrees').blur()
+  }
+  await rotate(2)
+  await click('nav .cut')
+  await click('.confirmEdit')
+  await click('.editing')
+  await rotate(4)
+  assert(await find('nav .cut').evaluate(b=>getComputedStyle(b).color!==getComputedStyle(b).backgroundColor))
+  assert.deepEqual(await find('nav button:visible').evaluateAll(bs=>bs.map(b=>b.className)),['cut','cancelEdit'])
+  await page.keyboard.press('c')
+  assert(!await find('.cropTools').isVisible())
+  await click('.cancelEdit')
+  assert(await find('.crop').isVisible())
+  assert.equal(await find('.degrees').inputValue(),'2')
+  await click('.cancelEdit')
+  await click('.editing')
+  assert.equal(await find('.degrees').inputValue(),'2')
+  console.log('OK  編集結果の適用とキャンセル')
+}

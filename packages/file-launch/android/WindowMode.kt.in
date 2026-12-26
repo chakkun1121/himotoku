@@ -1,0 +1,55 @@
+    private fun updateOrientation() {
+        val config = resources.configuration
+        val displayId = window.decorView.display?.displayId ?: Display.DEFAULT_DISPLAY
+        val desktop = (config.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_DESK
+        val flexible = isInMultiWindowMode || desktop || displayId != Display.DEFAULT_DISPLAY ||
+            config.smallestScreenWidthDp >= 600
+        val desired = if (flexible) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        if (requestedOrientation != desired) requestedOrientation = desired
+    }
+
+    override fun onMultiWindowModeChanged(inMultiWindow: Boolean, config: Configuration) {
+        super.onMultiWindowModeChanged(inMultiWindow, config)
+        refreshWindow()
+    }
+
+    override fun onConfigurationChanged(config: Configuration) {
+        super.onConfigurationChanged(config)
+        refreshWindow()
+    }
+
+    // Android 15 can report the full display to WebView while the system
+    // compositor still clips this task to its old freeform caption and bounds.
+    private var wasMultiWindow = false
+    private val repairDesktopCrop = Runnable {
+        if (Build.VERSION.SDK_INT < 30 || isFinishing || isDestroyed ||
+            isInMultiWindowMode || !hasWindowFocus()) return@Runnable
+        val insets = ViewCompat.getRootWindowInsets(window.decorView) ?: return@Runnable
+        if (insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.captionBar()).top == 0)
+            return@Runnable
+        // Reassert only our already focused task. Keep the Activity, WebView
+        // and any open document intact, even when multiple tasks exist.
+        try {
+            val current = taskId
+            getSystemService(ActivityManager::class.java).appTasks
+                .firstOrNull { it.taskInfo?.taskId == current }?.moveToFront()
+        } catch (e: RuntimeException) {
+            // The task can disappear during the Binder calls on display removal.
+            android.util.Log.w("Himotoku", "Cannot refresh desktop task", e)
+        }
+    }
+
+    private fun trackWindowMode(decor: View) {
+        val multi = isInMultiWindowMode
+        if (multi == wasMultiWindow) return
+        wasMultiWindow = multi
+        decor.removeCallbacks(repairDesktopCrop)
+        // Give the shell time to remove its own decoration on normal maximize.
+        if (!multi) decor.postDelayed(repairDesktopCrop, 800)
+    }
+
+    override fun onPause() {
+        window.decorView.removeCallbacks(repairDesktopCrop)
+        super.onPause()
+    }

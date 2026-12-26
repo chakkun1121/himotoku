@@ -12,6 +12,13 @@ if not types or not all(re.fullmatch(r'[a-z0-9.+-]+/[a-z0-9.+-]+', t) for t in t
     raise ValueError('Invalid file types')
 package = re.search(r'^package (.+)$', activity.read_text(), re.MULTILINE)[1]
 template = Path(__file__).with_name('MainActivity.kt.in').read_text()
+
+# Keep Tauri's single activity, with its members grouped by responsibility.
+def include_activity_members(match):
+    source = Path(__file__).parent / 'android' / (match[1] + '.kt.in')
+    return source.read_text().rstrip()
+
+template = re.sub(r'^    // include ([A-Za-z]+)$', include_activity_members, template, flags=re.M)
 scheme = 'himotoku-beta' if json.loads(Path('public/version.json').read_text())['channel']=='beta' else 'himotoku'
 activity.write_text(template.replace('__PACKAGE__', package).replace('__APP_SCHEME__',scheme)
                     .replace('__MIME_TYPES__', ', '.join(map(json.dumps, types))))

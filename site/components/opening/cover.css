@@ -1,0 +1,66 @@
+/* 表紙（金の布）＋八双（右端の細い棒。外側は藍） */
+/* 本紙（巻物の紙の範囲）は画面の 94%。上下 3% ずつ余白にする */
+:where(#opening-scroll) .strip {
+  position: absolute;
+  left: 0;
+  top: 3%;
+  bottom: 3%;
+  will-change: transform;
+}
+:where(#opening-scroll) .cloth {
+  position: absolute;
+  left: 0;
+  width: 0;
+  top: 0;
+  bottom: 0;
+  /* 金の布: 細かい布目と縦方向のゆるやかな明暗だけ（光沢の帯は機械的に見えるので付けない） */
+  background-color: #c3a04a;
+  background-image:
+    var(--cloth-noise),
+    linear-gradient(
+      to bottom,
+      rgba(255, 235, 180, 0.1) 0%,
+      rgba(90, 60, 10, 0.06) 35%,
+      rgba(255, 235, 180, 0.08) 70%,
+      rgba(90, 60, 10, 0.07) 100%
+    ),
+    linear-gradient(to right, #b8903a, #c9a54a 40%, #bf9840);
+  background-size: 160px 160px, 100% 100%, 100% 100%;
+  background-repeat: repeat, no-repeat, no-repeat;
+  clip-path: polygon(0 0.3%, 100% 0, 99.6% 100%, 0.4% 99.6%);
+}
+:where(#opening-scroll) .stick {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: linear-gradient(to right, #142040, #2b3f6b 50%, #16224a);
+  box-shadow: 0 0 3px rgba(0, 0, 0, 0.3);
+}
+
+/* 紐（八双から右へ真っ直ぐ。組紐の編み目） */
+:where(#opening-scroll) .cord {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  opacity: 0;
+}
+:where(#opening-scroll) .cord-shadow {
+  fill: none;
+  stroke: #3a0c13;
+  stroke-width: 1.35vh;
+  stroke-linecap: round;
+  opacity: 0.35;
+  transform: translateY(2px);
+}
+:where(#opening-scroll) .cord-braid {
+  fill: none;
+  stroke: url(#opening-braid);
+  stroke-width: 1vh;
+  stroke-linecap: round;
+}

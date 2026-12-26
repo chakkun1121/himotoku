@@ -1,0 +1,74 @@
+.himotoku .open-panel:not([hidden]), .himotoku .history-panel:not([hidden]) {
+  height:auto;
+  flex-direction:row;
+  align-items:center;
+  gap:.5em;
+  background:var(--paper);
+}
+.himotoku .open-panel .remote { display:flex; align-items:center; justify-content:center; gap:8px }
+/* Fine flecks and crossing fibres, confined to the blank launch sheet. */
+.himotoku:not(.reading):not(.night) {
+  background-color:#f7f2e6;
+  background-image:
+    radial-gradient(ellipse at 62% 38%, #fffdf586, transparent 67%),
+    radial-gradient(ellipse at 8% 90%, #dcc79b29, transparent 50%),
+    radial-gradient(ellipse 3px .65px at 40% 60%, #8c6f4145, transparent),
+    radial-gradient(ellipse .8px 4px at 25% 40%, #937a5330, transparent),
+    radial-gradient(ellipse 4px .7px at 60% 32%, #fffc, transparent),
+    repeating-linear-gradient(79deg, #916c3806 0, transparent 1px 6.3px),
+    repeating-linear-gradient(173deg, #835f3407 0, transparent 1.2px 5.7px);
+  background-size:100% 100%,100% 100%,37px 53px,61px 43px,41px 73px,auto,auto;
+}
+.himotoku:not(.reading) > .build-label { background:transparent }
+.himotoku .cover {
+  --card-width:clamp(78px,11vw,130px);
+  flex-direction:column;
+  width:100%;
+  justify-content:center;
+  height:max-content;
+}
+.himotoku .title-block { flex:none }
+.himotoku .title-block h1 {font-size:clamp(34px,min(10vh,11vw),88px)}
+.himotoku .recent-preview,.himotoku .recent-list {
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  flex:none;
+  width:max-content;
+}
+.himotoku .recent-list>div { display:flex; align-items:center }
+.himotoku button.recent-item {
+  position:relative;
+  flex:none;
+  width:var(--card-width,108px);
+  height:clamp(158px,35vh,235px);
+  display:flex;
+  gap:10px;
+  align-items:center;
+  border:0;
+  margin:0;
+  padding:4px;
+  font-size:16px;
+}
+.himotoku .recent-item img {
+  position:absolute;top:4px;left:4px;width:calc(100% - 8px);height:42%;object-fit:contain;
+}
+.himotoku .recent-item span {
+  position:absolute; top:48%; left:50%; transform:translateX(-50%);
+  height:50%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  font-family:NotoUI,Kouzan,serif;
+}
+.himotoku .recent-item:hover img {opacity:.8}
+.himotoku .history-panel .forget {font-size:15px;margin:0}
+.himotoku .history-panel:not([hidden]) { flex-flow:column nowrap; overflow-x:auto }
+.himotoku .history-panel > * {flex:none}
+@media(max-width:670px) {
+  .himotoku .recent-preview .recent-item:nth-child(n+3) {display:none}
+}
+@media(max-width:530px) {
+  .himotoku .recent-preview .recent-item:nth-child(n+2) {display:none}
+  .himotoku .cover {gap:14px}
+  .himotoku .title-block {padding:4px;gap:8px}
+  .himotoku .title-block small {display:none}
+  .himotoku .title-block button {font-size:22px}
+}

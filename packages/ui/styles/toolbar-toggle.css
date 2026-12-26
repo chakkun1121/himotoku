@@ -1,0 +1,35 @@
+.himotoku .tools .toggle {
+  position: absolute;
+  right: var(--toggle-right);
+  bottom: var(--toggle-bottom);
+  z-index: 2;
+  width: 42px;
+  height: var(--toggle-height);
+  font-size: 16px;
+  touch-action: manipulation;
+}
+/* The open button is a row of the rail. The closed tab extends to the
+   screen edge even when the arrow must stay clear of a gesture inset. */
+.himotoku .toggle::before {
+  content: '';
+  position: absolute;
+  inset: 0 calc(-1 * var(--toggle-right)) 0 0;
+  border-top: 1px solid var(--edge);
+  pointer-events: none;
+}
+.himotoku .collapsed .toggle::before {
+  pointer-events: auto;
+  background: color-mix(in srgb, var(--paper) 90%, transparent);
+  border: 1px solid var(--edge);
+  border-right: 0;
+}
+.himotoku .toggle span {
+  position: relative;
+  font-size: 0;
+  width: 9px;
+  height: 9px;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+}
+.himotoku .collapsed .toggle span { transform: rotate(225deg) }

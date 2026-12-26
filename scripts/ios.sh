@@ -33,7 +33,7 @@ with open(app+'/Info.plist','wb') as f:
 PY
 build() {
   xcrun --sdk "$1" swiftc -parse-as-library -swift-version 5 -O -target "$2" -sdk "$(xcrun --sdk "$1" --show-sdk-path)" \
-    ios/App.swift -o "$app/himotoku"
+    ios/*.swift -o "$app/himotoku"
   plutil -replace CFBundleSupportedPlatforms -json "[\"$3\"]" "$app/Info.plist"
 }
 build iphoneos arm64-apple-ios16.0 iPhoneOS

@@ -1,6 +1,6 @@
 # ひもとくの開発
 
-[README](../README.md) ・ [仕様と作業手順](../AGENT.md) ・ [配布版のインストール](INSTALL.md)
+[README](../README.md) ・ [設計仕様](SPEC.md) ・ [配布版のインストール](INSTALL.md)
 
 リポジトリ直下で作業します。必要に応じて `dev` から作業ブランチを切り、履歴を直線に保って取り込みます。変更は `dev` にまとめ、push 前にローカルで検証します。
 
@@ -41,7 +41,7 @@ Web 版だけを確認する場合は `bun run dev` で起動します。
 - `bun run test:browser` で PWA をビルドし、一時的なローカルサーバーと画面付きの Google Chrome で操作を確認します。Node.js 22 以降と Chrome が必要です。起動済みのテスト用 Chrome に接続する場合は、環境変数 `HIMOTOKU_CDP_URL` に接続先を指定します。
 - `cargo test --release --locked --lib --manifest-path src-tauri/Cargo.toml` で Rust の画像処理やメモリ管理を確認します。
 - `python3 tests/android_manifest.py` で Android の設定生成を確認します。
-- Android 17 の操作試験は Linux/KVM 上で実行します。Android SDK にエミュレーターと `system-images;android-37.0;google_apis;x86_64` を用意し、`bash tests/android-vm.sh path/to/test.apk` に x86_64 用 APK を渡します。専用 VM でのビルドと試験は [AGENT.md 第5節](../AGENT.md) を参照してください。
+- Android 17 の操作試験は Linux/KVM 上で実行します。Android SDK にエミュレーターと `system-images;android-37.0;google_apis;x86_64` を用意し、`bash tests/android-vm.sh path/to/test.apk` に x86_64 用 APK を渡します。操作試験の対象は [設計仕様の第5節](SPEC.md) を参照してください。
 
 ### 色変換とメタデータ
 

@@ -1,0 +1,41 @@
+    @Suppress("DEPRECATION")
+    private fun receive(intent: Intent) {
+        val link = intent.data
+        if (intent.action == Intent.ACTION_VIEW && link?.scheme == "__APP_SCHEME__" && link.host == "open") {
+            pendingLink = link.toString()
+            pending = emptyList()
+            intent.data = null
+            deliver()
+            return
+        }
+        val items = when (intent.action) {
+            Intent.ACTION_VIEW -> listOfNotNull(intent.data)
+            Intent.ACTION_SEND -> listOfNotNull(intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
+            Intent.ACTION_SEND_MULTIPLE -> intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
+            else -> return
+        }
+        pending = items.filter { it.scheme == "content" && it.authority != "$packageName.fileprovider" }
+        deliver()
+    }
+
+    private var documents = emptyMap<String,Uri>()
+    private fun historyKey(uri: Uri) = UUID.nameUUIDFromBytes(uri.toString().toByteArray()).toString()
+
+    private fun recentDocument(message: String) {
+        val key = message.substringAfter(':')
+        if (message.startsWith("retain:")) {
+            documents[key]?.let { uri ->
+                runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            }
+            return
+        }
+        val saved = contentResolver.persistedUriPermissions.firstOrNull {
+            it.isReadPermission && historyKey(it.uri) == key
+        }
+        if (message.startsWith("forget:")) {
+            saved?.let { runCatching { contentResolver.releasePersistableUriPermission(it.uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
+        } else if (saved != null) {
+            pending = listOf(saved.uri)
+            deliver()
+        } else picker.launch(arrayOf(__MIME_TYPES__))
+    }

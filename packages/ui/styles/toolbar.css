@@ -1,0 +1,72 @@
+.himotoku .tools {
+  --toggle-height: 34px;
+  --toggle-right: var(--safe-right, env(safe-area-inset-right, 0px));
+  --toggle-bottom: max(var(--dock-height, 0px), var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+  z-index: 3;
+  position: absolute;
+  inset: 0 0 0 auto;
+}
+/* In windowed Android the system bars and cutout are already outside the
+   viewport. Keep the arrow inside the back-swipe boundary without moving the rail. */
+html.android .himotoku:not(.touch-fullscreen) .tools {
+  --toggle-right: max(0px, calc(var(--native-right, 0px) - 14px));
+}
+.himotoku .tools.collapsed { width: 0 }
+.himotoku .tools nav {
+  position: relative;
+  display: flex;
+  width: calc(42px + var(--toggle-right));
+  height: 100%;
+  padding-right: var(--toggle-right);
+  padding-top: var(--safe-top, 0px);
+  padding-bottom: calc(var(--toggle-height) + var(--toggle-bottom));
+  border-width: 0 0 0 1px;
+  border-radius: 0;
+}
+.himotoku nav .window-controls, .himotoku nav .actions {
+  display: flex;
+  flex: 0 0 auto;
+  border-bottom: 1px solid var(--edge);
+}
+.himotoku nav .actions {
+  flex-shrink: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  padding: 4px 0;
+}
+.himotoku nav button {
+  width: 100%;
+  height: clamp(34px, 5.65vh, 42px);
+  flex: none;
+}
+.himotoku nav .window-controls button { height: 32px }
+.himotoku nav .window-controls svg { width: 16px; height: 16px }
+.himotoku nav button span { display: none }
+.himotoku nav button:not(:disabled):hover,
+.himotoku nav button:is([aria-expanded=true],[aria-pressed=true]) { background: color-mix(in srgb, var(--red) 10%, transparent) }
+.himotoku nav button.close:hover { color: white; background: #a3322c }
+.himotoku .window-grip {
+  flex: 1 0 48px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 13px/41px NotoUI, Kouzan, serif;
+  letter-spacing: .04em;
+  opacity: .8;
+  padding: 12px 0;
+  cursor: grab;
+}
+.himotoku .window-grip:active { cursor: grabbing }
+.himotoku .tool-hint {
+  position: absolute;
+  right: calc(100% + 6px);
+  padding: 9px 5px;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  font: 16px/1.25 NotoUI, Kouzan, serif;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 2px 8px #0001;
+}

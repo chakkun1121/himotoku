@@ -1,0 +1,63 @@
+    private val exitSettings = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            browser?.evaluateJavascript("window.dispatchEvent(new Event('himotoku-close-settings'))", null)
+        }
+    }
+
+    private val exitFullscreen = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            fullscreen(false)
+            browser?.evaluateJavascript("window.dispatchEvent(new Event('himotoku-exit-fullscreen'))", null)
+        }
+    }
+
+    private fun fullscreen(enabled: Boolean) {
+        exitFullscreen.isEnabled = enabled
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (enabled) controller.hide(WindowInsetsCompat.Type.systemBars())
+        else controller.show(WindowInsetsCompat.Type.systemBars())
+        refreshWindow()
+    }
+
+    // WebView can be attached after the first dispatch, and Android may deliver
+    // configuration changes before the new content bounds have been laid out.
+    private var refreshPending = false
+    private fun refreshWindow() {
+        if (refreshPending) return
+        refreshPending = true
+        val decor = window.decorView
+        decor.postOnAnimation {
+            refreshPending = false
+            if (isDestroyed || isFinishing) return@postOnAnimation
+            // Read mode and display together, after both callbacks have run.
+            trackWindowMode(decor)
+            updateOrientation()
+            val fill = ViewGroup.LayoutParams.MATCH_PARENT
+            if (window.attributes.width != fill || window.attributes.height != fill) {
+                window.setLayout(fill, fill)
+            }
+            decor.requestLayout()
+            ViewCompat.requestApplyInsets(decor)
+            browser?.let { view ->
+                val params = view.layoutParams ?: return@let
+                if (params.width != fill || params.height != fill) {
+                    params.width = fill
+                    params.height = fill
+                    view.layoutParams = params
+                }
+                view.requestLayout()
+                view.postInvalidateOnAnimation()
+            }
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) refreshWindow()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshWindow()
+    }

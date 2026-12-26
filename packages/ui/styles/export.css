@@ -1,0 +1,27 @@
+.himotoku nav .cut { background:var(--red); color:var(--paper) }
+.himotoku nav .cut:not(:disabled):hover { background:var(--ink); color:var(--paper) }
+.himotoku .quality-value { margin-inline: .4em; letter-spacing:0; font-variant-numeric:tabular-nums }
+
+.himotoku.cached-loading :is(.navigation,output,.actions > button:not(.open,.fullscreen,.theme,.help,.reset)) {
+  visibility: hidden;
+}
+.himotoku .combine-panel.picking > button { display:none }
+.himotoku .combine-panel .excludeTools { display:contents }
+.himotoku .combine-panel .joinFiles { display:flex; flex-direction:column; overflow:auto; max-width:min(52vw,380px); height:100% }
+.himotoku .combine-panel .joinFiles button { flex:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-height:95%; text-align:start; padding:.5em; display:block }
+.himotoku .joinFiles button[aria-pressed=true], .himotoku .combine-panel .trash:enabled { background:var(--red); color:var(--paper) }
+.himotoku .combine-panel .trash:disabled { opacity:.4 }
+.himotoku > canvas.held-frame { pointer-events:none; background:var(--paper) }
+
+.himotoku dialog.printing-panel {
+  position: fixed; inset: 0; margin: 0; width: 100%; height: 100%;
+  max-width: none; max-height: none; border: 0; overflow: hidden;
+  color: var(--ink); background: var(--paper);
+  padding: max(var(--safe-top,0px),env(safe-area-inset-top,0px)) max(var(--safe-right,0px),env(safe-area-inset-right,0px)) max(var(--safe-bottom,0px),env(safe-area-inset-bottom,0px)) max(var(--safe-left,0px),env(safe-area-inset-left,0px));
+}
+.himotoku dialog.printing-panel, .himotoku dialog.printing-panel > div { writing-mode: vertical-rl }
+.himotoku dialog.printing-panel > div {
+  font:18px/1.45 NotoUI, Kouzan, serif;
+  font-synthesis:none;
+  letter-spacing:.025em;
+}

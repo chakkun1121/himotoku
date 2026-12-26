@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict'
+
+export async function testGallery(page, click) {
+  await click('.next')
+  await page.waitForFunction(()=>!document.querySelector('.prev').disabled)
+  await page.keyboard.press('Control+s')
+  await page.locator('.saving-panel').waitFor({state:'visible'})
+  for(const [format,quality] of [['PNG',false],['WEBP',true],['JPG',true],['TIFF',false],['JP2',false],['J2K',false],['JXL',false],['BMP',false],['BigTIFF',false]]){
+    await click('.format')
+    await click('.format-picker button[value="'+(format==='BigTIFF'?'btf':format.toLowerCase())+'"]')
+    assert.equal(await page.locator('.format').textContent(),format)
+    assert.equal(await page.locator('.quality').isVisible(),quality)
+    if(format==='JP2'||format==='J2K'||format==='JXL'){
+      assert.equal(await page.locator('.jp2Mode').textContent(),'可逆')
+      await click('.jp2Mode')
+      assert(await page.locator('.quality').isVisible())
+      await click('.jp2Mode')
+    }
+  }
+  await page.keyboard.press('Escape')
+  console.log('OK  デスクトップ版のPNG・TIFFは品質設定なし、JPEG 2000・JPEG XL は非可逆のときだけ品質を表示')
+  await click('.imageInfo')
+  await page.waitForFunction(()=>document.querySelector('.image-details').textContent.includes('/画像/1.jpg'))
+  await page.waitForFunction(()=>document.querySelector('.tag-list').textContent.includes('Tag1199'))
+  const dialog=page.locator('.image-details')
+  assert.match(await dialog.textContent(),/日本語/)
+  assert.match(await dialog.textContent(),/公開可/)
+  assert.equal(await dialog.locator('img').count(),0)
+  assert.doesNotMatch(await dialog.textContent(),/ThumbnailImage/)
+  const search=dialog.locator('input')
+  await search.fill('資料番号 1199')
+  assert.equal(await dialog.locator('dt').textContent(),'Tag1199')
+  await search.fill('説明')
+  await dialog.locator('.code').selectOption('utf-8')
+  assert.notEqual(await dialog.locator('dd').textContent(),'日本語')
+  await dialog.locator('.code').selectOption('shift_jis')
+  assert.equal(await dialog.locator('dd').textContent(),'日本語')
+  await click('.image-details button')
+  await click('.prev')
+  await page.waitForFunction(()=>document.querySelector('.prev').disabled)
+  await page.keyboard.press('ArrowLeft')
+  await page.waitForFunction(()=>!document.querySelector('.prev').disabled)
+  await page.keyboard.press('ArrowRight')
+  await page.waitForFunction(()=>document.querySelector('.prev').disabled)
+  assert.equal(await page.evaluate(()=>calls.fit),1)
+}

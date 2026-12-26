@@ -1,0 +1,66 @@
+    private val picker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        pending = uris.filter { it.scheme == "content" && it.authority != "$packageName.fileprovider" }
+        deliver()
+    }
+    private var browser: WebView? = null
+    private val reader = Executors.newSingleThreadExecutor()
+    private var pendingLink: String? = null
+    private var pending = emptyList<Uri>()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        onBackPressedDispatcher.addCallback(this, exitFullscreen)
+        onBackPressedDispatcher.addCallback(this, exitSettings)
+        refreshWindow()
+        // In fullscreen the canvas can reach the edges. Only interactive controls
+        // need to avoid the cutout, transient system bars and gesture areas.
+        val content = requireNotNull(findViewById<View>(android.R.id.content))
+        // Never shrink the WebView itself with padding from an earlier window.
+        content.addOnLayoutChangeListener { _, l, t, r, b, oldL, oldT, oldR, oldB ->
+            if (r-l != oldR-oldL || b-t != oldB-oldT) refreshWindow()
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(content) { _, insets ->
+            val fixed = WindowInsetsCompat.Type.ime() or WindowInsetsCompat.Type.captionBar()
+            // Back-swipe zones accept taps and do not obscure the picture. Shrinking
+            // the whole viewport by their width leaves a blank strip beside the rail.
+            val bars = WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.systemBars()
+            val gestures = WindowInsetsCompat.Type.systemGestures() or
+                WindowInsetsCompat.Type.mandatorySystemGestures()
+            val safe = insets.getInsets(fixed or bars or gestures)
+            val frame = insets.getInsets(if (exitFullscreen.isEnabled) fixed else fixed or bars)
+            val values = listOf(frame.left, frame.top, frame.right, frame.bottom,
+                safe.left - frame.left, safe.top - frame.top, safe.right - frame.right,
+                safe.bottom - frame.bottom).joinToString(",")
+            browser?.evaluateJavascript("window.himotokuInsets?.($values)", null)
+            WindowInsetsCompat.CONSUMED
+        }
+        ViewCompat.requestApplyInsets(content)
+        // Remove incomplete imports from a previous process.
+        File(cacheDir, "himotoku-import").listFiles()?.forEach {
+            if (it.isFile && it.name.matches(Regex("[0-9a-f]{32}([0-9a-f]{96})?"))) it.delete()
+        }
+        receive(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        receive(intent)
+    }
+
+    override fun onWebViewCreate(webView: WebView) {
+        super.onWebViewCreate(webView)
+        browser = webView
+        // The viewer handles pinch gestures in image coordinates.
+        webView.settings.setSupportZoom(false)
+        webView.settings.loadWithOverviewMode = false
+        webView.post(object : Runnable {
+            override fun run() {
+                if (browser !== webView) return
+                reportMemory(false)
+                webView.postDelayed(this, 2000)
+            }
+        })
+        deliver()
+    }

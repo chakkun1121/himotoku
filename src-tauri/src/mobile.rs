@@ -12,17 +12,9 @@ pub static CACHE_DIR: OnceLock<PathBuf> = OnceLock::new();
 #[derive(Default)]
 pub struct Gallery(Mutex<Vec<PathBuf>>);
 
-fn import(token: &str) -> Result<PathBuf, String> {
-    if !matches!(token.len(), 32 | 128) || !token.bytes().all(|c| c.is_ascii_hexdigit()) {
-        return Err("無効な画像です".into());
-    }
-    let dir = CACHE_DIR
-        .get()
-        .ok_or("保存先が見つかりません")?
-        .join("himotoku-import");
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    Ok(dir.join(token))
-}
+#[path = "mobile/imports.rs"]
+mod imports;
+use imports::import;
 
 #[tauri::command]
 pub fn mobile_source(state: State<'_, Gallery>, token: String) -> Result<Source, String> {

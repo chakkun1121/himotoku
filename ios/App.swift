@@ -1,32 +1,8 @@
 import UIKit
 import WebKit
-import UniformTypeIdentifiers
-
-// Serve only the packaged viewer. WKWebView needs correct module and WASM MIME types.
-final class Assets: NSObject, WKURLSchemeHandler {
-    let root = Bundle.main.bundleURL.appendingPathComponent("www", isDirectory: true)
-    func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
-        guard let url = task.request.url, url.host == "localhost" else {
-            task.didFailWithError(URLError(.badURL))
-            return
-        }
-        let file = root.appendingPathComponent(url.path).standardizedFileURL
-        guard file.path.hasPrefix(root.path + "/"), let data = try? Data(contentsOf: file) else {
-            task.didFailWithError(URLError(.fileDoesNotExist))
-            return
-        }
-        let ext = file.pathExtension
-        let mime = ["js":"text/javascript", "wasm":"application/wasm", "css":"text/css", "html":"text/html"][ext]
-            ?? UTType(filenameExtension: ext)?.preferredMIMEType ?? "application/octet-stream"
-        task.didReceive(URLResponse(url: url, mimeType: mime, expectedContentLength: data.count, textEncodingName: nil))
-        task.didReceive(data)
-        task.didFinish()
-    }
-    func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
-}
 
 @main
-final class App: UIResponder, UIApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
+final class App: UIResponder, UIApplicationDelegate, WKNavigationDelegate, WKUIDelegate {
     var window: UIWindow?
     private weak var viewer: WKWebView?
     private var pendingLink: String?
@@ -88,27 +64,6 @@ final class App: UIResponder, UIApplicationDelegate, WKNavigationDelegate, WKUID
                 UIApplication.shared.open(URL(string:"https://himotoku.chakkun1121.com/help/")!)
             }
         }
-    }
-
-    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
-        download.delegate = self
-    }
-    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String,
-                  completionHandler: @escaping (URL?) -> Void) {
-        let name = (suggestedFilename as NSString).lastPathComponent
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "-" + name)
-        downloads[ObjectIdentifier(download)] = file
-        completionHandler(file)
-    }
-    func downloadDidFinish(_ download: WKDownload) {
-        guard let file = downloads.removeValue(forKey: ObjectIdentifier(download)) else { return }
-        controller.present(UIDocumentPickerViewController(forExporting: [file], asCopy: false), animated: true)
-    }
-    func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
-        downloads.removeValue(forKey: ObjectIdentifier(download))
-        let alert = UIAlertController(title:"保存できませんでした", message:error.localizedDescription, preferredStyle:.alert)
-        alert.addAction(UIAlertAction(title:"閉じる", style:.default))
-        controller.present(alert, animated:true)
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {

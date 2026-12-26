@@ -1,0 +1,31 @@
+/* The launch chooser replaces the title and recents in the available sheet.
+   During reading the same controls stay in the right-hand drawer. */
+.himotoku:not(.reading):has(> :is(.open-panel,.history-panel,.remote-panel):not([hidden])) > .cover {
+  visibility: hidden;
+}
+.himotoku:not(.reading) > aside:is(.open-panel,.history-panel,.remote-panel) {
+  --left-limit: var(--safe-left, 0px);
+  --right-limit: max(var(--tool-width,42px), var(--safe-right,0px));
+  right: auto;
+  left: calc((100% + var(--left-limit) - var(--right-limit)) / 2);
+  top: calc((100% + var(--safe-top,0px) - var(--safe-bottom,0px)) / 2);
+  transform: translate(-50%, -50%);
+  max-width: calc(100% - var(--left-limit) - var(--right-limit) - 16px);
+  max-height: calc(100% - var(--safe-top,0px) - var(--safe-bottom,0px) - 16px);
+  animation: none;
+  background: var(--paper);
+}
+.himotoku:not(.reading) > .open-panel:not([hidden]) {
+  flex-flow: column nowrap;
+  height: auto;
+  padding: clamp(10px, 3vmin, 24px);
+  gap: clamp(6px, 2vw, 18px);
+}
+.himotoku:not(.reading) > .open-panel button {
+  height: 10em;
+  margin: 0;
+}
+.himotoku:not(.reading) > .open-panel .local-file {
+  background: var(--red);
+  color: var(--paper);
+}

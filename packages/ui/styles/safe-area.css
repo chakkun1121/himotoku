@@ -1,0 +1,35 @@
+/* Android reports physical insets separately from the WebView. In a PWA the
+   browser supplies env(). Keep a touch margin even when both report zero. */
+.himotoku.touch-fullscreen {
+  --safe-left: max(20px, var(--native-left, 0px), env(safe-area-inset-left, 0px));
+  --safe-top: max(20px, var(--native-top, 0px), env(safe-area-inset-top, 0px));
+  --safe-right: max(24px, var(--native-right, 0px), env(safe-area-inset-right, 0px));
+  --safe-bottom: max(24px, var(--native-bottom, 0px), env(safe-area-inset-bottom, 0px));
+}
+.himotoku.touch-fullscreen .navigation {
+  padding-left: var(--safe-left);
+  padding-bottom: var(--safe-bottom);
+}
+.himotoku.touch-fullscreen .navigation:has(~ .tools.collapsed) { padding-right: var(--safe-right) }
+.himotoku.touch-fullscreen aside.drawer {
+  --panel-bottom: calc(max(var(--dock-height, 0px), var(--safe-bottom)) + var(--status-space, 0px));
+  --panel-space: calc(100% - var(--safe-top) - var(--panel-bottom) - 12px);
+  top: calc((100% + var(--safe-top) - var(--panel-bottom)) / 2);
+  right: calc(var(--tool-width, 42px) + 6px);
+  max-width: calc(100% - var(--tool-width, 42px) - var(--safe-left) - 12px);
+  max-height: var(--panel-space);
+  overscroll-behavior: contain;
+}
+.himotoku.touch-fullscreen output {
+  left: var(--safe-left);
+  bottom: calc(8px + max(var(--dock-height, 0px), var(--safe-bottom)));
+}
+@media (any-pointer: coarse), (max-height: 500px), (max-width: 500px) {
+  .himotoku .tools { --toggle-height: 46px }
+  /* Only the small edge tab is painted. The whole touch target stays active. */
+  .himotoku .collapsed .toggle::before {
+    inset: 7px calc(-1 * var(--toggle-right)) 7px 7px;
+    border-radius: 16px 0 0 16px;
+    background: color-mix(in srgb, var(--paper) 78%, transparent);
+  }
+}

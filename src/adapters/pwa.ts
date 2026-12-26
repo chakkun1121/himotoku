@@ -1,101 +1,38 @@
-import { appLink, readAppLink, takeIIIF, webBeta } from '../../packages/file-launch/iiif-link'
-import build from '../../public/version.json'
 import { LargeWebImage, webLimitBytes } from '../../packages/file-launch/web-limit'
 import { invoke } from '@tauri-apps/api/core'
 import { nativeFiles, saveDocument } from '../../packages/file-launch/android'
-import { nativeRaster } from './desktop'
+import { nativeRaster, metadataHeader } from './native-raster'
 import type { Source } from '../../packages/core/raster'
 import type { BackendAdapter } from '../../packages/core'
-import { listenForFiles, type Platform } from '../../packages/file-launch'
-import { BrowserFallbackAdapter } from './browser'
+import { listenForFiles } from '../../packages/file-launch'
+import { FilePlatform } from './file-platform'
 
-export class FileAdapter extends BrowserFallbackAdapter {
-  constructor(private readonly platform: Platform, private readonly host: Window = window) {
-    super()
-  }
-
-  get appLink(){
-    if(this.platform!=='web'||!['http:','https:'].includes(this.host.location.protocol))return undefined
-    return (source?:string)=>appLink(webBeta(this.host.location.pathname),source)
-  }
-  listenIIIF(receive:(source:string)=>void,signal:AbortSignal){
-    if(this.appLink){
-      const source=takeIIIF(this.host)
-      if(source!==null)receive(source)
-      return
-    }
-    const deliver=(raw:string)=>{
-      try{
-        const source=readAppLink(raw,build.channel==='beta')
-        if(source)receive(source)
-      }catch{receive('')}
-    }
-    if(this.platform==='android'){
-      this.host.addEventListener('message',event=>{
-        if(event.source===null&&typeof event.data==='string'&&event.data.startsWith('iiif-link:'))
-          deliver(event.data.slice('iiif-link:'.length))
-      },{signal})
-    }else if(this.host.location.protocol==='himotoku:'){
-      this.host.addEventListener('himotoku-link',e=>deliver((e as CustomEvent<string>).detail),{signal})
-    }
-  }
-
-  async clearImageCache(){if(this.platform==="android")await invoke("clear_image_cache")}
-  async tileBudget(){
-    if(this.platform==='android')return invoke<number>('tile_budget')
-    const memory=(navigator as Navigator & {deviceMemory?:number}).deviceMemory
-    return memory && memory>=4 ? (memory>=8?48:16) : 0
-  }
-  get browserHistory() { return this.platform === 'web' }
-  openHelp() {
-    if (this.platform==='web') {
-      this.host.open('/help/', '_blank', 'noopener')
-      return
-    }
-    const port=(this.host as Window & {imagePicker?:MessagePort}).imagePicker
-    if (!port) throw Error()
-    port.postMessage('help')
-  }
-  settingsPage(show: boolean) {
-    if (this.platform === 'android')
-      (this.host as Window & {imagePicker?:MessagePort}).imagePicker?.postMessage(show?'settings':'viewer')
-  }
-  get saveOnApply() { return this.platform === 'android' }
-
+export class FileAdapter extends FilePlatform {
   override async download(ext: string, data: AsyncIterable<Uint8Array>) {
     if (this.platform !== 'android') return super.download(ext, data)
-    const port = (this.host as Window & {imagePicker?:MessagePort}).imagePicker
+    const port = this.picker
     if (!port) throw new Error('保存先を選択できません')
     return saveDocument(port, ext, data)
   }
 
   async reopen(key:string) {
-    const port=(this.host as Window & {imagePicker?:MessagePort}).imagePicker
+    const port=this.picker
     if(port) { port.postMessage('recent:'+key); return }
     return this.open()
   }
   retain(key:string) {
-    const port=(this.host as Window & {imagePicker?:MessagePort}).imagePicker
-    port?.postMessage('retain:'+key)
+    this.picker?.postMessage('retain:'+key)
     if(this.platform==='android')void invoke('mobile_history',{key,retain:true}).catch(console.warn)
   }
   async forget(key:string) {
     if(this.platform==='android')await invoke('mobile_history',{key,retain:false}).catch(console.warn)
-    ;(this.host as Window & {imagePicker?:MessagePort}).imagePicker?.postMessage('forget:'+key)
-  }
-
-  async setFullscreen(active:boolean) {
-    const port=(this.host as Window & {imagePicker?:MessagePort}).imagePicker
-    if(this.platform==='android' && port) {
-      port.postMessage(active?'fullscreen':'windowed')
-    } else if(active) await document.documentElement.requestFullscreen()
-    else await document.exitFullscreen()
+    this.picker?.postMessage('forget:'+key)
   }
 
   private tokens:string[]=[]
   override async open(file?:File | File[]) {
     if(this.platform!=='android') return super.open(file)
-    const picker=(this.host as Window & {imagePicker?:MessagePort}).imagePicker
+    const picker=this.picker
     if(!file && picker){ picker.postMessage('open'); return }
     const tokens=(Array.isArray(file)?file:file?[file]:[]).flatMap(f=>nativeFiles.get(f)??[])
     try {
@@ -132,7 +69,7 @@ export class FileAdapter extends BrowserFallbackAdapter {
     const source=await invoke<Source>('mobile_source',{token})
     const image=await nativeRaster(source,this,file.name)
     // Desktop-only editing commands are not available on Android.
-    image.metadataHeader = async()=>new Uint8Array(await invoke<ArrayBuffer>('metadata_header',{source}))
+    image.metadataHeader = ()=>metadataHeader(source)
     delete image.source
     return image
   }

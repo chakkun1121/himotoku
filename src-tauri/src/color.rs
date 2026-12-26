@@ -1,6 +1,6 @@
 // Use the same working space for tiles, thumbnails, print and edited pixels.
 // Keep the transform per decoder and bound scratch space even on very wide rows.
-use moxcms::{ColorProfile, DataColorSpace, Layout, Transform8BitExecutor, Transform16BitExecutor};
+use moxcms::{ColorProfile, DataColorSpace, Layout, Transform16BitExecutor, Transform8BitExecutor};
 use std::sync::Arc;
 pub enum Transform {
     Eight(Arc<Transform8BitExecutor>),
@@ -93,22 +93,6 @@ pub fn apply(image: &mut image::DynamicImage, icc: Option<&[u8]>) -> Result<(), 
         _ => Ok(()),
     }
 }
-#[test]
-fn p3_to_srgb_keeps_alpha() {
-    let p3 = ColorProfile::new_display_p3().encode().unwrap();
-    let mut rgba = [180, 90, 80, 42];
-    Transform::new(Some(&p3), 4, 8)
-        .unwrap()
-        .bytes(&mut rgba)
-        .unwrap();
-    assert!(rgba[0] > 180 && rgba[1] < 90 && rgba[2] < 80, "{rgba:?}");
-    assert_eq!(rgba[3], 42);
-}
-
-#[test]
-fn exported_srgb_is_an_identity() {
-    assert!(matches!(
-        Transform::new(Some(&srgb()), 4, 8).unwrap(),
-        Transform::None
-    ));
-}
+#[cfg(test)]
+#[path = "color/tests.rs"]
+mod tests;

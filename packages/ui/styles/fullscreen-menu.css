@@ -1,0 +1,37 @@
+.himotoku button.pc-only {
+  color: color-mix(in srgb, var(--ink) 60%, var(--paper));
+  filter: grayscale(1);
+  cursor: help;
+}
+.himotoku .install-prompt { writing-mode: vertical-rl; height: min(20em, 76dvh) }
+.himotoku .install-prompt p { margin: 0; line-height: 1.7 }
+.himotoku .install-prompt a { color: var(--red); padding: .5em; text-underline-offset: .2em }
+.himotoku .build-label a, .himotoku .settings-body small a {
+  display: block;
+  color: var(--red);
+  font-family: NotoUI, Kouzan, serif;
+  padding: 6px;
+  text-underline-offset: .25em;
+}
+.himotoku .fullscreen-menu {
+  position: fixed;
+  inset: var(--safe-top, 12px) var(--safe-right, 12px) var(--safe-bottom, 12px) var(--safe-left, 12px);
+  margin: auto;
+  padding: 8px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  max-width: calc(100% - var(--safe-right, 12px) - var(--safe-left, 12px));
+  max-height: calc(100% - var(--safe-top, 12px) - var(--safe-bottom, 12px));
+  overflow: auto;
+}
+.himotoku .fullscreen-menu[open] { display:flex; flex-direction:column }
+.himotoku .fullscreen-menu::backdrop { background:#0004 }
+.himotoku .fullscreen-menu button {
+  flex:none; width: max(44px,2.5em); height:auto; padding:10px 0;
+  border-left:1px solid var(--edge); align-items:start;
+}
+.himotoku .fullscreen-menu button:last-child { border:0 }
+.himotoku .fullscreen-menu button:disabled { opacity:.4 }
+.himotoku .fullscreen-menu [data-action=fullscreen] { color:var(--red) }

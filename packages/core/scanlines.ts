@@ -1,5 +1,7 @@
+export type PngHeader = { width:number, height:number, channels:number }
+
 // Non-interlaced 8-bit RGB/RGBA PNGs can be read without a giant browser texture.
-export async function pngHeader(file: Blob) {
+export async function pngHeader(file: Blob):Promise<PngHeader | undefined> {
   if(file.size<33) return
   const header = new DataView(await file.slice(0,33).arrayBuffer())
   if(header.getUint32(0)!==0x89504e47 || header.getUint32(4)!==0x0d0a1a0a ||
@@ -14,7 +16,7 @@ function paeth(a:number,b:number,c:number) {
   return x<=y && x<=z ? a : y<=z ? b : c
 }
 
-export async function* scanlines(file:Blob, header: {width:number,height:number,channels:number}) {
+export async function* scanlines(file:Blob, header:PngHeader) {
   // Parse IDAT lazily. A single chunk can itself be hundreds of MiB.
   let offset=8, remaining=0
   const stream=new ReadableStream<Uint8Array<ArrayBuffer>>({

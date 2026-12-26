@@ -1,0 +1,59 @@
+.himotoku .cover {
+  position: absolute;
+  top: 48%;
+  left: calc((100% - var(--tool-width,42px))/2);
+  display: flex;
+  align-items:center;
+  gap: clamp(14px, 4vw, 52px);
+  max-width: calc(100% - var(--tool-width,42px) - 54px);
+  max-height: 94%;
+  transform: translate(-50%, -50%);
+}
+.himotoku .title-block {
+  position:relative;
+  display: grid;
+  grid-template-rows: auto auto auto;
+  align-items: center;
+  justify-items: center;
+  gap: clamp(10px, 2vw, 32px);
+  padding: 12px;
+}
+.himotoku h1 {
+  font-size: clamp(42px, min(11vh, 13vw), 96px);
+  font-weight: normal;
+  line-height: 1.2;
+  margin: 0;
+  letter-spacing: .08em;
+}
+.himotoku button {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  width: 2.2em;
+  height: 3.5em;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: inherit;
+  letter-spacing: inherit;
+  white-space: nowrap;
+}
+.himotoku button:hover, .himotoku button[aria-expanded=true] { color: var(--red) }
+.himotoku .title-block button {
+  height: 5em;
+  font-size: clamp(21px, 4vh, 32px);
+  color: #fcfaf2;
+  background: #8c3a3a;
+
+  border-radius: 3px;
+}
+.himotoku .title-block button:is(:hover,:focus-visible) { background: #6b2c2c }
+.himotoku small { font-size: clamp(15px, 2.6vh, 21px); opacity: .8 }
+.himotoku :is(nav,aside,output,[role=alert]) {
+  position: absolute;
+  background: color-mix(in srgb, var(--paper) 90%, transparent);
+  border: 1px solid var(--edge);
+  border-radius: 3px;
+}

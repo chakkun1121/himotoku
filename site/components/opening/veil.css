@@ -1,0 +1,62 @@
+#opening-scroll {
+  display: none;
+  /* 紙・布の繊維（data URI の SVG ノイズ） */
+  --paper-noise: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.35  0 0 0 0 0.3  0 0 0 0 0.25  0 0 0 0.22 0'/></filter><rect width='180' height='180' filter='url(%23n)'/></svg>");
+  --cloth-noise: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='c'><feTurbulence type='fractalNoise' baseFrequency='0.6' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.45  0 0 0 0 0.32  0 0 0 0 0.1  0 0 0 0.4 0'/></filter><rect width='160' height='160' filter='url(%23c)'/></svg>");
+  --indigo-noise: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='i'><feTurbulence type='fractalNoise' baseFrequency='0.7' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.05  0 0 0 0 0.08  0 0 0 0 0.2  0 0 0 0.5 0'/></filter><rect width='160' height='160' filter='url(%23i)'/></svg>");
+}
+
+html.emaki-opening #opening-scroll {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  overflow: hidden;
+  touch-action: none;
+  writing-mode: horizontal-tb;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* 覆い（巻物の外側）。円筒と表紙の間はサイト本体が見える */
+:where(#opening-scroll) .veil {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  /* 広げている間の背景は黒（舞台のように巻物だけを見せる） */
+  background-color: #0d0d0d;
+}
+:where(#opening-scroll) .veil-l {
+  left: 0;
+  width: 0;
+}
+:where(#opening-scroll) .veil-r {
+  right: 0;
+  left: 0;
+}
+/* 本紙の上下の余白（軸首がはみ出して見える） */
+:where(#opening-scroll) .veil-top,
+:where(#opening-scroll) .veil-bottom {
+  left: 0;
+  right: 0;
+  height: 3%;
+}
+:where(#opening-scroll) .veil-top {
+  bottom: auto;
+}
+:where(#opening-scroll) .veil-bottom {
+  top: auto;
+  bottom: 0;
+}
+
+/* 「左へスクロールして読み進めます」は再生が終わってから出す（案内側の transition でフェードイン） */
+html.emaki-opening #scroll-guide {
+  opacity: 0 !important;
+}
+
+@media print {
+  #opening-scroll,
+  html.emaki-opening #opening-scroll {
+    display: none !important;
+  }
+}
