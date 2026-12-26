@@ -48,7 +48,7 @@ if [[ $HIMOTOKU_FORM == desktop ]]; then
   # Preserve the desktop aspect ratio and keep the renderer within the VM budget.
   sed -i 's/^hw.keyboard=.*/hw.keyboard=yes/;s/^hw.lcd.width=.*/hw.lcd.width=1920/;s/^hw.lcd.height=.*/hw.lcd.height=1200/;s/^hw.cpu.ncore=.*/hw.cpu.ncore=3/' "$ANDROID_AVD_HOME/$name.avd/config.ini"
 fi
-if adb devices | grep -q "^$ANDROID_SERIAL[[:space:]]"; then
+if adb devices 9>&- | grep -q "^$ANDROID_SERIAL[[:space:]]"; then
   echo "Emulator port 5576 already occupied" >&2
   exit 1
 fi
