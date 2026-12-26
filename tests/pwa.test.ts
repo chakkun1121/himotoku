@@ -125,3 +125,17 @@ test('Web の大容量ファイルはハッシュ計算の前に止める', asyn
   await expect(viewer.open(file)).rejects.toThrow('256 MiB')
   expect(read).toBe(false)
 })
+
+test('iOS アプリでは JXL・JP2 のワーカー上限を超えたら OS に渡す。PWA には渡さない',async()=>{
+  class Viewer extends FileAdapter {
+    protected override async decode() {
+      return {naturalWidth:3000,naturalHeight:2000} as HTMLImageElement
+    }
+  }
+  for(const ext of ['jp2','jxl']){
+    const file={name:'scan.'+ext,type:'image/'+ext,size:240*1024*1024,slice(){throw Error()}} as unknown as File
+    const viewer=(protocol:string)=>new Viewer('web',{location:{protocol}} as Window)
+    await expect(viewer('https:').open(file)).rejects.toThrow('メモリが足りません')
+    expect((await viewer('himotoku:').open(file))?.name).toBe(file.name)
+  }
+})

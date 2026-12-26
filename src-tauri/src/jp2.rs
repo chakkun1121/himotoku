@@ -4,15 +4,8 @@ use std::{collections::VecDeque, fs::File, path::Path};
 
 // OpenJPEG needs space for component planes, wavelet transforms and the
 // returned RGBA pixels at the same time. Reject the job before decoding.
-pub(crate) fn budget() -> usize {
-    let m = Memory::current();
-    if cfg!(target_os = "android") {
-        m.available
-            .saturating_sub(m.reserve + 128 * 1024 * 1024)
-            .min(256 << 20)
-    } else {
-        m.budget(0)
-    }
+fn budget() -> usize {
+    Memory::current().decode_budget()
 }
 
 fn source(path: &Path) -> Result<Option<Source>, String> {
@@ -98,13 +91,27 @@ impl View {
             .get_pixel(x - a, y - b))
     }
     pub fn tile(&mut self, x: u32, y: u32, w: u32, h: u32, step: u32) -> Result<Vec<u8>, String> {
-        let reduce = step.trailing_zeros().min(self.src.max_reduce);
-        let factor = 1 << reduce;
-        let stride = step / factor;
-        let mut output = vec![0; (w * h * 4) as usize];
         // When the source lacks an overview, split the request before asking
         // OpenJPEG to expand source pixels between widely spaced samples.
         let limit = budget().min(128 << 20);
+        self.tile_with_limit(x, y, w, h, step, limit)
+    }
+    fn tile_with_limit(
+        &mut self,
+        x: u32,
+        y: u32,
+        w: u32,
+        h: u32,
+        step: u32,
+        limit: usize,
+    ) -> Result<Vec<u8>, String> {
+        let reduce = step.trailing_zeros().min(self.src.max_reduce);
+        let factor = 1 << reduce;
+        let stride = step / factor;
+        let mut output = Vec::new();
+        if limit < 1 << 20 {
+            return Err("JPEG 2000 の処理に必要なメモリが足りません".into());
+        }
         let span = ((limit / 40) as f64).sqrt() as u32;
         let chunk = (span / stride).clamp(1, 512);
         for j in (0..h).step_by(chunk as usize) {
@@ -121,6 +128,10 @@ impl View {
                     let mut bytes = im.rgba;
                     self.color.bytes(&mut bytes)?;
                     return Ok(bytes);
+                }
+                // Most tiles return the OpenJPEG buffer above without allocating a second one.
+                if output.is_empty() {
+                    output.resize((w * h * 4) as usize, 0);
                 }
                 for row in 0..ch {
                     for col in 0..cw {
@@ -160,6 +171,11 @@ mod tests {
         .unwrap();
         let mut view = super::View::open(tmp.path()).unwrap().unwrap();
         assert_eq!(view.dimensions(), (1031, 527));
+        assert!(view.tile_with_limit(0, 0, 512, 512, 1, 0).is_err());
+        assert_eq!(
+            view.tile_with_limit(0, 0, 512, 512, 1, 2 << 20).unwrap(),
+            view.tile_with_limit(0, 0, 512, 512, 1, 32 << 20).unwrap()
+        );
         assert_eq!(view.tile(1030, 526, 1, 1, 1).unwrap(), [6, 14, 137, 255]);
         assert_eq!(
             view.tile(511, 511, 2, 1, 1).unwrap(),

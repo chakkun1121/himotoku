@@ -4,8 +4,16 @@ const MIB: usize = 1 << 20;
 #[cfg(not(any(windows, target_os = "macos")))]
 static MOBILE_FREE: AtomicUsize = AtomicUsize::new(usize::MAX);
 #[cfg(target_os = "android")]
+static MOBILE_THRESHOLD: AtomicUsize = AtomicUsize::new(0);
+#[cfg(target_os = "android")]
 #[tauri::command]
-pub fn mobile_memory(free_mib: usize, trim: bool, cache: tauri::State<crate::raster::Cache>) {
+pub fn mobile_memory(
+    free_mib: usize,
+    trim: bool,
+    threshold_mib: usize,
+    cache: tauri::State<crate::raster::Cache>,
+) {
+    MOBILE_THRESHOLD.store(threshold_mib.saturating_mul(MIB), Ordering::Relaxed);
     MOBILE_FREE.store(free_mib.saturating_mul(MIB), Ordering::Relaxed);
     if trim || free_mib == 0 {
         cache.request_trim();
@@ -78,9 +86,16 @@ impl Memory {
                     .checked_mul(1024)
             })
         };
+        let reported = MOBILE_FREE.load(Ordering::Relaxed);
         let mut available = value("MemAvailable:")
-            .unwrap_or(768 * MIB)
-            .min(MOBILE_FREE.load(Ordering::Relaxed));
+            .unwrap_or_else(|| {
+                if reported == usize::MAX {
+                    768 * MIB
+                } else {
+                    reported
+                }
+            })
+            .min(reported);
         let mut total = value("MemTotal:").unwrap_or(2048 * MIB);
         #[cfg(target_os = "linux")]
         if let Ok(group) = std::fs::read_to_string("/proc/self/cgroup") {
@@ -119,6 +134,31 @@ impl Memory {
     #[cfg(target_os = "linux")]
     pub fn tight_for_webkit(&self) -> bool {
         self.available < self.reserve.max(1536 * MIB)
+    }
+    // A short-lived decoder can use more than the persistent raster cache.
+    // Keep the Android low-memory threshold plus WebView headroom untouched.
+    pub fn decode_budget(&self) -> usize {
+        #[cfg(target_os = "android")]
+        return self.mobile_decode_budget(MOBILE_THRESHOLD.load(Ordering::Relaxed));
+        #[cfg(not(target_os = "android"))]
+        {
+            // A small transient tile may still fit when the desktop cache
+            // budget is exhausted on a large, busy machine.
+            self.budget(0)
+                .max(self.available.saturating_sub(512 * MIB) / 8)
+        }
+    }
+    #[cfg(any(target_os = "android", test))]
+    fn mobile_decode_budget(&self, threshold: usize) -> usize {
+        let reserve = if threshold == 0 {
+            self.reserve
+        } else {
+            threshold.max(128 * MIB)
+        };
+        let spare = self
+            .available
+            .saturating_sub(reserve.saturating_add(128 * MIB));
+        spare - spare / 4
     }
     pub fn low(&self) -> bool {
         self.available < self.reserve
@@ -203,6 +243,20 @@ mod tests {
         assert_eq!(tiles(5248, false), 128);
         assert_eq!(tiles(49152, false), 384);
         assert_eq!(tiles(49152, true), 48);
+    }
+
+    #[test]
+    fn android_decoder_uses_os_threshold_and_keeps_headroom() {
+        let room = |free| Memory {
+            available: free * MIB,
+            reserve: 2048 * MIB,
+        };
+        assert_eq!(room(0).mobile_decode_budget(256 * MIB), 0);
+        assert_eq!(room(380).mobile_decode_budget(256 * MIB), 0);
+        assert_eq!(room(768).mobile_decode_budget(0), 0);
+        assert!(room(512).mobile_decode_budget(256 * MIB) > 512 * 512 * 40);
+        assert!(room(1280).mobile_decode_budget(256 * MIB) >= 4000 * 3000 * 48);
+        assert!(room(1280).mobile_decode_budget(256 * MIB) < 1024 * MIB);
     }
 
     #[test]

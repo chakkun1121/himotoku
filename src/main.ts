@@ -15,7 +15,7 @@ if (target==='desktop') {
 }
 if(target==='android'){
   const host=window as Window & {
-    himotokuMemory?:(freeMiB:number,trim:boolean)=>void
+    himotokuMemory?:(freeMiB:number,trim:boolean,thresholdMib:number)=>void
     himotokuInsets?:(...values:number[])=>void
   }
   const html=document.documentElement
@@ -31,8 +31,8 @@ if(target==='android'){
   host.himotokuInsets=(...values)=>{insets=values;layoutInsets()}
   window.addEventListener('resize',layoutInsets)
   let underPressure=false
-  host.himotokuMemory=(freeMib,trim)=>{
-    void invoke('mobile_memory',{freeMib,trim}).catch(console.error)
+  host.himotokuMemory=(freeMib,trim,thresholdMib)=>{
+    void invoke('mobile_memory',{freeMib,trim,thresholdMib}).catch(console.error)
     if(trim || (freeMib<384 && !underPressure)) window.dispatchEvent(new Event('himotoku-trim'))
     underPressure=freeMib<384
   }

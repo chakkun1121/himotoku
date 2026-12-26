@@ -465,7 +465,7 @@ pub fn decode(path: &Path, progress: Option<&Progress>) -> Result<Pixels, String
     } else {
         1
     };
-    if decoder.total_bytes().saturating_mul(copies) > Memory::current().budget(0) as u64
+    if decoder.total_bytes().saturating_mul(copies) > Memory::current().decode_budget() as u64
         && decoder.total_bytes() > 32 << 20
     {
         return Err("この形式の画像を展開するメモリが足りません".into());
@@ -533,6 +533,10 @@ impl Cache {
         {
             items.pop_back();
         }
+        // Android can only display one local source at once. Release previous
+        // decodes before checking headroom, not after allocating the next one.
+        #[cfg(target_os = "android")]
+        items.clear();
         let image = Arc::new(decode(&path, progress)?);
         items.push_front((source, image.clone(), identity));
         Ok(image)

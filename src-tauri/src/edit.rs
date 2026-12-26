@@ -306,7 +306,7 @@ pub(crate) fn stream_image(
         stream.finish().map_err(|e| e.to_string())?;
         return writer.finish().map_err(|e| e.to_string());
     }
-    if crate::jp2::budget() < 24 << 20 {
+    if crate::memory::Memory::current().budget(0) < 24 << 20 {
         return Err("JPEG 2000 の保存に必要なメモリが足りません".into());
     }
     himotoku_jp2::native::encode_tiles(

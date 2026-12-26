@@ -306,7 +306,7 @@ async function test() {
   if(await evaluate("!!document.querySelector('.desktop-tools')")){
     if(process.env.HIMOTOKU_TEST_JP2)for(const ext of ['jp2','jxl']){
       const name='himotoku-'+Date.now()+'.'+ext
-      adb('push',fileURLToPath(new URL('./fixtures/green.'+ext,import.meta.url)),'/sdcard/Download/'+name)
+      adb('push',fileURLToPath(new URL('./fixtures/large-green.'+ext,import.meta.url)),'/sdcard/Download/'+name)
       const base='content://media/external/file'
       const id=await wait(()=>adb('shell','content','query','--uri',base,'--projection','_id','--where',`"_display_name='${name}'"`).toString().match(/_id=(\d+)/)?.[1])
       try{

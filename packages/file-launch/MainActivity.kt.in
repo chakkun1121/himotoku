@@ -359,6 +359,7 @@ class MainActivity : TauriActivity() {
                     Uri.parse("${origin.scheme}://tauri.localhost"))
             }
             if (pending.isEmpty()) return@evaluateJavascript
+            reportMemory(false)
             val files = pending
             documents = files.associateBy { historyKey(it) }
             pending = emptyList()
@@ -441,7 +442,7 @@ class MainActivity : TauriActivity() {
         val memory = ActivityManager.MemoryInfo()
         (getSystemService(ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memory)
         val free = if (memory.lowMemory) 0L else memory.availMem / 1048576
-        view.evaluateJavascript("window.himotokuMemory?.($free,$trim)", null)
+        view.evaluateJavascript("window.himotokuMemory?.($free,$trim,${memory.threshold / 1048576})", null)
     }
 
     override fun onTrimMemory(level: Int) {

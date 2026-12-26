@@ -93,3 +93,13 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.zune-core]
 opt-level = 3
+
+# Android APKs use the dev profile. Optimize both decoders there as well.
+[profile.dev.package.jxl]
+opt-level = 2
+[profile.dev.package.jxl_transforms]
+opt-level = 2
+[profile.dev.package.openjpeg-sys]
+opt-level = 2
+[profile.dev.package.himotoku-jp2]
+opt-level = 2

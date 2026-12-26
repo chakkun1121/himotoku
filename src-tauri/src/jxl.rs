@@ -23,14 +23,31 @@ pub fn size(path: &Path) -> Result<Option<(u32, u32)>, String> {
     Ok(open(path)?.map(|d| d.dimensions()))
 }
 
+// Eight-bit modular images can use jxl-rs's compact sample buffers.
+// Include transform storage and the output frame, not just compressed bytes.
+fn decode_bytes(w: u32, h: u32, color: image::ColorType) -> u64 {
+    let per_pixel = match color {
+        image::ColorType::Rgb8 | image::ColorType::L8 => 32,
+        _ => 48,
+    };
+    (u64::from(w) * u64::from(h)).saturating_mul(per_pixel)
+}
+
 pub fn decode(path: &Path) -> Result<Option<DynamicImage>, String> {
     let Some(mut decoder) = open(path)? else {
         return Ok(None);
     };
     let (w, h) = decoder.dimensions();
-    // The decoder holds transform planes in addition to the output frame.
-    if u64::from(w) * u64::from(h) > crate::jp2::budget() as u64 / 48 {
-        return Err("JPEG XL の展開に必要なメモリが足りません".into());
+    let needed = decode_bytes(w, h, decoder.color_type());
+    let available = crate::memory::Memory::current().decode_budget() as u64;
+    if needed > available {
+        return Err(format!(
+            "JPEG XL の展開に必要なメモリが足りません（{} × {} 画素、推定 {} MiB、利用可能 {} MiB）",
+            w,
+            h,
+            needed.div_ceil(1 << 20),
+            available >> 20
+        ));
     }
     let icc = decoder.icc_profile().map_err(|e| e.to_string())?;
     let mut image = DynamicImage::from_decoder(decoder)
@@ -44,7 +61,7 @@ pub fn check_save(w: u32, h: u32) -> Result<(), String> {
     if w.max(h) > 65535 {
         return Err("JPEG XL の保存は一辺65535画素までです。範囲を小さくしてください".into());
     }
-    if u64::from(w) * u64::from(h) > crate::jp2::budget() as u64 / 48 {
+    if u64::from(w) * u64::from(h) > crate::memory::Memory::current().budget(0) as u64 / 48 {
         return Err("JPEG XL の保存に必要なメモリが足りません".into());
     }
     Ok(())
@@ -111,4 +128,12 @@ fn desktop_jxl_round_trip() {
         decode(&path).unwrap().unwrap().to_rgba8(),
         original.to_rgba8()
     );
+}
+
+#[test]
+fn decode_accounts_for_sample_depth_and_overflow() {
+    use image::ColorType;
+    assert_eq!(decode_bytes(4000, 3000, ColorType::Rgb8), 384000000);
+    assert_eq!(decode_bytes(4000, 3000, ColorType::Rgba16), 576000000);
+    assert_eq!(decode_bytes(u32::MAX, u32::MAX, ColorType::Rgb8), u64::MAX);
 }

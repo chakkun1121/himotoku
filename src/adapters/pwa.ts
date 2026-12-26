@@ -119,7 +119,16 @@ export class FileAdapter extends BrowserFallbackAdapter {
     if(this.platform==='web' && file.size>webLimitBytes && this.host.location.protocol!=='himotoku:')
       throw new LargeWebImage()
     const token=nativeFiles.get(file)
-    if(!token) return super.image(file)
+    if(!token) {
+      try { return await super.image(file) }
+      catch(error) {
+        // The packaged iOS viewer can still use an OS decoder when the
+        // WebAssembly working set would exceed the browser worker budget.
+        if(this.host.location.protocol !== 'himotoku:' ||
+           !/JPEG (XL|2000).*メモリが足りません/.test(String(error))) throw error
+        try { return await this.decode(file) } catch { throw error }
+      }
+    }
     const source=await invoke<Source>('mobile_source',{token})
     const image=await nativeRaster(source,this,file.name)
     // Desktop-only editing commands are not available on Android.
