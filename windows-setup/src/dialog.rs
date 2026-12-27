@@ -24,8 +24,9 @@ pub fn error(message: &str) {
     }
 }
 
-pub fn confirm_remove() -> Result<bool> {
-    Ok(show(REMOVE, false)? == ACCEPTED)
+pub fn confirm_remove() -> Result<Option<bool>> {
+    let flags = show(REMOVE, false)?;
+    Ok((flags & ACCEPTED != 0).then_some(flags & 1 != 0))
 }
 
 pub fn choose(auto: bool) -> Result<Option<(bool, bool)>> {
@@ -73,7 +74,7 @@ unsafe extern "system" fn handle(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> 
                 let _ = CheckDlgButton(hwnd, 11, BST_CHECKED);
                 1
             }
-            WM_COMMAND if matches!(w.0 & 0xffff, 20 | 21) => {
+            WM_COMMAND if matches!(w.0 & 0xffff, 20..=22) => {
                 let id = (w.0 & 0xffff) as i32 - 10;
                 let selected = IsDlgButtonChecked(hwnd, id) != 0;
                 let _ =
@@ -84,7 +85,7 @@ unsafe extern "system" fn handle(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> 
                 let flags = if GetDlgItem(Some(hwnd), 10).is_ok() {
                     IsDlgButtonChecked(hwnd, 10) | (IsDlgButtonChecked(hwnd, 11) << 1)
                 } else {
-                    0
+                    IsDlgButtonChecked(hwnd, 12)
                 };
                 let _ = EndDialog(hwnd, ACCEPTED | flags as isize);
                 1

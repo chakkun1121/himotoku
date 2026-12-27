@@ -6,13 +6,23 @@ fn remove(root: &Path, silent: bool) -> Result<()> {
     if himotoku_setup::registration::location()?.as_deref() != Some(root) {
         return Err("インストール先が一致しません".into());
     }
-    if !silent && !dialog::confirm_remove()? {
-        return Ok(());
-    }
+    let purge = if silent {
+        env::args_os()
+            .skip(1)
+            .any(|a| a.eq_ignore_ascii_case("/Purge"))
+    } else {
+        let Some(choice) = dialog::confirm_remove()? else {
+            return Ok(());
+        };
+        choice
+    };
     let guard = files::lock(root)?;
     let app = files::app(root);
     files::wait_closed(&root.join(EXE))?;
     files::wait_closed(&app)?;
+    if purge {
+        himotoku_setup::cleanup::personal_data()?;
+    }
     for path in [app.as_path(), &root.join(EXE)] {
         if path.exists() {
             fs::remove_file(path)?;

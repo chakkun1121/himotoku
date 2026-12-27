@@ -23,8 +23,9 @@ FONT 12, "HimotokuSetup"
 BEGIN
  CONTROL 101, -1, "Static", SS_BITMAP | SS_REALSIZECONTROL, 153,0,85,191
  CTEXT "ひ\nも\nと\nく\nを\n削\n除\nし\nま\nす\nか", -1, 122,18,17,160
- CTEXT "設\n定\nと\n履\n歴\nは", -1, 91,18,17,160
- CTEXT "そ\nの\nま\nま\n残\nり\nま\nす", -1, 60,18,17,160
+ CTEXT "設\n定\nと\n履\n歴\nも\n削\n除", 22, 91,18,17,112,SS_NOTIFY
+ CTEXT "原\n画\n像\nは\n残\nり\nま\nす", -1, 60,18,17,160
  DEFPUSHBUTTON "中\n止", IDCANCEL,12,103,28,72,BS_MULTILINE
  PUSHBUTTON "削\n除", IDOK,12,17,28,72,BS_MULTILINE
+ CONTROL "", 12, "Button", BS_AUTOCHECKBOX | WS_TABSTOP,94,133,13,14
 END

@@ -1,7 +1,9 @@
+pub mod cleanup;
 pub mod dialog;
 pub mod files;
 pub mod registration;
 pub mod registry;
+mod registry_cleanup;
 pub mod shell;
 mod user_path;
 

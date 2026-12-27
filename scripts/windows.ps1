@@ -76,4 +76,5 @@ if ($result.ExitCode -ne 0) { throw "Uninstall failed: $($result.ExitCode)" }
 if ((ReadUserPath) -cne $before) { throw 'User PATH was not restored' }
 if ([string](ReadPngDefault) -ne [string]$png) { throw 'PNG default changed on removal' }
 if ((Test-Path $payload) -or (Test-Path $app)) { throw 'Installed executables left behind' }
-./tests/windows-migration.ps1 -Product $product -Setup $exe.FullName -Version $version
+if (!(ManualOnly)) { throw 'Default uninstall deleted preferences' }
+./tests/windows-migration.ps1 -Product $product -Setup $exe.FullName -Version $version -Identifier $config.identifier

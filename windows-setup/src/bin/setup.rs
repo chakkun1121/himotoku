@@ -37,7 +37,8 @@ fn run(silent: bool) -> Result<()> {
     let (auto, start) = if silent {
         (!flag("/NoAutoUpdate"), flag("/R"))
     } else {
-        let enabled = !flag("/NoAutoUpdate") && !store::flag(&settings, "manual-updates", None)?;
+        let enabled = !flag("/NoAutoUpdate")
+            && (installed.is_none() || !store::flag(&settings, "manual-updates", None)?);
         let Some(choice) = dialog::choose(enabled)? else {
             return Ok(());
         };
@@ -49,7 +50,7 @@ fn run(silent: bool) -> Result<()> {
         include_bytes!(env!("HIMO_HOST")),
         include_bytes!(env!("HIMO_APP")),
     )?;
-    if !silent || !auto {
+    if installed.is_none() || !silent || !auto {
         store::flag(&settings, "manual-updates", Some(!auto))?;
     }
     drop(lock);

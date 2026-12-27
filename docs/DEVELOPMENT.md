@@ -84,7 +84,7 @@ Windows で Visual Studio の C++ デスクトップ開発環境、WebView2、Ru
 
 GitHub ホストランナーでのみインストール試験を行います。両 CPU で無人導入、設定の維持、上書き、コマンドの終了コード、シェル登録、アンインストールを検査します。`tests/windows-migration.ps1` では旧形式の登録情報と空白を含むパスを使い、削除後に利用者のファイルが残ることを確認します。
 
-Wine ではテスト専用の初期化済み `WINEPREFIX` を指定して `xvfb-run -a bash tests/windows-dialog.sh /path/to/setup.exe himotoku-beta` を実行します。通常版では末尾を `himotoku` にします。xdotool で Enter・Esc・中止・削除を検証します。
+Wine ではテスト専用の初期化済み `WINEPREFIX` を指定して `xvfb-run -a bash tests/windows-dialog.sh /path/to/setup.exe himotoku-beta` を実行します。通常版では末尾を `himotoku` にします。xdotool で Enter・Esc・中止・設定と履歴を残す削除・消す削除を検証します。
 
 ### macOS
 

@@ -1,4 +1,4 @@
-param([string]$Product,[string]$Setup,[string]$Version)
+param([string]$Product,[string]$Setup,[string]$Version,[string]$Identifier)
 $ErrorActionPreference = 'Stop'
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Requires a clean Windows runner' }
 
@@ -20,6 +20,21 @@ $result = Start-Process $Setup -ArgumentList '/S','/UPDATE','/HIMO',"/D=$folder"
 if ($result.ExitCode -ne 0) { throw 'Migration failed' }
 if ((Get-ItemProperty $key).DisplayVersion -ne $Version) { throw 'Wrong migrated version' }
 if (!(Test-Path "$folder/v$Version/$Product.exe")) { throw 'Missing versioned application' }
-$result = Start-Process $remove -ArgumentList '/S' -Wait -PassThru
+$legacy = "Software\himotoku\$Product"
+$old = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($legacy)
+$old.SetValue('', $folder)
+$old.Dispose()
+$recent = "$env:APPDATA/$Identifier/recent"
+$private = @("$recent/0123456789abcdef.json","$env:LOCALAPPDATA/$Identifier/EBWebView/Default/history","$env:LOCALAPPDATA/$Identifier/decoded-v1/sample.scan")
+foreach ($file in $private) {
+  New-Item -ItemType Directory -Force (Split-Path $file) | Out-Null
+  Set-Content $file $userFile
+}
+Set-Content "$recent/keep.jpg" 'original'
+$result = Start-Process $remove -ArgumentList '/S','/Purge' -Wait -PassThru
+foreach ($file in $private + @("$HOME/.config/$Identifier/settings.json","HKCU:\$legacy")) {
+  if (Test-Path $file) { throw "Leftover data: $file" }
+}
+if (!(Test-Path "$recent/keep.jpg")) { throw 'Unrelated file in recent directory removed' }
 if ($result.ExitCode -ne 0 -or (Test-Path $key)) { throw 'Migration cleanup failed' }
 if ((Get-Content $userFile) -ne 'original') { throw 'Unrelated file changed' }
