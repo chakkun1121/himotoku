@@ -22,7 +22,7 @@
                 data.startsWith("recent:") || data.startsWith("forget:") || data.startsWith("retain:") ->
                     recentDocument(data)
                 data.matches(Regex("""release:v\d+\.\d+\.\d+(-beta\.\d+)?""")) ->
-                    openBrowser("https://github.com/chakkun1121/himotoku/releases/tag/" + data.removePrefix("release:"))
+                    downloadUpdate(data.removePrefix("release:"))
                 else -> saveMessage(data)
             }
         }

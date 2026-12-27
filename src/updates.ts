@@ -1,4 +1,4 @@
-import { newerRelease, type Build } from './releases'
+import { newerRelease, updateURL, type Build } from './releases'
 export { newerRelease } from './releases'
 
 // Both APT channels are built as Debian bundles. Let APT handle all checks.
@@ -12,7 +12,7 @@ export function showAptNotice() {
   document.querySelector('.options .build-label')!.before(section)
 }
 
-export function setupUpdates(build:Build, open:(tag:string)=>Promise<void>) {
+export function setupUpdates(build:Build, open:(tag:string,url:string)=>Promise<void>) {
   const label = document.querySelector<HTMLElement>('.options .build-label')!
   const cover = document.querySelector<HTMLElement>('main > .build-label')!
   const section = document.createElement('section')
@@ -22,7 +22,7 @@ export function setupUpdates(build:Build, open:(tag:string)=>Promise<void>) {
   const check = section.querySelector('button')!
   const status = section.querySelector('small')!
   const key = 'updates:'+build.channel
-  const version = key+':'+build.version
+  const version = key+':'+build.version+':'+(build.suffix??build.platform??'generic')
   auto.checked = localStorage.getItem(key) !== 'off'
   auto.onchange = ()=>localStorage.setItem(key,auto.checked?'on':'off')
   function show(tag?:string) {
@@ -31,11 +31,11 @@ export function setupUpdates(build:Build, open:(tag:string)=>Promise<void>) {
     if(!tag) return
     for(const parent of [cover,status]){
       const link = document.createElement('a')
-      link.textContent = '更新あり '+tag.replace('-beta.','~beta.')
-      link.href = 'https://github.com/chakkun1121/himotoku/releases/tag/'+tag
+      link.textContent = (build.platform==='ios'?'未署名 IPA をダウンロード ': '更新をダウンロード ')+tag.replace('-beta.','~beta.')
+      link.href = updateURL(build,tag)
       link.onclick = event=>{
         event.preventDefault()
-        void open(tag).catch(()=>{link.textContent = 'ブラウザーを開けませんでした'})
+        void open(tag,link.href).catch(()=>{link.textContent = 'ダウンロードを開始できませんでした'})
       }
       parent.append(link)
     }
@@ -68,7 +68,7 @@ export function setupUpdates(build:Build, open:(tag:string)=>Promise<void>) {
     const cached = JSON.parse(localStorage.getItem(version) || 'null')
     const age = Date.now()-cached?.at
     if(age>=0 && age<3600000){
-      show(newerRelease(build,[{tag_name:cached.tag,draft:false,prerelease:build.channel==='beta'}]))
+      show(newerRelease({channel:build.channel,version:build.version},[{tag_name:cached.tag,draft:false,prerelease:build.channel==='beta'}]))
       return
     }
   } catch { /* Ignore damaged cache entries. */ }

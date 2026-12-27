@@ -37,3 +37,24 @@ test('順次公開中は端末用の配布物がそろった版を案内する',
   expect(newerRelease({...beta,platform:'android'},list)).toBe('v0.6.0-beta.10')
   expect(newerRelease({...beta,platform:'windows'},list)).toBeUndefined()
 })
+
+import {updateURL} from '../src/releases'
+
+test('更新ファイルは OS、CPU、配布種別が一致し、公開済みの場合だけ案内する',()=>{
+  const normal='v1.2.0', next='v1.2.0-beta.4'
+  for(const [build,tag,name] of [
+    [{...stable,platform:'android'},normal,'himotoku-arm64-debug.apk'],
+    [{...beta,platform:'android'},next,'himotoku-beta-v1.2.0-beta.4-android-arm64-debug.apk'],
+    [{...stable,platform:'ios'},normal,'himotoku-ios-unsigned.ipa'],
+    [{...beta,platform:'ios'},next,'himotoku-beta-v1.2.0-beta.4-ios-unsigned.ipa'],
+    [{...stable,platform:'desktop',suffix:'arm64.AppImage'},normal,'himotoku-arm64.AppImage'],
+    [{...beta,platform:'desktop',suffix:'windows-x64-setup.exe'},next,'himotoku-beta-v1.2.0-beta.4-windows-x64-setup.exe'],
+    [{...stable,platform:'desktop',suffix:'macos-universal.zip'},normal,'himotoku-macos-universal.zip']
+  ] as const){
+    const entry=release(tag)
+    expect(newerRelease(build,[entry])).toBeUndefined()
+    expect(newerRelease(build,[{...entry,assets:[{name,state:'new'}]}])).toBeUndefined()
+    expect(newerRelease(build,[{...entry,assets:[{name,state:'uploaded'}]}])).toBe(tag)
+    expect(updateURL(build,tag)).toBe('https://github.com/chakkun1121/himotoku/releases/download/'+tag+'/'+name)
+  }
+})

@@ -9,15 +9,16 @@ export async function testUpdates(browser,origin) {
   try {
     await page.route(origin+'/updates-test',route=>route.fulfill({contentType:'text/html',
       body:'<main><small class="build-label"></small><div class="options"><small class="build-label"></small></div></main>'}))
+    const apk='himotoku-beta-v0.6.0-beta.10-android-arm64-debug.apk'
     let calls = 0
     await page.route('https://api.github.com/**',route=>{
       calls++
-      return route.fulfill({json:[{tag_name:'v0.6.0-beta.10',draft:false,prerelease:true}]})
+      return route.fulfill({json:[{tag_name:'v0.6.0-beta.10',draft:false,prerelease:true,assets:[{name:apk,state:"uploaded"}]}]})
     })
     async function start(){
       await page.goto(origin+'/updates-test')
       await page.addScriptTag({content:output[0].code})
-      await page.evaluate(()=>window.Updates.setupUpdates({version:'0.6.0-beta.9',channel:'beta'},
+      await page.evaluate(()=>window.Updates.setupUpdates({version:'0.6.0-beta.9',channel:'beta',platform:'android'},
         async tag=>{window.openedTag=tag}))
     }
     await page.goto(origin+'/updates-test')
@@ -32,9 +33,13 @@ export async function testUpdates(browser,origin) {
     const link = page.locator('main > small a')
     await link.click({timeout:5000})
     assert.equal(await page.evaluate(()=>window.openedTag),'v0.6.0-beta.10')
-    assert.equal(await link.getAttribute('href'),'https://github.com/chakkun1121/himotoku/releases/tag/v0.6.0-beta.10')
+    assert.equal(await link.getAttribute('href'),'https://github.com/chakkun1121/himotoku/releases/download/v0.6.0-beta.10/'+apk)
     await start()
     assert.equal(await link.count(),1)
+    const settingsLink=page.locator('.options section a')
+    assert.equal(await settingsLink.getAttribute('href'),await link.getAttribute('href'))
+    await settingsLink.click()
+    assert.equal(await page.evaluate(()=>window.openedTag),'v0.6.0-beta.10')
     assert.equal(calls,1)
     await page.locator('input').uncheck()
     await start()

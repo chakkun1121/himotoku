@@ -1,10 +1,17 @@
 type Release = {tag_name?: unknown, prerelease?: unknown, draft?: unknown, assets?:{name:string,state:string}[]}
-export type Build = {channel:string, version:string, platform?:string}
-const downloads:Record<string,string[]>={
-  android:['android-arm64-debug.apk'],
-  macos:['macos-universal.zip'],
-  windows:['windows-x64-setup.exe','windows-arm64-setup.exe'],
-  linux:['linux-amd64.AppImage','linux-arm64.AppImage']
+export type Build = {channel:string, version:string, platform?:string, suffix?:string}
+export function updateFile(build:Build, tag:string) {
+  const beta = build.channel === 'beta'
+  const prefix = beta ? 'himotoku-beta-'+tag+'-' : 'himotoku-'
+  if(build.platform==='android') return prefix+(beta?'android-arm64-debug.apk':'arm64-debug.apk')
+  if(build.platform==='ios') return prefix+'ios-unsigned.ipa'
+  if(build.suffix) return prefix+build.suffix
+}
+
+export function updateURL(build:Build,tag:string) {
+  const root = 'https://github.com/chakkun1121/himotoku/releases/'
+  const file = updateFile(build,tag)
+  return root+(file?'download/'+tag+'/'+file:'tag/'+tag)
 }
 
 function parts(tag:unknown, beta:boolean) {
@@ -25,9 +32,9 @@ export function newerRelease(build:Build, releases:Release[]) {
     if(entry?.draft !== false || entry.prerelease !== beta) continue
     const candidate = parts(entry.tag_name,beta)
     if(!candidate) continue
-    const files=downloads[build.platform??'']
-    if(beta && files && !files.every(suffix=>entry.assets?.some(a=>
-      a.state==='uploaded' && a.name==='himotoku-beta-'+entry.tag_name+'-'+suffix)))continue
+    const file=updateFile(build,entry.tag_name as string)
+    if(build.platform && !file) continue
+    if(file && !entry.assets?.some(a=>a.state==='uploaded' && a.name===file)) continue
     const index = candidate.findIndex((value,i)=>value !== best![i])
     if(index >= 0 && candidate[index] > best[index]) {
       best = candidate

@@ -21,27 +21,11 @@ pub(crate) fn launch_url(#[allow(unused_variables)] app: tauri::AppHandle) -> Op
 }
 
 #[tauri::command]
-pub(crate) fn open_release(tag: String) -> Result<(), String> {
-    let number = tag.strip_prefix('v').ok_or("Invalid tag")?;
-    let valid = |s: &str| !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit());
-    let base = match number.split_once("-beta.") {
-        Some((base, n)) if valid(n) => base,
-        _ => number,
-    };
-    if base.split('.').count() != 3 || !base.split('.').all(valid) {
-        return Err("Invalid tag".into());
-    }
-    open_external(&format!(
-        "https://github.com/chakkun1121/himotoku/releases/tag/{tag}"
-    ))
-}
-
-#[tauri::command]
 pub(crate) fn open_help() -> Result<(), String> {
     open_external("https://himotoku.chakkun1121.com/help/")
 }
 
-fn open_external(url: &str) -> Result<(), String> {
+pub(super) fn open_external(url: &str) -> Result<(), String> {
     #[cfg(target_os = "windows")]
     let opener = "explorer.exe";
     #[cfg(target_os = "macos")]

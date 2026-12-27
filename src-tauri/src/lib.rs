@@ -52,6 +52,8 @@ struct LinkLaunch {
 
 #[cfg(desktop)]
 mod links;
+#[cfg(desktop)]
+mod updates;
 #[cfg(any(desktop, target_os = "android"))]
 mod startup;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]

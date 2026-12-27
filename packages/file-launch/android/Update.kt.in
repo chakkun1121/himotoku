@@ -1,0 +1,21 @@
+    private fun downloadUpdate(tag: String) {
+        val beta = "__APP_SCHEME__" == "himotoku-beta"
+        if (tag.contains("-beta.") != beta) return
+        val name = if (beta) "himotoku-beta-$tag-android-arm64-debug.apk" else "himotoku-arm64-debug.apk"
+        val url = "https://github.com/chakkun1121/himotoku/releases/download/$tag/$name"
+        // Older Android versions require storage permission for public downloads.
+        if (Build.VERSION.SDK_INT < 29) return openBrowser(url)
+        try {
+            val manager = getSystemService(DOWNLOAD_SERVICE) as android.app.DownloadManager
+            val request = android.app.DownloadManager.Request(Uri.parse(url))
+                .setTitle(name)
+                .setMimeType("application/vnd.android.package-archive")
+                .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS,
+                    "himotoku-$tag-${System.currentTimeMillis()}.apk")
+                .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            manager.enqueue(request)
+            android.widget.Toast.makeText(this, "ダウンロードを開始しました", android.widget.Toast.LENGTH_SHORT).show()
+        } catch (_: RuntimeException) {
+            openBrowser(url)
+        }
+    }

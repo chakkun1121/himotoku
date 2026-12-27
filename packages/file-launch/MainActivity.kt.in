@@ -36,6 +36,7 @@ class MainActivity : TauriActivity() {
     // include Lifecycle
     // include OpenDocument
     // include ViewerBridge
+    // include Update
     // include TransferFiles
 
     private fun reportMemory(trim: Boolean) {

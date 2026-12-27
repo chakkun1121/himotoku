@@ -43,9 +43,12 @@ mount(document.querySelector('main')!, backend, name => {
   if (target === 'desktop') void getCurrentWindow().setTitle(document.title).catch(console.error)
 })
 async function startUpdates() {
-  if(target === 'web' || build.channel === 'dev') return
+  const ios = location.protocol === 'himotoku:' && location.hostname === 'localhost'
+  if((target === 'web' && !ios) || build.channel === 'dev') return
   if(target === 'desktop' && !await needsUpdateCheck(getBundleType)) return showAptNotice()
-  setupUpdates({...build,platform:target==='android'?'android':import.meta.env.HIMOTOKU_PLATFORM}, async tag=>{
+  const suffix = target==='desktop' ? await invoke<string>('update_suffix') : undefined
+  setupUpdates({...build,platform:ios?'ios':target,suffix}, async (tag,url)=>{
+    if(ios) return location.assign(url)
     if(target === 'desktop') return invoke<void>('open_release',{tag})
     const port = (window as Window & {imagePicker?:MessagePort}).imagePicker
     if(!port) throw Error()
