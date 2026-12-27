@@ -51,11 +51,4 @@ devices=json.load(sys.stdin)["devices"]
 print(next(d["udid"] for key,group in reversed(list(devices.items())) if ".iOS-" in key for d in group if d["name"].startswith("iPad")))')
 xcrun simctl bootstatus "$device" -b
 xcrun simctl install "$device" "$app"
-xcrun simctl launch "$device" "$id" --smoke
-data=$(xcrun simctl get_app_container "$device" "$id" data)
-for i in {1..60}; do
-  if [[ -s "$data/tmp/ready" ]]; then echo "PASS: iPad open menu"; exit 0; fi
-  sleep 1
-done
-xcrun simctl io "$device" screenshot /tmp/ipad.png
-exit 1
+bash scripts/ipad-smoke.sh "$device" "$id"

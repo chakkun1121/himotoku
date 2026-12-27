@@ -70,18 +70,7 @@ final class App: UIResponder, UIApplicationDelegate, WKNavigationDelegate, WKUID
         ready = true
         deliverLink()
         #if targetEnvironment(simulator)
-        guard ProcessInfo.processInfo.arguments.contains("--smoke") else { return }
-        webView.evaluateJavaScript("""
-            (()=>{const open=document.querySelector('main button.open')
-              if(!open)return false
-              open.click()
-              return !document.querySelector('.open-panel').hidden && innerWidth>300
-            })()
-            """) { result, error in
-            if result as? Bool == true {
-                try? Data("ok".utf8).write(to: FileManager.default.temporaryDirectory.appendingPathComponent("ready"))
-            } else { NSLog("Viewer failed: %@", String(describing:error)) }
-        }
+        checkOpenMenu(webView)
         #endif
     }
 }
