@@ -1,0 +1,26 @@
+    private fun installUpdate(id: Long) {
+        val uri = downloads.getUriForDownloadedFile(id) ?: return failedUpdate()
+        try {
+            if (!packageManager.canRequestPackageInstalls()) {
+                if (updateState.getBoolean("asked", false)) {
+                    updateState.edit().putBoolean("pending", false).apply()
+                    updateMessage("インストールを中止しました。更新ボタンから再開できます。")
+                    return
+                }
+                updateState.edit().putBoolean("asked", true).apply()
+                updateMessage("更新するには「この提供元のアプリを許可」をオンにしてください。")
+                startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:$packageName")))
+                return
+            }
+            // A cancelled confirmation must not reopen when onResume fires.
+            // Retain the completed download for an explicit retry.
+            updateState.edit().putBoolean("pending", false).apply()
+            startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, apkMime)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        } catch (_: RuntimeException) {
+            updateState.edit().putBoolean("pending", false).apply()
+            updateMessage("インストール画面を開けません。ブラウザーから APK を取得してください。")
+            updateState.getString("url", null)?.let { openBrowser(it) }
+        }
+    }

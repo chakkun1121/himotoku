@@ -50,6 +50,7 @@
     }
 
     override fun onPause() {
+        window.decorView.removeCallbacks(checkUpdate)
         window.decorView.removeCallbacks(repairDesktopCrop)
         super.onPause()
     }

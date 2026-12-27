@@ -1,21 +1,76 @@
+    private val updateState by lazy { getSharedPreferences("apk-update", MODE_PRIVATE) }
+    private val downloads by lazy { getSystemService(DOWNLOAD_SERVICE) as DownloadManager }
+    private val apkMime = "application/vnd.android.package-archive"
+
+    private fun updateMessage(text: String) {
+        android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show()
+    }
+
     private fun downloadUpdate(tag: String) {
         val beta = "__APP_SCHEME__" == "himotoku-beta"
         if (tag.contains("-beta.") != beta) return
         val name = if (beta) "himotoku-beta-$tag-android-arm64-debug.apk" else "himotoku-arm64-debug.apk"
         val url = "https://github.com/chakkun1121/himotoku/releases/download/$tag/$name"
-        // Older Android versions require storage permission for public downloads.
-        if (Build.VERSION.SDK_INT < 29) return openBrowser(url)
         try {
-            val manager = getSystemService(DOWNLOAD_SERVICE) as android.app.DownloadManager
-            val request = android.app.DownloadManager.Request(Uri.parse(url))
-                .setTitle(name)
-                .setMimeType("application/vnd.android.package-archive")
-                .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS,
-                    "himotoku-$tag-${System.currentTimeMillis()}.apk")
-                .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            manager.enqueue(request)
-            android.widget.Toast.makeText(this, "ダウンロードを開始しました", android.widget.Toast.LENGTH_SHORT).show()
+            if (updateState.getString("tag", null) != tag) {
+                clearUpdate()
+                val request = DownloadManager.Request(Uri.parse(url))
+                    .setTitle(name)
+                    .setMimeType(apkMime)
+                    .setDestinationInExternalFilesDir(this, android.os.Environment.DIRECTORY_DOWNLOADS, name)
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
+                val id = downloads.enqueue(request)
+                updateState.edit().putLong("id", id).putString("tag", tag)
+                    .putString("url", url).putLong("build", installedBuild()).apply()
+                updateMessage("ダウンロードを開始しました")
+            }
+            updateState.edit().putBoolean("pending", true).putBoolean("asked", false).apply()
+            resumeUpdate()
         } catch (_: RuntimeException) {
             openBrowser(url)
         }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun installedBuild() = packageManager.getPackageInfo(packageName, 0).lastUpdateTime
+
+    private fun clearUpdate() {
+        val id = updateState.getLong("id", -1)
+        if (id >= 0) runCatching { downloads.remove(id) }
+        updateState.edit().clear().apply()
+    }
+
+    private fun resumeUpdate() {
+        val decor = window.decorView
+        decor.removeCallbacks(checkUpdate)
+        if (!updateState.contains("id")) return
+        if (updateState.getLong("build", -1) != installedBuild()) return clearUpdate()
+        if (updateState.getBoolean("pending", false)) decor.post(checkUpdate)
+    }
+
+    // Observe only our own request while visible. Recheck after returning from
+    // Settings or a process restart, without starting a background Activity.
+    private val checkUpdate = object : Runnable {
+        override fun run() {
+            val id = updateState.getLong("id", -1)
+            if (id < 0 || isFinishing || isDestroyed) return
+            try {
+                val status = downloads.query(DownloadManager.Query().setFilterById(id))?.use {
+                    if (it.moveToFirst()) it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) else null
+                }
+                when (status) {
+                    DownloadManager.STATUS_SUCCESSFUL -> installUpdate(id)
+                    DownloadManager.STATUS_PENDING, DownloadManager.STATUS_RUNNING,
+                    DownloadManager.STATUS_PAUSED -> window.decorView.postDelayed(this, 1000)
+                    else -> failedUpdate()
+                }
+            } catch (_: RuntimeException) {
+                failedUpdate()
+            }
+        }
+    }
+
+    private fun failedUpdate() {
+        clearUpdate()
+        updateMessage("更新ファイルを取得できませんでした。もう一度ダウンロードしてください。")
     }

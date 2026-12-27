@@ -25,6 +25,17 @@ with tempfile.TemporaryDirectory() as directory:
     for channel in ['stable', 'beta', 'beta']:
         (root / 'public/version.json').write_text('{"channel":"' + channel + '"}')
         subprocess.run([sys.executable, 'packages/file-launch/android.py'], cwd=root, check=True)
+        permissions = [e.get(ns+'name') for e in ET.parse(manifest).findall('uses-permission')]
+        assert permissions.count('android.permission.REQUEST_INSTALL_PACKAGES') == 1
+        kotlin = (src / 'MainActivity.kt').read_text()
+        assert 'setFilterById(id)' in kotlin
+        assert 'DownloadManager.STATUS_SUCCESSFUL -> installUpdate(id)' in kotlin
+        assert 'getUriForDownloadedFile(id)' in kotlin
+        assert 'canRequestPackageInstalls()' in kotlin
+        assert 'ACTION_MANAGE_UNKNOWN_APP_SOURCES' in kotlin
+        assert 'Intent.FLAG_GRANT_READ_URI_PERMISSION' in kotlin
+        assert 'super.onResume()\n        resumeUpdate()' in kotlin
+        assert 'removeCallbacks(checkUpdate)' in kotlin
         application = ET.parse(manifest).find('application')
         for key in ('icon', 'roundIcon'):
             assert application.get(ns+key) == '@mipmap/himotoku_launcher'

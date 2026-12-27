@@ -26,6 +26,9 @@ ns = 'http://schemas.android.com/apk/res/android'
 ET.register_namespace('android', ns)
 manifest = root / 'AndroidManifest.xml'
 doc = ET.parse(manifest)
+permission = "android.permission.REQUEST_INSTALL_PACKAGES"
+if not any(p.get(f"{{{ns}}}name") == permission for p in doc.findall("uses-permission")):
+    doc.getroot().insert(0, ET.Element("uses-permission", {f"{{{ns}}}name":permission}))
 # Regeneration of the Android project restores Tauri's launcher resources.
 # Use our own resource names for both round and adaptive launchers (API 26+).
 res = root / 'res'
