@@ -32,8 +32,9 @@ jobs:
             ~/.cargo/registry/cache
             ~/.cargo/git/db
             src-tauri/target/release
+            windows-setup/target
             !src-tauri/target/release/bundle/**
-          key: cargo-v2-windows-${{ matrix.arch }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+          key: cargo-v2-windows-${{ matrix.arch }}-${{ hashFiles('src-tauri/Cargo.lock', 'windows-setup/Cargo.lock') }}
           restore-keys: cargo-v2-windows-${{ matrix.arch }}-
       - name: Stamp version and verify the installer and portable application
         shell: pwsh

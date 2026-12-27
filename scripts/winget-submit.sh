@@ -38,7 +38,7 @@ prepare() {
     grep -Fxq "PackageVersion: $VERSION" "$file"
   done
   manifest=$id.installer.yaml
-  grep -Fxq 'InstallerType: nullsoft' "$manifest"
+  grep -Fxq 'InstallerType: exe' "$manifest"
   [[ $(grep -c 'InstallerUrl:' "$manifest") == 2 ]]
   for arch in x64 arm64; do
     installer="$prefix-windows-$arch-setup.exe"
@@ -104,7 +104,7 @@ submit() {
   fi
   gh api --method POST "repos/$upstream/pulls" -f head="chakkun1121:$branch" -f base=master \
     -f title="$(git log -1 --format=%s)" \
-    -f body="Submit $id $VERSION for Windows x64 and ARM64. The release workflow validated the manifest with WinGet and checked both NSIS installer hashes. Release: https://github.com/$repo/releases/tag/v$VERSION" \
+    -f body="Submit $id $VERSION for Windows x64 and ARM64. The release workflow validated the manifest with WinGet and checked both Rust installer hashes. Release: https://github.com/$repo/releases/tag/v$VERSION" \
     --jq .html_url
 }
 

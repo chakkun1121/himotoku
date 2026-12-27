@@ -23,14 +23,22 @@ bun run build:windows @targetArgs
 
 New-Item -ItemType Directory -Force artifacts | Out-Null
 $binary = "artifacts/$prefix-windows-$Arch.exe"
-Copy-Item "$release/$product.exe" $binary
+$built = "$release/$product.exe"
+if (!(Test-Path $built)) { $built = "$release/himotoku.exe" }
+Copy-Item $built $binary
 node scripts/windows-arch.mjs $binary $Arch
-$setup = @(Get-ChildItem "$release/bundle/nsis/${product}_${version}_*-setup.exe" |
-  Where-Object { $_.BaseName -in @("${product}_${version}_${Arch}-setup", "${product}_${version}_${cpu}-setup") })
-if ($setup.Count -ne 1) { throw "Expected a $version $Arch installer" }
-$exe = $setup[0]
+$stub = 'windows-setup/target/'+$target+'/release'
+$manifest = 'windows-setup/Cargo.toml'
+cargo build --release --locked --manifest-path $manifest --target $target --bin host
+$env:HIMO_HOST = (Resolve-Path "$stub/host.exe").Path
+$env:HIMO_APP = (Resolve-Path $binary).Path
+cargo build --release --locked --manifest-path $manifest --target $target --bin setup
+$exe = Get-Item "$stub/setup.exe"
+node scripts/windows-arch.mjs $exe.FullName $Arch
 Copy-Item $exe.FullName "artifacts/$prefix-windows-$Arch-setup.exe"
-# NSIS itself can be x86. Check the installed payload, not the bootstrapper.
+# Never replace a developer's own installation when building locally.
+if ($env:GITHUB_ACTIONS -ne 'true') { return }
+if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Requires a clean Windows runner' }
 function ReadUserPath {
   [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment').GetValue('Path',$null,'DoNotExpandEnvironmentNames')
 }
@@ -40,16 +48,25 @@ function ReadPngDefault {
 $before = ReadUserPath
 $png = ReadPngDefault
 $result = Start-Process -FilePath $exe.FullName -ArgumentList '/S','/NoAutoUpdate' -Wait -PassThru
-if ($result.ExitCode -ne 0) { throw "NSIS failed: $($result.ExitCode)" }
+if ($result.ExitCode -ne 0) { throw "Rust setup failed: $($result.ExitCode)" }
 $app = Join-Path $env:LOCALAPPDATA "$product/$product.exe"
 if ((Get-Item $app).VersionInfo.ProductVersion -notin @($version, "$version.0")) {
   throw "Unexpected installed version: $((Get-Item $app).VersionInfo.ProductVersion)"
 }
-$manual = Join-Path $HOME ".config/$($config.identifier)/manual-updates"
-if (!(Test-Path $manual)) { throw 'Installer ignored /NoAutoUpdate' }
+$manual = Join-Path $HOME ".config/$($config.identifier)/settings.json"
+function ManualOnly {
+  (Get-Content -Raw $manual | ConvertFrom-Json).'manual-updates' -eq '1'
+}
+if (!(ManualOnly)) { throw 'Installer ignored /NoAutoUpdate' }
 $result = Start-Process -FilePath $exe.FullName -ArgumentList '/S','/UPDATE','/HIMO' -Wait -PassThru
-if ($result.ExitCode -ne 0 -or !(Test-Path $manual)) { throw 'Background update failed or reset preferences' }
-node scripts/windows-arch.mjs $binary $Arch $app
+if ($result.ExitCode -ne 0 -or !(ManualOnly)) { throw 'Background update failed or reset preferences' }
+$payload = Join-Path $env:LOCALAPPDATA "$product/v$version/$product.exe"
+node scripts/windows-arch.mjs $binary $Arch $payload
+if ((Get-FileHash $app).Hash -ne (Get-FileHash $env:HIMO_HOST).Hash) { throw 'Launcher mismatch' }
+$ok = Start-Process -FilePath $app -ArgumentList '--version' -Wait -PassThru
+if ($ok.ExitCode -ne 0) { throw 'Launcher failed to run CLI' }
+$cmd = Start-Process -FilePath $app -ArgumentList '--invalid-test-option' -Wait -PassThru
+if ($cmd.ExitCode -eq 0) { throw 'Launcher lost CLI error' }
 ./scripts/windows-shell.ps1 -Product $product
 if ([string](ReadPngDefault) -ne [string]$png) { throw 'PNG default changed' }
 $uninstaller = Join-Path (Split-Path $app) 'uninstall.exe'
@@ -58,3 +75,5 @@ if ($result.ExitCode -ne 0) { throw "Uninstall failed: $($result.ExitCode)" }
 ./scripts/windows-shell.ps1 -Product $product -Removed
 if ((ReadUserPath) -cne $before) { throw 'User PATH was not restored' }
 if ([string](ReadPngDefault) -ne [string]$png) { throw 'PNG default changed on removal' }
+if ((Test-Path $payload) -or (Test-Path $app)) { throw 'Installed executables left behind' }
+./tests/windows-migration.ps1 -Product $product -Setup $exe.FullName -Version $version

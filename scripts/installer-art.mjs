@@ -1,4 +1,4 @@
-// Render the existing app mark and title into NSIS Modern UI's two bitmap slots.
+// Render the existing app mark and title into the Windows setup sidebar.
 // Run from the repository root with node scripts/installer-art.mjs.
 import sharp from 'sharp'
 import {resolve} from 'node:path'
@@ -42,6 +42,3 @@ const rail=Buffer.from(`<svg width="164" height="314" xmlns="http://www.w3.org/2
 </svg>`)
 await bitmap('sidebar',164,314,'white',[{input:rail},await icon(96,36,22),
   ...await Promise.all([...'ひもとく'].map((c,i)=>label(c,28,84,139+30*i)))])
-await bitmap('header',150,57,'white',[await label('ひもとく',21,54,29),await icon(42,98,7)])
-await bitmap('updates',84,174,'#faf5e9',
-  await Promise.all([...'更新の設定'].map((c,i)=>label(c,23,42,29+29*i))))

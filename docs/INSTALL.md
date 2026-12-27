@@ -135,7 +135,11 @@ v0.3.0 から ARM64 にも対応し、 CPU ごとに `himotoku-windows-x64-setup
 
 [最新版の x64 インストーラー](https://github.com/chakkun1121/himotoku/releases/latest/download/himotoku-windows-x64-setup.exe) を実行すると現在のユーザー用にインストールされます。Windows のコード署名証明書は付いていません。起動はスタートメニューから行えます。
 
-インストーラーで更新の自動ダウンロードをオフにした場合、初回起動時にその選択を `settings.json` に取り込みます。PATH と「プログラムから開く」などの Windows への登録にはユーザーのレジストリを使います。
+インストーラーで更新の自動ダウンロードをオフにした場合、その選択を `settings.json` に取り込みます。PATH と「プログラムから開く」などの Windows への登録にはユーザーのレジストリを使います。
+
+Rust 製セットアップでは、右側の「導入」を押します。「更新を自動で取得」と「完了後に起動」は個別に選べます。既存のセットアップ版は、ひもとくを終了してから同じ配布種別の新しいセットアップを実行すると、元の場所で更新できます。起動用の EXE とショートカットの場所は変わりません。Windows の「インストールされているアプリ」から削除しても設定と履歴は残ります。
+
+アプリの表示には Microsoft Edge WebView2 ランタイムが必要です。セットアップには同梱していません。入っていない端末では [Microsoft の配布ページ](https://developer.microsoft.com/microsoft-edge/webview2/) から導入してください。
 
 ### PowerShell でのインストール
 
@@ -149,7 +153,7 @@ Start-Process -FilePath .\himotoku-windows-x64-setup.exe -ArgumentList '/S' -Wai
 
 ### WinGet でのインストール
 
-v0.5.0 までの WinGet 版はポータブル形式で、ショートカットや画像の関連付けは登録されません。次の通常版からは WinGet も上記と同じセットアップ版を使用します。旧ポータブル版から移行するときは、先に `winget uninstall --id chakkun1121.himotoku -e` で旧版を削除してください。
+v0.5.0 までの WinGet 版はポータブル形式で、ショートカットや画像の関連付けは登録されません。現在は WinGet も上記と同じセットアップ版を使用します。旧ポータブル版から移行するときは、先に `winget uninstall --id chakkun1121.himotoku -e` で旧版を削除してください。
 
 新しい WinGet 版ではデスクトップとスタートメニューにショートカットが作成されます。JPEG、PNG、WebP、GIF、TIFF の「プログラムから開く」に追加され、既定のアプリは変わりません。ユーザーの PATH にも登録されます。Windows Terminal を開き直して次のように確認できます。
 

@@ -1,4 +1,5 @@
 use super::*;
+use std::{fs, path::Path};
 #[test]
 fn migrate_once_and_preserve_other_settings() {
     let root = tempfile::tempdir().unwrap();

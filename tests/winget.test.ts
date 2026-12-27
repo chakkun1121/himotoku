@@ -33,7 +33,7 @@ for (const [version,product,id,prefix] of [
     const binaries = { x64: header(0x8664), arm64: header(0xaa64) }
     for (const [arch,bytes] of Object.entries(binaries)) {
       writeFileSync(join(root,'artifacts',`${prefix}-windows-${arch}.exe`),bytes)
-      writeFileSync(join(root,'artifacts',`${prefix}-windows-${arch}-setup.exe`),Buffer.concat([header(0x14c),bytes]))
+      writeFileSync(join(root,'artifacts',`${prefix}-windows-${arch}-setup.exe`),Buffer.concat([bytes,bytes]))
     }
     execFileSync('node',[resolve('scripts/winget.mjs')],{cwd:root})
     const yaml = readFileSync(join(root,'winget/'+id+'.installer.yaml'),'utf8')
@@ -42,14 +42,14 @@ for (const [version,product,id,prefix] of [
     expect(manifest.PackageVersion).toBe(version)
     expect(manifest.AppsAndFeaturesEntries[0].ProductCode).toBe(product)
     expect(manifest.Commands).toEqual([product])
-    expect(manifest.InstallerType).toBe('nullsoft')
+    expect(manifest.InstallerType).toBe('exe')
     expect(manifest.Scope).toBe('user')
     expect(manifest.InstallerSwitches).toEqual({ Silent:'/S', SilentWithProgress:'/S' })
-    const hooks = readFileSync('src-tauri/windows/hooks.nsh','utf8')
-    const extensions = [...hooks.matchAll(/!insertmacro ImageType \S+ (\w+)/g)].map(m => m[1])
+    const config = JSON.parse(readFileSync('src-tauri/tauri.conf.json','utf8'))
+    const extensions = config.bundle.fileAssociations.flatMap((a:{ext:string[]})=>a.ext)
     expect(extensions.sort()).toEqual(manifest.FileExtensions.sort())
     for (const [arch,bytes] of Object.entries(binaries)) {
-      const hash = createHash('sha256').update(header(0x14c)).update(bytes).digest('hex').toUpperCase()
+      const hash = createHash('sha256').update(bytes).update(bytes).digest('hex').toUpperCase()
       expect(yaml).toContain([
         `  - Architecture: ${arch}`,
         `    InstallerUrl: https://github.com/chakkun1121/himotoku/releases/download/v${version}/${prefix}-windows-${arch}-setup.exe`,
@@ -59,11 +59,10 @@ for (const [version,product,id,prefix] of [
   } finally { rmSync(root,{recursive:true,force:true}) }
 })
 
-test('NSIS 版は Tauri の識別子以外の差分を拒否', () => {
-  const portable = Buffer.concat([header(0xaa64), Buffer.from('__TAURI_BUNDLE_TYPE_VAR_UNK')])
-  const installed = Buffer.concat([header(0xaa64), Buffer.from('__TAURI_BUNDLE_TYPE_VAR_NSS')])
+test('セットアップ版はポータブル版と同じ本体を配置する', () => {
+  const portable = header(0xaa64)
+  const installed = Buffer.from(portable)
   verifyInstalled(portable, installed, 'arm64')
-  expect(() => verifyInstalled(portable, portable, 'arm64')).toThrow()
   installed[100] = 1
   expect(() => verifyInstalled(portable, installed, 'arm64')).toThrow()
 })

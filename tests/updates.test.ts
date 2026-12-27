@@ -26,7 +26,7 @@ test('下書き、配布種別の不一致、不正なタグからリンクを�
 
 test('deb は APT に任せ、AppImage と他の形式では更新を確認する',async()=>{
   expect(await needsUpdateCheck(async()=>'deb')).toBe(false)
-  for (const type of ['appimage','nsis','app',null]) {
+  for (const type of ['appimage','exe','app',null]) {
     expect(await needsUpdateCheck(async()=>type)).toBe(true)
   }
 })

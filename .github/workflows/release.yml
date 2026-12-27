@@ -331,7 +331,7 @@ jobs:
           fi
           node ../scripts/release-notes.mjs "$TAG" "$GITHUB_SHA" > notes.md
           gh release create "$TAG" "${flags[@]}" --verify-tag --title "$TAG" \
-            --notes "$(cat notes.md)"$'\n\n'"Linux amd64・arm64（deb、AppImage）、install.sh、Windows x64・ARM64（NSIS、WinGet マニフェスト）、macOS Universal（未公証）、Android ARM64 動作確認用デバッグ APK。iPhone・iPad は利用者による署名が必要な未署名 IPA です。" \
+            --notes "$(cat notes.md)"$'\n\n'"Linux amd64・arm64（deb、AppImage）、install.sh、Windows x64・ARM64（Rust 製セットアップ、WinGet マニフェスト）、macOS Universal（未公証）、Android ARM64 動作確認用デバッグ APK。iPhone・iPad は利用者による署名が必要な未署名 IPA です。" \
             *.deb himotoku-iiif-ndl.zip himotoku-winget.zip himotoku-macos-universal.zip *.exe *.apk *.ipa *.AppImage install.sh himotoku.png himotoku.sources SHA256SUMS.asc InRelease Packages Packages.gz Release SHA256SUMS 2> "$RUNNER_TEMP/release.log" || {
               echo "::error::$(tail -1 "$RUNNER_TEMP/release.log")"
               exit 1

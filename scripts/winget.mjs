@@ -17,7 +17,7 @@ const installers = ['x64', 'arm64'].flatMap(arch => {
   verifyMachine(readFileSync(join('artifacts', base + '.exe')), arch)
   const name = base + '-setup.exe'
   const bytes = readFileSync(join('artifacts', name))
-  if (bytes.length < 64 || bytes.toString('ascii', 0, 2) !== 'MZ') throw Error('Invalid installer ' + name)
+  verifyMachine(bytes, arch)
   return [
     '  - Architecture: ' + arch,
     '    InstallerUrl: ' + home + '/releases/download/v' + version + '/' + name,
@@ -42,7 +42,7 @@ manifest('defaultLocale', '.locale.ja-JP', [
   'Moniker: '+product, 'ReleaseNotesUrl: ' + home + '/releases/tag/v' + version
 ])
 manifest('installer', '.installer', [
-  'InstallerType: nullsoft', 'Scope: user', 'UpgradeBehavior: install',
+  'InstallerType: exe', 'Scope: user', 'UpgradeBehavior: install',
   'InstallerSwitches:', '  Silent: /S', '  SilentWithProgress: /S',
   'FileExtensions:', ...JSON.parse(readFileSync(new URL('../src-tauri/tauri.conf.json', import.meta.url)))
     .bundle.fileAssociations.flatMap(({ext}) => ext.map(value => '  - ' + value)),

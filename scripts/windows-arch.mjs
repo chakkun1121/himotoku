@@ -11,13 +11,7 @@ export function verifyMachine(bytes, arch) {
 
 export function verifyInstalled(portable, installed, arch) {
   verifyMachine(installed, arch)
-  // Tauri restores the portable marker after bundling the NSIS payload.
-  const expected = Buffer.from(portable)
-  const marker = '__TAURI_BUNDLE_TYPE_VAR_UNK'
-  const offset = expected.indexOf(marker)
-  if (offset < 0 || offset !== expected.lastIndexOf(marker)) throw Error('Unexpected Tauri bundle marker')
-  expected.write('__TAURI_BUNDLE_TYPE_VAR_NSS', offset)
-  if (!expected.equals(installed)) throw Error('Installed executable mismatch')
+  if (!portable.equals(installed)) throw Error('Installed executable mismatch')
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {

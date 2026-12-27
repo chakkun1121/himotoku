@@ -1,17 +1,6 @@
 {
   "bundle": {
-    "fileAssociations": [],
-    "resources": { "windows/user-path.ps1": "user-path.ps1" },
-    "windows": {
-      "nsis": {
-        "languages": ["Japanese", "English"],
-        "installerIcon": "./icons/icon.ico",
-        "uninstallerIcon": "./icons/icon.ico",
-        "sidebarImage": "./windows/sidebar.bmp",
-        "headerImage": "./windows/header.bmp",
-        "installMode": "currentUser",
-        "installerHooks": "./windows/hooks.nsh"
-      }
-    }
+    "active": false,
+    "fileAssociations": []
   }
 }

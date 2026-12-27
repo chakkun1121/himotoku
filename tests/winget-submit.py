@@ -53,7 +53,7 @@ esac
         header = f"PackageIdentifier: {package}\nPackageVersion: {version}\n"
         archive.writestr(package + ".yaml", header)
         archive.writestr(package + ".locale.ja-JP.yaml", header)
-        manifest = header + "InstallerType: nullsoft\nInstallers:\n"
+        manifest = header + "InstallerType: exe\nInstallers:\n"
         for arch in ["x64", "arm64"]:
             name = f"{prefix}-windows-{arch}-setup.exe"
             Path(name).write_bytes(arch.encode())

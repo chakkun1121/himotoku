@@ -4,11 +4,28 @@ use windows_sys::Win32::{
     UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL},
 };
 
-pub(super) fn run(setup: &Path) -> Result<(), String> {
-    let args = "/S /UPDATE /HIMO /R";
-    // NSIS expects /D last, without quotes even for a directory with spaces.
+pub(super) fn root() -> Result<std::path::PathBuf, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let dir = exe.parent().ok_or("インストール先が見つかりません")?;
+    let root = dir.parent().ok_or("インストール先が見つかりません")?;
+    if dir.file_name()
+        != Some(std::ffi::OsStr::new(concat!(
+            "v",
+            env!("CARGO_PKG_VERSION")
+        )))
+        || !root
+            .join(exe.file_name().ok_or("Invalid application")?)
+            .is_file()
+        || !root.join("uninstall.exe").is_file()
+    {
+        return Err("ポータブル版です".into());
+    }
+    Ok(root.to_owned())
+}
+
+pub(super) fn run(setup: &Path) -> Result<(), String> {
+    let dir = root()?;
+    let args = "/S /UPDATE /HIMO /R";
     let params: Vec<u16> = args
         .encode_utf16()
         .chain(" /D=".encode_utf16())

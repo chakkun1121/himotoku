@@ -78,9 +78,11 @@ himotoku /home/ubuntu/Pictures/scroll.jpg
 
 [正式版を出す前の Windows VM テスト](WINDOWS-TEST.md)
 
-日本語のセットアップ画面は `src-tauri/windows` の NSIS フックで調整します。側面・ヘッダー・更新設定のビットマップは `node scripts/installer-art.mjs` で既存の SVG と毛筆フォントから再生成できます。Windows の配布ジョブで無人インストール、自動取得の無効化、サイレントでの上書き、アンインストールをテストします。
+Windows のセットアップ、起動、削除は `windows-setup/` の Rust プログラムが担当します。`setup.rc` は縦書きのダイアログです。毛筆フォントをセットアップ中だけメモリから読み込みます。側面の画像は `node scripts/installer-art.mjs` で再生成できます。
 
-Windows 上でのビルドには Visual Studio の C++ デスクトップ開発環境、WebView2、Rust MSVC と Bun を使います。`bun install --frozen-lockfile`、`bun run build:windows` の順に実行すると `src-tauri/target/release/bundle/nsis/` にインストーラーができます。
+Windows で Visual Studio の C++ デスクトップ開発環境、WebView2、Rust MSVC、Bun、Node.js と PowerShell 7 を用意し、`bun install --frozen-lockfile` と `./scripts/windows.ps1` を実行します。`bun run build:windows` は本体のみを生成します。スクリプトは続けて起動用の EXE と本体をセットアップに埋め込み、`artifacts/` に配布ファイルを作ります。バージョン・配布種別・拡張子は Tauri の設定を共有します。
+
+GitHub ホストランナーでのみインストール試験を行います。両 CPU で無人導入、設定の維持、上書き、コマンドの終了コード、シェル登録、アンインストールを検査します。`tests/windows-migration.ps1` では旧形式の登録情報と空白を含むパスを使い、削除後に利用者のファイルが残ることを確認します。
 
 ### macOS
 

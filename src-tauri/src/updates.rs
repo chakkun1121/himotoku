@@ -22,12 +22,15 @@ fn suffix(os: &str, arch: &str, beta: bool, installed: bool) -> Option<String> {
 
 #[tauri::command]
 pub(crate) fn update_suffix() -> Result<String, String> {
-    use tauri::utils::{config::BundleType, platform::bundle_type};
+    #[cfg(windows)]
+    let installed = launch::root().is_ok();
+    #[cfg(not(windows))]
+    let installed = false;
     suffix(
         consts::OS,
         consts::ARCH,
         env!("CARGO_PKG_VERSION").contains("-beta."),
-        matches!(bundle_type(), Some(BundleType::Nsis)),
+        installed,
     )
     .ok_or_else(|| "未対応の端末です".into())
 }
