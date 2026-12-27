@@ -6,6 +6,23 @@ copy.onclick = async () => {
   } catch { copy.textContent = 'コピーできませんでした' }
 }
 
+// Debian packages include the exact version in their filenames. Keep the
+// published page's working links when GitHub is offline or rate limited.
+async function stable() {
+  const endpoint = 'https://api.github.com/repos/chakkun1121/himotoku/releases/latest'
+  const result = await fetch(endpoint, {credentials:'omit', cache:'no-store'})
+  if (!result.ok) return
+  const {tag_name:tag, assets, draft, prerelease} = await result.json()
+  if (draft !== false || prerelease !== false || !/^v\d+\.\d+\.\d+$/.test(tag)) return
+  const packages = [...document.querySelectorAll('[data-deb]')].map(link =>
+    [link, 'himotoku_'+tag.slice(1)+'_'+link.dataset.deb+'.deb'])
+  if (!packages.every(([,file])=>assets.some(a=>a.name===file && a.state==='uploaded'))) return
+  for (const [link,file] of packages)
+    link.href = 'https://github.com/chakkun1121/himotoku/releases/download/'+tag+'/'+file
+  document.querySelectorAll('[data-stable]').forEach(label=>{label.textContent=tag})
+}
+stable().catch(()=>{})
+
 const statusText = document.querySelector('#beta-status')
 const links = document.querySelector('#beta-links')
 const platforms = {

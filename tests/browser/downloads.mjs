@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { dist } from './server.mjs'
 
 export async function testDownloads({page,session,size,click,shown,find}, origin) {
-  let beta = []
-  await page.route('https://api.github.com/**',route=>route.fulfill({json:beta}))
+  let beta = [], stable = null
+  await page.route('https://api.github.com/**',route=>route.fulfill({json:route.request().url().endsWith('/latest') ? stable : beta}))
   await page.goto(origin)
   await page.waitForFunction(()=>navigator.serviceWorker.controller !== null)
   await page.waitForFunction(()=>!document.documentElement.classList.contains('emaki-opening'))
@@ -18,16 +18,37 @@ export async function testDownloads({page,session,size,click,shown,find}, origin
   }
   assert.deepEqual(await find('figure figcaption a').evaluateAll(links=>links.map(a=>a.pathname)),
     ['/collection_items/tnm/A-11871','/collection_items/tnm/A-1530','/collection_items/tnm/A-11871'])
+  // A cached v0.5.0 page must never win over an online navigation.
+  await page.evaluate(async()=>{
+    const key=(await caches.keys()).find(k=>/^himotoku-[a-f0-9]{16}$/.test(k))
+    const cache=await caches.open(key)
+    const path='/download/index.html'
+    const current=await cache.match(path)
+    await cache.put('/download-test-backup',current)
+    await cache.put(path,new Response('v0.5.0',{headers:{'Content-Type':'text/html'}}))
+  })
   await click('.start a[href="/download/"]')
+  await page.evaluate(async()=>{
+    const key=(await caches.keys()).find(k=>/^himotoku-[a-f0-9]{16}$/.test(k))
+    const cache=await caches.open(key)
+    await cache.put('/download/index.html',await cache.match('/download-test-backup'))
+    await cache.delete('/download-test-backup')
+  })
   await shown('#beta-status')
   await page.waitForFunction(()=>document.querySelector('#beta-status').textContent.includes('ありません'))
   const {version} = JSON.parse(dist.get('/version.json'))
   const base = 'https://github.com/chakkun1121/himotoku/releases/download/v'+version+'/'
-  const files = await find('a[href*="/releases/download/"]').evaluateAll(items=>items.map(a=>a.href))
+  const files = await find('a[href*="/download/"]').evaluateAll(items=>items.map(a=>a.href))
   for (const file of ['install.sh','himotoku-iiif-ndl.zip','himotoku-macos-universal.zip','himotoku-arm64-debug.apk','himotoku-ios-unsigned.ipa',
     ...['amd64','arm64'].flatMap(cpu=>['himotoku_'+version+'_'+cpu+'.deb','himotoku-'+cpu+'.AppImage']),
     ...['x64','arm64'].map(cpu=>'himotoku-windows-'+cpu+'-setup.exe')])
-    assert(files.includes(base+file),file)
+    assert(files.includes((file.endsWith('.deb')?base:'https://github.com/chakkun1121/himotoku/releases/latest/download/')+file),file)
+  stable = {tag_name:'v9.3.0',draft:false,prerelease:false,assets:['amd64','arm64'].map(cpu=>
+    ({name:'himotoku_9.3.0_'+cpu+'.deb',state:'uploaded'}))}
+  await page.reload()
+  await shown('a[href$="himotoku_9.3.0_amd64.deb"]')
+  assert.equal(await find('[data-stable]').first().textContent(),'v9.3.0')
+  assert.match(await find('[data-deb="arm64"]').getAttribute('href'),/download\/v9.3.0\/himotoku_9.3.0_arm64.deb$/)
   beta = [{prerelease:true,tag_name:'v1.2.3-beta.1',assets:[
     {name:'himotoku-beta-v1.2.3-beta.1-windows-x64-setup.exe',state:'uploaded'},
     {name:'himotoku-beta-v1.2.3-beta.1-ios-unsigned.ipa',state:'uploaded'},

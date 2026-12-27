@@ -1,13 +1,14 @@
 ---
 import Page from '../layouts/Page.astro'
 import { version } from '../../public/version.json'
-const release = 'https://github.com/chakkun1121/himotoku/releases/download/v'+version
+const releases = 'https://github.com/chakkun1121/himotoku/releases'
+const release = releases+'/latest/download'
 ---
 <Page kind="download" title="ダウンロード" description="端末に合ったひもとくの通常版とベータ版を入手できます。">
   <script slot="head" is:inline defer src="/downloads.js"></script>
     <section>
       <h1>ダウンロード</h1>
-      <p>通常版 v{version} と、試験公開時の<a href="#beta">ベータ版</a>を提供しています。初めての方は通常版をお選びください。</p>
+      <p>通常版 <span data-stable>v{version}</span> と、試験公開時の<a href="#beta">ベータ版</a>を提供しています。初めての方は通常版をお選びください。</p>
       <a id="recommended" class="open" href="/app/">ブラウザーで開く</a>
       <nav aria-label="端末の選択">
         <a href="#windows">Windows</a><a href="#mac">Mac</a><a href="#linux">Linux</a>
@@ -35,8 +36,8 @@ const release = 'https://github.com/chakkun1121/himotoku/releases/download/v'+ve
       <nav><a href={`${release}/install.sh`}>スクリプトを入手</a><button id="copy" type="button">コマンドをコピー</button></nav>
       <p>Ubuntu・Debian では deb 版を選びます。パッケージ管理で更新する場合は、<a href="https://github.com/chakkun1121/himotoku/blob/main/docs/INSTALL.md">導入手順（GitHub）</a>をご覧ください。</p>
       <nav aria-label="Linux のパッケージ">
-        <a href={`${release}/himotoku_${version}_amd64.deb`}>deb・amd64</a>
-        <a href={`${release}/himotoku_${version}_arm64.deb`}>deb・arm64</a>
+        <a data-deb="amd64" href={`${releases}/download/v${version}/himotoku_${version}_amd64.deb`}>deb・amd64</a>
+        <a data-deb="arm64" href={`${releases}/download/v${version}/himotoku_${version}_arm64.deb`}>deb・arm64</a>
         <a href={`${release}/himotoku-amd64.AppImage`}>AppImage・amd64</a>
         <a href={`${release}/himotoku-arm64.AppImage`}>AppImage・arm64</a>
       </nav>
@@ -68,7 +69,7 @@ const release = 'https://github.com/chakkun1121/himotoku/releases/download/v'+ve
     </section>
     <section>
       <h2>配布情報</h2>
-      <p>ひもとく v{version}<br/><a href={`https://github.com/chakkun1121/himotoku/releases/tag/v${version}`}>公開記録（GitHub）</a></p>
+      <p>ひもとく <span data-stable>v{version}</span><br/><a href={releases+'/latest'}>公開記録（GitHub）</a></p>
       <nav><a href={`${release}/SHA256SUMS`}>検証用ハッシュ一覧</a><a href={`${release}/SHA256SUMS.asc`}>電子署名</a></nav>
       <a href="/">説明に戻る</a>
     </section>

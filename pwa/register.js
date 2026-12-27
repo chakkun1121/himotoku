@@ -5,7 +5,7 @@ if ('serviceWorker' in navigator) {
   worker.addEventListener('controllerchange', () => {
     if (!controlled) { controlled = true; return }
     // Never replace a viewer that may have a pending file launch or unsaved edits.
-    if (location.pathname === '/') location.reload()
+    if (['/', '/download', '/download/', '/download/index.html'].includes(location.pathname)) location.reload()
     else {
       const label = document.querySelector('.options .build-label')
       if (label) label.textContent += '　次の起動で更新'

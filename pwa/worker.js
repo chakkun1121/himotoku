@@ -44,6 +44,15 @@ self.addEventListener('fetch', event => {
   event.respondWith((async () => {
     const cache = await caches.open(version)
     const hit = await cache.match(page || request)
+    // The download page can change independently of an open viewer.
+    if (page === '/download/index.html' || url.pathname === '/downloads.js') {
+      try {
+        const live = await fetch(request, {cache:'no-store'})
+        if (live.ok || !hit) return live
+      } catch (error) {
+        if (!hit) throw error
+      }
+    }
     if (hit) return hit
     if (url.pathname.startsWith(base+'assets/')) {
       for (const key of await caches.keys()) {
