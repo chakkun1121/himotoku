@@ -12,7 +12,8 @@ async function test() {
   await wait(() => evaluate("!!window.imagePicker && !!document.querySelector('.toggle')"))
   if (!desktop) await wait(() => evaluate('innerWidth>innerHeight'))
   await delay(1200)
-  const label = await evaluate("document.querySelector('main > .build-label').textContent")
+  // The optional update link follows the installed version in the same label.
+  const label = await evaluate("document.querySelector('main > .build-label').firstChild.nodeValue")
   console.log('Launch:', app, label)
   if (app.endsWith('beta')) assert.match(label, /ベータ版 v[0-9.]+~beta[.][0-9]+ · [0-9a-f]{7}$/)
   await clearSystemPrompts()
