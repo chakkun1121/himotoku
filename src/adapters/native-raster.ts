@@ -17,13 +17,18 @@ export async function nativeRaster(source:Source,adapter:Pick<BackendAdapter,"pr
   // PNG scan caches need the fingerprint before decoding. Seekable images
   // can start painting the visible portion while the full file is hashed.
   if(/\.(jxl|jp2|jpg2|jpc|j2k|j2c|tiff?|btf|tf8|bigtiff)$/i.test(name)){
+    // JXL dimensions may wait for the entire native decode. Start reading
+    // cached tiles as soon as the fingerprint is available.
+    const identified=hashing.then(digest=>{
+      if(digest && cached===adapter.cached)cached?.(digest)
+      return digest
+    })
     const [width,height]=await invoke<[number,number]>('dimensions',{source,progress,preview})
     const result=raster(source,width,height)
     result.onDemand=true
-    result.digestReady=hashing.then(digest=>{
+    result.digestReady=identified.then(digest=>{
       if(!digest)return
       result.digest=digest
-      if(cached===adapter.cached)cached?.(digest)
     })
     return result
   }

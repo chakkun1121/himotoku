@@ -59,11 +59,32 @@ fn large_scroll_uses_mapped_output() {
             std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("../tests/fixtures/large-green.jxl")
         });
-    let Some(Pixels::Mapped(image)) = decode_with_budget(path.as_ref(), 128 << 20).unwrap() else {
+    let frame = open(&path).unwrap().unwrap();
+    let (w, h) = frame.dimensions();
+    let budget = decode_bytes(w, h, frame.color_type())
+        .saturating_sub(1)
+        .min(1167 << 20);
+    let Some(Pixels::Mapped(image)) = decode_with_budget(path.as_ref(), budget).unwrap() else {
         panic!()
     };
     let (w, h) = image.size;
     for (x, y) in [(0, 0), (w / 2, h / 2), (w - 1, h - 1)] {
         assert_eq!(image.pixel(x, y).0, [0, 180, 0, 255]);
     }
+}
+
+#[test]
+fn parallel_matches_serial_adapter() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/fixtures/large-green.jxl");
+    let mut reference =
+        jxl_image_rs_integration::JxlDecoder::new(File::open(&path).unwrap()).unwrap();
+    let mut frame = open(&path).unwrap().unwrap();
+    frame.workers = workers::Workers(3);
+    assert_eq!(
+        frame.icc_profile().unwrap(),
+        reference.icc_profile().unwrap()
+    );
+    let expected = DynamicImage::from_decoder(reference).unwrap();
+    let actual = DynamicImage::from_decoder(frame).unwrap();
+    assert_eq!(actual.as_bytes(), expected.as_bytes());
 }

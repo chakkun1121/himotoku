@@ -32,7 +32,7 @@ tauri = { version = "2", features = [] }
 
 [target.'cfg(not(target_os = "ios"))'.dependencies]
 himotoku-jp2 = { path = "../packages/jp2" }
-jxl-image-rs-integration = "=0.8.0"
+jxl = "=0.8.0"
 png = "0.18"
 moxcms = "0.8.2"
 tiff = "0.11"
@@ -58,6 +58,9 @@ glob = "0.3"
 ureq = "3"
 natord = "1"
 zune-jpeg = "0.5"
+
+[target.'cfg(not(target_os = "ios"))'.dev-dependencies]
+jxl-image-rs-integration = "=0.8.0"
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

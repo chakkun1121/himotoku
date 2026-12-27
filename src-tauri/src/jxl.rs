@@ -5,8 +5,11 @@ pub use encoder::{check_save, encode};
 
 use crate::raster::Pixels;
 use image::{DynamicImage, ImageDecoder};
+mod format;
+mod frame;
 mod mapped;
-use jxl_image_rs_integration::JxlDecoder;
+mod workers;
+use frame::Frame;
 pub use mapped::Mapped;
 use std::{
     fs::File,
@@ -15,13 +18,13 @@ use std::{
 };
 
 // Android imports have no extension. Match both container and naked codestream.
-fn open(path: &Path) -> Result<Option<JxlDecoder<BufReader<File>>>, String> {
+fn open(path: &Path) -> Result<Option<Frame>, String> {
     let mut input = BufReader::new(File::open(path).map_err(|e| e.to_string())?);
     let start = input.fill_buf().map_err(|e| e.to_string())?;
     if !start.starts_with(b"\xff\x0a") && !start.starts_with(b"\0\0\0\x0cJXL \r\n\x87\n") {
         return Ok(None);
     }
-    JxlDecoder::new(input)
+    Frame::new(input)
         .map(Some)
         .map_err(|e| format!("JPEG XL のヘッダーを読み取れません。{e}"))
 }
@@ -53,6 +56,7 @@ fn decode_with_budget(path: &Path, available: u64) -> Result<Option<Pixels>, Str
         return Ok(None);
     };
     let (w, h) = decoder.dimensions();
+    decoder.workers = workers::Workers::for_image(w, h, available);
     let needed = decode_bytes(w, h, decoder.color_type());
     if needed > available {
         return Mapped::decode(decoder, available)
