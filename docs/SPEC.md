@@ -139,6 +139,7 @@
 ## 5. 検証
 
 ### 5.1 実装済み機能の確認手順
+- Linux・Windows・macOS は本体と同じ起動処理を使うテスト用実行ファイルで WebView を開く。「開く」が操作可能になってから押し、ローカルファイルと閉じるボタンが表示され、閉じると起動画面に戻ることを確認する。Web 版と Android の画面側は Chrome で JavaScript の読み込みを意図的に遅らせても同じ操作ができることを確認する。
 - JPEG XL は静止画を対象とする。デスクトップと Android では jxl-rs で読み、デスクトップ版は JFLib で保存する。Web・iOS の読み書きと Android の保存は `packages/jxl` のワーカーで行う。全体展開の前に画素数とメモリを確認する。Android の JXL 受け取りも `HIMOTOKU_TEST_JP2=1` で検証する。
 - JPEG 2000 は `packages/jp2` の OpenJPEG を共用する。デスクトップ版と Android 版は表示範囲を指定して縮小段階ごとに読み、画像全体のハッシュ計算と並行して届いたタイルから表示する。デスクトップ版の保存はタイル単位。可逆は書き出し時の RGBA 各 8 ビットを対象とする。変更時は同ディレクトリの手順で WebAssembly を再生成する。Android の JP2 受け取りは `HIMOTOKU_TEST_JP2=1`、デスクトップの各形式は `python3 tests/desktop_cli.py 実行ファイル` で検証する。BigTIFF はデスクトップで帯ごとに出力する。
 - UI・共通処理は `bun test`、`bun run test:components` と `bun run test:browser`（PWA ビルドと通常の Chrome での操作確認）、Rust は `cargo test --locked --lib --manifest-path src-tauri/Cargo.toml`、Android の設定生成は `python3 tests/android_manifest.py` で確認する。

@@ -1,3 +1,4 @@
+import { testStartup } from "./browser/startup.mjs"
 import { testLauncher } from './launcher-browser.mjs'
 import { testUpdates } from './updates-browser.mjs'
 import { testAlignment } from './align-browser.mjs'
@@ -27,6 +28,7 @@ async function run() {
   const browser = process.env.HIMOTOKU_CDP_URL
     ? await chromium.connectOverCDP(process.env.HIMOTOKU_CDP_URL)
     : await chromium.launch({channel:'chrome', headless:false, args:['--password-store=basic']})
+  await testStartup(browser,origin)
   await testUpdates(browser,origin)
   const context = browser.contexts()[0] ?? await browser.newContext()
   await testLauncher(context,origin)

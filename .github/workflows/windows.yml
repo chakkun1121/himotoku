@@ -45,6 +45,8 @@ jobs:
           node scripts/version.mjs $channel $env:VERSION
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           ./scripts/windows.ps1 -Arch ${{ matrix.arch }}
+      - name: Open and close the viewer menu in WebView2
+        run: node scripts/check-desktop.mjs
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ contains(inputs.version, '-beta.') && 'beta-' || '' }}windows-${{ matrix.arch }}

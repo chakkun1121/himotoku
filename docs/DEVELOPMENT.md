@@ -39,6 +39,7 @@ Web 版だけを確認する場合は `bun run dev` で起動します。
 - `bun run components` で部品見本を開きます。Vite でアプリと同じ TypeScript と CSS を直接読み込みます。縦横比、スライダー、数値欄、URL 欄、ボタンを個別に選び、夜間配色でも確認できます。`tests/components/gallery.ts` の `stories` に表示用 HTML と必要な初期化関数を追加できます。
 - `bun run test:components` で部品単位の Chrome 操作テストを実行します。縦横比のダイアログはスマホ縦・横と PC の画面サイズで確認します。
 - `bun run test:browser` で PWA をビルドし、一時的なローカルサーバーと画面付きの Google Chrome で操作を確認します。Node.js 22 以降と Chrome が必要です。起動済みのテスト用 Chrome に接続する場合は、環境変数 `HIMOTOKU_CDP_URL` に接続先を指定します。
+- デスクトップ版の起動確認は `bun run build` の後に `node scripts/check-desktop.mjs --debug` を実行します。Linux は `xvfb` と `xauth` が必要です。通常版とベータ版の CI ではビルド済みの画面を使い、リリース設定で同じ検査を行います。配布アプリに自動操作は入りません。
 - `cargo test --release --locked --lib --manifest-path src-tauri/Cargo.toml` で Rust の画像処理やメモリ管理を確認します。
 - `python3 tests/android_manifest.py` で Android の設定生成を確認します。
 - Android 17 の操作試験は Linux/KVM 上で実行します。Android SDK にエミュレーターと `system-images;android-37.0;google_apis;x86_64` を用意し、`bash tests/android-vm.sh path/to/test.apk` に x86_64 用 APK を渡します。操作試験の対象は [設計仕様の第5節](SPEC.md) を参照してください。

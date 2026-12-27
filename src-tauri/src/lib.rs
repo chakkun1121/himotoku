@@ -62,10 +62,13 @@ pub fn run() {
     if cli::handled() {
         return;
     }
+    run_with(tauri::Builder::default());
+}
+
+pub fn run_with(app: tauri::Builder<tauri::Wry>) {
     let context = tauri::generate_context!();
     #[cfg(target_os = "linux")]
     renderer::prepare(&context.config().identifier);
-    let app = tauri::Builder::default();
     #[cfg(target_os = "macos")]
     let app = app.manage(std::sync::Mutex::new(LinkLaunch::default()));
     #[cfg(any(desktop, target_os = "android"))]

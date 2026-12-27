@@ -89,7 +89,7 @@ jobs:
         if: startsWith(matrix.platform, 'linux-')
         run: |
           sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 update
-          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev build-essential pkg-config file libfuse2t64 patchelf xdg-utils
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev build-essential pkg-config file libfuse2t64 patchelf xdg-utils xvfb xauth
       - name: Test and package Linux
         if: startsWith(matrix.platform, 'linux-')
         env:
@@ -99,6 +99,7 @@ jobs:
         run: |
           cargo test --release --locked --lib --manifest-path src-tauri/Cargo.toml
           bun run build:linux
+          node scripts/check-desktop.mjs
           mkdir -p artifacts
           version=$(node -p 'require("./package.json").version')
           cp "src-tauri/target/release/bundle/deb/himotoku_${version}_${arch}.deb" artifacts/
@@ -113,6 +114,7 @@ jobs:
         if: matrix.platform == 'macos-universal'
         run: |
           bun run build:macos
+          node scripts/check-desktop.mjs
       - name: Build Android ARM64 with the runner's SDK and NDK
         if: matrix.platform == 'android'
         run: |
