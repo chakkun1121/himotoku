@@ -1,3 +1,4 @@
+import {loadPreferences} from '../packages/ui/preferences'
 import { setupUpdates, needsUpdateCheck, showAptNotice } from "./updates"
 import { getBundleType } from "@tauri-apps/api/app"
 import build from '../public/version.json'
@@ -37,11 +38,18 @@ if(target==='android'){
     underPressure=freeMib<384
   }
 }
-const backend = target === 'desktop' ? new TauriDesktopAdapter() : new FileAdapter(target)
-mount(document.querySelector('main')!, backend, name => {
-  document.title = name + (build.channel==='beta' ? ' — himotoku-beta' : ' — himotoku')
-  if (target === 'desktop') void getCurrentWindow().setTitle(document.title).catch(console.error)
-})
+async function startViewer(){
+  if(target==='desktop'){
+    await loadPreferences(build.channel,(values,migrate)=>invoke('preferences',{values,migrate}))
+      .catch(error=>console.error('設定を読み込めませんでした',error))
+  }
+  const backend = target === 'desktop' ? new TauriDesktopAdapter() : new FileAdapter(target)
+  mount(document.querySelector('main')!, backend, name => {
+    document.title = name + (build.channel==='beta' ? ' — himotoku-beta' : ' — himotoku')
+    if (target === 'desktop') void getCurrentWindow().setTitle(document.title).catch(console.error)
+  })
+  await startUpdates()
+}
 async function startUpdates() {
   const ios = location.protocol === 'himotoku:' && location.hostname === 'localhost'
   if((target === 'web' && !ios) || build.channel === 'dev') return
@@ -53,9 +61,13 @@ async function startUpdates() {
     const port = (window as Window & {imagePicker?:MessagePort}).imagePicker
     if(!port) throw Error()
     port.postMessage('release:'+tag)
-  })
+  },suffix?.endsWith('-setup.exe') ? {
+    automatic:await invoke<boolean>('background_updates',{enabled:null}).catch(()=>false),
+    configure:enabled=>invoke<boolean>('background_updates',{enabled}),
+    restart:()=>invoke<void>('restart_updated')
+  } : undefined)
 }
-void startUpdates().catch(console.error)
+void startViewer().catch(console.error)
 if(target === 'desktop' && import.meta.env.HIMOTOKU_LINUX) {
   void import('./linux-renderer').then(({setupRenderer})=>
     setupRenderer(enabled=>invoke<boolean>('software_rendering',{enabled}))

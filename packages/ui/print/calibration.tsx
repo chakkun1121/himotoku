@@ -1,3 +1,4 @@
+import {preferences} from '../preferences'
 import {useState} from 'react'
 import LengthInput from './site/_components/LengthInput'
 import { fitsGrid } from './grid'
@@ -7,13 +8,13 @@ const key='himotoku.print.correction'
 export function validPercent(n:number){return n>=50&&n<=200}
 export function savedCorrection(){
   try{
-    const n=Number(localStorage.getItem(key))
+    const n=Number(preferences.getItem(key))
     if(validPercent(n))return n
   }catch{}
   return 100
 }
 export function rememberCorrection(n:number){
-  try{localStorage.setItem(key,String(n))}catch{}
+  try{preferences.setItem(key,String(n))}catch{}
 }
 
 type Props={width:number,height:number,current:number,fit:boolean,

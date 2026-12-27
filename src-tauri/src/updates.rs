@@ -1,6 +1,6 @@
-use std::env::{consts, current_exe};
+use std::env::consts;
 
-fn suffix(os: &str, arch: &str, beta: bool, exe: &str) -> Option<String> {
+fn suffix(os: &str, arch: &str, beta: bool, installed: bool) -> Option<String> {
     let (win, linux) = match arch {
         "aarch64" => ("arm64", "arm64"),
         "x86_64" => ("x64", "amd64"),
@@ -10,12 +10,10 @@ fn suffix(os: &str, arch: &str, beta: bool, exe: &str) -> Option<String> {
         "macos" => "macos-universal.zip".into(),
         "linux" => format!("{}{linux}.AppImage", if beta { "linux-" } else { "" }),
         "windows" => {
-            // The installed executable omits the architecture from its name.
-            let portable = format!("windows-{win}.exe");
-            if exe.ends_with(&format!("-{portable}")) {
-                portable
-            } else {
+            if installed {
                 format!("windows-{win}-setup.exe")
+            } else {
+                format!("windows-{win}.exe")
             }
         }
         _ => return None,
@@ -24,12 +22,12 @@ fn suffix(os: &str, arch: &str, beta: bool, exe: &str) -> Option<String> {
 
 #[tauri::command]
 pub(crate) fn update_suffix() -> Result<String, String> {
-    let path = current_exe().unwrap_or_default();
+    use tauri::utils::{config::BundleType, platform::bundle_type};
     suffix(
         consts::OS,
         consts::ARCH,
         env!("CARGO_PKG_VERSION").contains("-beta."),
-        path.file_name().and_then(|s| s.to_str()).unwrap_or(""),
+        matches!(bundle_type(), Some(BundleType::Nsis)),
     )
     .ok_or_else(|| "未対応の端末です".into())
 }
@@ -56,11 +54,29 @@ fn download_url(tag: &str, beta: bool, file: &str) -> Result<String, String> {
 }
 
 #[tauri::command]
-pub(crate) fn open_release(tag: String) -> Result<(), String> {
+pub(crate) async fn open_release(app: tauri::AppHandle, tag: String) -> Result<(), String> {
     let beta = env!("CARGO_PKG_VERSION").contains("-beta.");
-    let url = download_url(&tag, beta, &update_suffix()?)?;
+    let file = update_suffix()?;
+    let url = download_url(&tag, beta, &file)?;
+    #[cfg(windows)]
+    if file.ends_with("-setup.exe") {
+        use tauri::Manager;
+        let cache = app.path().app_cache_dir().map_err(|e| e.to_string())?;
+        return tauri::async_runtime::spawn_blocking(move || windows::stage(&tag, &url, &cache))
+            .await
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(not(windows))]
+    let _ = app;
     super::links::open_external(&url)
 }
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(any(windows, test))]
+mod installer;
+#[cfg(windows)]
+mod launch;
+#[cfg(windows)]
+pub(crate) mod windows;

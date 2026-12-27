@@ -1,3 +1,5 @@
+!include "${TAURIDIR}\windows\rail.nsh"
+!include "${TAURIDIR}\windows\updates.nsh"
 !define HIMO_CLASSES "Software\Classes"
 !macro HimoKeys
   !define HIMO_CAP "Software\chakkun1121\${PRODUCTNAME}\Capabilities"
@@ -47,6 +49,13 @@
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
+  ${GetOptions} $InstallerArgs "/NoAutoUpdate" $0
+  ${IfNot} ${Errors}
+    CreateDirectory "$PROFILE\.config\${BUNDLEID}"
+    FileOpen $0 "$PROFILE\.config\${BUNDLEID}\manual-updates" w
+    FileClose $0
+  ${EndIf}
+  ClearErrors
   !insertmacro HimoKeys
   WriteRegStr HKCU "${HIMO_CLASSES}\${PRODUCTNAME}.Image" "" "${PRODUCTNAME} Image"
   WriteRegStr HKCU "${HIMO_CLASSES}\${PRODUCTNAME}.Image\DefaultIcon" "" '"$INSTDIR\${MAINBINARYNAME}.exe",0'

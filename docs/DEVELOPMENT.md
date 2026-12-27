@@ -78,6 +78,8 @@ himotoku /home/ubuntu/Pictures/scroll.jpg
 
 [正式版を出す前の Windows VM テスト](WINDOWS-TEST.md)
 
+日本語のセットアップ画面は `src-tauri/windows` の NSIS フックで調整します。側面・ヘッダー・更新設定のビットマップは `node scripts/installer-art.mjs` で既存の SVG と毛筆フォントから再生成できます。Windows の配布ジョブで無人インストール、自動更新の無効化、終了時と同じ引数での上書き、アンインストールをテストします。
+
 Windows 上でのビルドには Visual Studio の C++ デスクトップ開発環境、WebView2、Rust MSVC と Bun を使います。`bun install --frozen-lockfile`、`bun run build:windows` の順に実行すると `src-tauri/target/release/bundle/nsis/` にインストーラーができます。
 
 ### macOS

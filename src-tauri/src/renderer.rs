@@ -1,4 +1,4 @@
-use std::{env, fs, io, path::PathBuf};
+use std::{env, io, path::PathBuf};
 
 const FLAGS: [&str; 3] = [
     "WEBKIT_DISABLE_DMABUF_RENDERER",
@@ -7,30 +7,8 @@ const FLAGS: [&str; 3] = [
 ];
 
 // WebKit reads these flags before Tauri's path resolver becomes available.
-fn preference(identifier: &str) -> io::Result<PathBuf> {
-    let base = env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .filter(|p| p.is_absolute())
-        .or_else(|| env::home_dir().map(|p| p.join(".config")))
-        .ok_or_else(|| io::Error::other("設定フォルダーがありません"))?;
-    Ok(base.join(identifier).join("software-rendering"))
-}
-
-fn setting(path: PathBuf, enabled: Option<bool>) -> io::Result<bool> {
-    match enabled {
-        Some(true) => {
-            fs::create_dir_all(path.parent().unwrap())?;
-            if !path.is_file() {
-                fs::File::create_new(&path)?;
-            }
-        }
-        Some(false) => match fs::remove_file(&path) {
-            Err(err) if err.kind() != io::ErrorKind::NotFound => return Err(err),
-            _ => {}
-        },
-        None => {}
-    }
-    Ok(path.is_file())
+fn setting(dir: PathBuf, enabled: Option<bool>) -> io::Result<bool> {
+    crate::startup::preferences::flag(&dir, "software-rendering", enabled)
 }
 
 #[tauri::command]
@@ -39,7 +17,7 @@ pub fn software_rendering(app: tauri::AppHandle, enabled: Option<bool>) -> Resul
 }
 
 pub fn configure(identifier: &str, enabled: Option<bool>) -> io::Result<bool> {
-    setting(preference(identifier)?, enabled)
+    setting(crate::startup::preferences::directory(identifier)?, enabled)
 }
 
 fn flags(software: bool, tight: bool) -> &'static [&'static str] {

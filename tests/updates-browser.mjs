@@ -1,3 +1,5 @@
+import {testPreferences} from "./preferences-browser.mjs"
+import {testWindowsUpdate} from "./windows-update-browser.mjs"
 import assert from 'node:assert/strict'
 import {build} from 'vite'
 
@@ -66,5 +68,7 @@ export async function testUpdates(browser,origin) {
     assert(!await setting.isChecked())
     assert.match(await page.locator('section').last().textContent(),/保存できません/)
     console.log('OK  Linux の軽量描画の初期状態・解除・保存失敗時の復元')
+    await testWindowsUpdate(page,origin,output[0].code)
+    await testPreferences(page,origin)
   } finally {await page.close()}
 }

@@ -1,4 +1,6 @@
 use super::*;
+#[cfg(desktop)]
+pub(crate) mod preferences;
 pub(super) fn configure(app: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
     let app = app
         .manage(raster::Cache::default())
@@ -51,8 +53,13 @@ pub(super) fn configure(app: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri
             gallery::info::remember_source,
             gallery::info::forget_source,
             links::launch_url,
+            preferences::preferences,
             updates::update_suffix,
             updates::open_release,
+            #[cfg(windows)]
+            updates::windows::background_updates,
+            #[cfg(windows)]
+            updates::windows::restart_updated,
             links::open_help,
             download::begin_download,
             download::write_chunk,

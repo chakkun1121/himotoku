@@ -39,12 +39,16 @@ function ReadPngDefault {
 }
 $before = ReadUserPath
 $png = ReadPngDefault
-$result = Start-Process -FilePath $exe.FullName -ArgumentList '/S' -Wait -PassThru
+$result = Start-Process -FilePath $exe.FullName -ArgumentList '/S','/NoAutoUpdate' -Wait -PassThru
 if ($result.ExitCode -ne 0) { throw "NSIS failed: $($result.ExitCode)" }
 $app = Join-Path $env:LOCALAPPDATA "$product/$product.exe"
 if ((Get-Item $app).VersionInfo.ProductVersion -notin @($version, "$version.0")) {
   throw "Unexpected installed version: $((Get-Item $app).VersionInfo.ProductVersion)"
 }
+$manual = Join-Path $HOME ".config/$($config.identifier)/manual-updates"
+if (!(Test-Path $manual)) { throw 'Installer ignored /NoAutoUpdate' }
+$result = Start-Process -FilePath $exe.FullName -ArgumentList '/S','/UPDATE','/HIMO' -Wait -PassThru
+if ($result.ExitCode -ne 0 -or !(Test-Path $manual)) { throw 'Background update failed or reset preferences' }
 node scripts/windows-arch.mjs $binary $Arch $app
 ./scripts/windows-shell.ps1 -Product $product
 if ([string](ReadPngDefault) -ne [string]$png) { throw 'PNG default changed' }

@@ -1,3 +1,4 @@
+import {preferences} from '../preferences'
 import { type OpenedImage } from '../../core'
 import { iiifCredit } from '../../core/iiif'
 import { type ViewerSession } from './session'
@@ -37,10 +38,10 @@ export function imageError(reason: unknown, fallback: string) {
 export function bindStatus(state: ViewerSession) {
   for (const label of state.root.querySelectorAll('.build-label'))
     label.textContent = import.meta.env.HIMOTOKU_VERSION
-  state.showProgress.checked = localStorage.getItem('himotoku:progress') !== '0'
+  state.showProgress.checked = preferences.getItem('himotoku:progress') !== '0'
   state.showProgress.onchange = () => {
-    localStorage.setItem('himotoku:progress', state.showProgress.checked ? '1' : '0')
+    preferences.setItem('himotoku:progress', state.showProgress.checked ? '1' : '0')
     syncStatus(state)
   }
-  state.threshold.value = localStorage.getItem('himotoku:threshold') || '8'
+  state.threshold.value = preferences.getItem('himotoku:threshold') || '8'
 }

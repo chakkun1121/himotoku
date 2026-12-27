@@ -1,3 +1,4 @@
+import {preferences} from '../preferences'
 import { stop } from './zoom'
 import { closeOptions } from './settings'
 import { draw } from './drawing'
@@ -26,8 +27,14 @@ export function zoom(state: ViewerSession, factor: number) {
 }
 
 export function bindCommands(state: ViewerSession) {
+  if(preferences.desktop && preferences.getItem('night')==='1'){
+    state.root.classList.add('night')
+    state.toolbar.theme(true)
+  }
   state.get('.theme').onclick = () => {
-    state.toolbar.theme(state.root.classList.toggle('night'))
+    const night=state.root.classList.toggle('night')
+    state.toolbar.theme(night)
+    if(preferences.desktop)preferences.setItem('night',night?'1':'0')
   }
   state.get('.help').onclick = openHelp.bind(null, state)
   state.root.ondragover = (e) => e.preventDefault()

@@ -1,3 +1,4 @@
+import {preferences} from './preferences'
 import type { Viewport } from '../core'
 import type { TilePainter } from './tiles'
 
@@ -12,10 +13,10 @@ export function navigationControls(root:HTMLElement, redraw:()=>void, resize:()=
   for (const el of [map,bar]) {
     const option = find('show-'+el.className) as HTMLInputElement
     const key='himotoku:'+el.className
-    option.checked=localStorage.getItem(key)==='1'
+    option.checked=preferences.getItem(key)==='1'
     el.hidden=!option.checked
     option.onchange=()=>{
-      localStorage.setItem(key,option.checked?'1':'0')
+      preferences.setItem(key,option.checked?'1':'0')
       el.hidden=!option.checked
       if(map.hidden) painter.clear()
       resize()

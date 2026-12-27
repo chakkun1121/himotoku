@@ -1,3 +1,4 @@
+import {preferences} from '../preferences'
 import { clearTiles } from '../preview-cache'
 import { setPreferredApp, prefersApp } from '../app-dialog'
 import { stop, reset } from './zoom'
@@ -14,7 +15,7 @@ export function settingsPage(state: ViewerSession, show: boolean) {
   state.backend.settingsPage?.(show)
   if (show) {
     if (state.preferApp && state.editionLink) state.preferApp.checked = prefersApp(state.editionLink)
-    state.threshold.value = localStorage.getItem('himotoku:threshold') || '8'
+    state.threshold.value = preferences.getItem('himotoku:threshold') || '8'
     state.get('.settings-body').scrollLeft = 0
     state.back.focus({ preventScroll: true })
   } else state.settings.focus({ preventScroll: true })
@@ -71,7 +72,7 @@ export function bindSettings(state: ViewerSession) {
       !state.editor.image.layers &&
       !state.editor.image.remote &&
       state.view.isScroll !== state.view.aspect >= value
-    localStorage.setItem('himotoku:threshold', String(value))
+    preferences.setItem('himotoku:threshold', String(value))
     state.message.textContent = ''
     if (changeMode) reset(state)
     closeOptions(state)

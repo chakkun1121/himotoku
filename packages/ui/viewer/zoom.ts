@@ -1,3 +1,4 @@
+import {preferences} from '../preferences'
 import { Viewport } from '../../core'
 import { drawMotion } from './motion'
 import { draw, resize } from './drawing'
@@ -59,7 +60,7 @@ export function reset(state: ViewerSession, initialProgress = 0) {
       state.root.clientWidth,
       state.root.clientHeight,
       state.editor.edit.w / state.editor.edit.h,
-      picture.layers || picture.remote ? 0 : Number(localStorage.getItem('himotoku:threshold')) || 8
+      picture.layers || picture.remote ? 0 : Number(preferences.getItem('himotoku:threshold')) || 8
     )
   if (initialProgress) state.view.move(initialProgress * state.view.range)
   const count = state.current.gallery?.names.length ?? 0
