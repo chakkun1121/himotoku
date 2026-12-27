@@ -78,7 +78,7 @@ himotoku /home/ubuntu/Pictures/scroll.jpg
 
 [正式版を出す前の Windows VM テスト](WINDOWS-TEST.md)
 
-日本語のセットアップ画面は `src-tauri/windows` の NSIS フックで調整します。側面・ヘッダー・更新設定のビットマップは `node scripts/installer-art.mjs` で既存の SVG と毛筆フォントから再生成できます。Windows の配布ジョブで無人インストール、自動更新の無効化、終了時と同じ引数での上書き、アンインストールをテストします。
+日本語のセットアップ画面は `src-tauri/windows` の NSIS フックで調整します。側面・ヘッダー・更新設定のビットマップは `node scripts/installer-art.mjs` で既存の SVG と毛筆フォントから再生成できます。Windows の配布ジョブで無人インストール、自動取得の無効化、サイレントでの上書き、アンインストールをテストします。
 
 Windows 上でのビルドには Visual Studio の C++ デスクトップ開発環境、WebView2、Rust MSVC と Bun を使います。`bun install --frozen-lockfile`、`bun run build:windows` の順に実行すると `src-tauri/target/release/bundle/nsis/` にインストーラーができます。
 
@@ -164,3 +164,7 @@ gh workflow run winget-test.yml --repo chakkun1121/himotoku --ref dev -f submit_
 「紐解く絵巻物」の `src/pages/split` から印刷設定、ワークシート設定、用紙選択、寸法入力と依存する設定を取り込みます。初回の取り込み元は `chakkun1121/emakimono` の `0f56f4c0` です。更新時はリポジトリのルートで `node scripts/sync-print.mjs ../emakimono` を実行し、`packages/ui/print/site` の差分を確認します。通常のビルドは隣のリポジトリを必要としません。
 
 印刷画面の外枠と PDF 処理は `packages/ui/print`、分割計算は `packages/core/printing.ts` にあります。印刷ボタンを押したときに React と設定画面を読み込みます。表示の確認には `bun run test:browser`、CLI の確認には `python3 tests/desktop_cli.py src-tauri/target/debug/himotoku` を使います。
+
+### リリースノート
+
+コミット本文に「変更点: Windows で更新の準備ができたら、左上から再起動できるようになりました。」のように、対象と利用者への影響を一行ずつ書きます。`scripts/release-notes.mjs` は公開済みの版を基準にこの行を抽出し、記載がないコミットは件名を使います。正式版の初回掲載時に過去の説明を訂正する場合は `scripts/release-corrections.json` にコミット ID と修正後の文を記載します。

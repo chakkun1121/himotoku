@@ -1,9 +1,7 @@
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use std::{
-    io::{Read, Write},
-    time::Duration,
-};
+use std::io::{Read, Write};
+use std::time::Duration;
 use ureq::Agent;
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -12,7 +10,8 @@ pub(super) fn fetch(
     url: &str,
     current: &str,
     output: &mut impl Write,
-) -> Result<(u64, String)> {
+    cached: Option<&std::fs::File>,
+) -> Result<(u64, String, bool)> {
     let agent: Agent = Agent::config_builder()
         .https_only(true)
         .timeout_global(Some(Duration::from_secs(180)))
@@ -29,9 +28,12 @@ pub(super) fn fetch(
         .read_to_vec()?;
     let release: Value = serde_json::from_slice(&raw)?;
     let (size, digest) = expected(&release, tag, url, current)?;
+    if cached.is_some_and(|file| verify(file, &mut std::io::sink(), size, digest).is_ok()) {
+        return Ok((size, digest.to_owned(), true));
+    }
     let mut response = agent.get(url).call()?;
     verify(response.body_mut().as_reader(), output, size, digest)?;
-    Ok((size, digest.to_owned()))
+    Ok((size, digest.to_owned(), false))
 }
 
 pub(super) fn expected<'a>(

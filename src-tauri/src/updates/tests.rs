@@ -62,5 +62,12 @@ fn verify_before_launch() {
 fn live_setup() {
     let tag = "v1.2.0-beta.7";
     let url = download_url(tag, true, "windows-x64-setup.exe").unwrap();
-    installer::fetch(tag, &url, "1.2.0-beta.6", &mut std::io::sink()).unwrap();
+    let mut cache = tempfile::NamedTempFile::new().unwrap();
+    let (_, _, reused) = installer::fetch(tag, &url, "1.2.0-beta.6", &mut cache, None).unwrap();
+    assert!(!reused);
+    let pinned = cache.reopen().unwrap();
+    let mut output = Vec::new();
+    let (_, _, reused) =
+        installer::fetch(tag, &url, "1.2.0-beta.6", &mut output, Some(&pinned)).unwrap();
+    assert!(reused && output.is_empty());
 }

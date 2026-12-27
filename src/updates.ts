@@ -31,7 +31,7 @@ export function setupUpdates(build:Build, open:(tag:string,url:string)=>Promise<
   function show(tag?:string) {
     status.textContent = tag ? '' : '新しい版はありません'
     cover.querySelector('a')?.remove()
-    if(!tag) return
+    if(!tag) return installer?.clear()
     const links:HTMLAnchorElement[]=[]
     for(const parent of [cover,status]){
       const link = document.createElement('a')
@@ -44,11 +44,12 @@ export function setupUpdates(build:Build, open:(tag:string,url:string)=>Promise<
       links.push(link)
       parent.append(link)
     }
-    installer?.offer(links,()=>open(tag,updateURL(build,tag)))
+    installer?.offer(tag,links,()=>open(tag,updateURL(build,tag)))
   }
-  async function refresh() {
+  async function refresh(manual=false) {
     check.disabled = true
-    status.textContent = '確認中…'
+    installer?.checking(true)
+    if(!status.querySelector('a'))status.textContent = '確認中…'
     const controller = new AbortController()
     const timer = setTimeout(()=>controller.abort(),8000)
     try {
@@ -59,16 +60,25 @@ export function setupUpdates(build:Build, open:(tag:string,url:string)=>Promise<
       const data = await response.json()
       const releases = Array.isArray(data)?data:[data]
       const tag = newerRelease(build,releases)
-      show(tag)
+      if(!installer || auto.checked || manual)show(tag)
+      else if(!status.querySelector('a'))status.textContent=''
       localStorage.setItem(version,JSON.stringify({at:Date.now(),tag}))
     } catch {
-      status.textContent = '更新を確認できませんでした'
+      if(!status.querySelector('a'))status.textContent = '更新を確認できませんでした'
     } finally {
       clearTimeout(timer)
+      installer?.checking(false)
       check.disabled = installer?.locked() ?? false
     }
   }
-  check.onclick = refresh
+  check.onclick = ()=>refresh(true)
+  if(installer){
+    auto.parentNode!.lastChild!.textContent='起動時と一時間ごとに確認'
+    const poll=()=>{if(auto.checked && !check.disabled)void refresh()}
+    window.setInterval(poll,3600000)
+    auto.addEventListener('change',poll)
+    return poll()
+  }
   if(!auto.checked) return
   try {
     const cached = JSON.parse(localStorage.getItem(version) || 'null')

@@ -93,8 +93,5 @@ pub fn run() {
         }
     });
     #[cfg(not(target_os = "macos"))]
-    app.run(|_, _event| {
-        #[cfg(windows)]
-        updates::windows::on_exit(_event);
-    });
+    app.run(|_, _| {});
 }

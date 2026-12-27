@@ -1,0 +1,28 @@
+.himotoku .update-notice {
+  position: fixed;
+  z-index: 6;
+  top: calc(12px + var(--safe-top, 0px));
+  left: calc(12px + var(--safe-left, 0px));
+  writing-mode: vertical-rl;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-height: calc(100dvh - 48px);
+  max-width: calc(100vw - 80px);
+  overflow: auto;
+  padding: 14px 10px;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  box-shadow: 0 3px 14px #0002;
+}
+.himotoku .update-notice button {
+  height: max-content;
+  padding: .6em 0;
+  border: 1px solid var(--edge);
+}
+.himotoku .update-notice button:first-of-type {
+  background: var(--red);
+  color: var(--paper);
+}
+.himotoku:has([role=alert]:not(:empty)) .update-notice { display: none }

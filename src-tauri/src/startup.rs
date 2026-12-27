@@ -59,6 +59,8 @@ pub(super) fn configure(app: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri
             #[cfg(windows)]
             updates::windows::background_updates,
             #[cfg(windows)]
+            updates::windows::unrestricted_network,
+            #[cfg(windows)]
             updates::windows::restart_updated,
             links::open_help,
             download::begin_download,

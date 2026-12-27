@@ -32,8 +32,8 @@ LangString HimoTitle 1041 "更新の設定"
 LangString HimoTitle 1033 "Updates"
 LangString HimoAuto 1041 "バックグラウンドで更新を準備する"
 LangString HimoAuto 1033 "Prepare updates in the background"
-LangString HimoInfo 1041 "新版を自動で取得し、アプリの終了時に適用します。$\r$\n$\r$\nアプリの設定からいつでも変更できます。"
-LangString HimoInfo 1033 "Download new versions automatically and install them when you close the app.$\r$\n$\r$\nYou can change this in Settings."
+LangString HimoInfo 1041 "通信制限のない回線で新版を自動取得し、適用前に確認します。$\r$\n$\r$\nアプリの設定からいつでも変更できます。"
+LangString HimoInfo 1033 "Download updates on unrestricted networks and ask before installing.$\r$\n$\r$\nYou can change this in Settings."
 
 Function HimoUpdates
   ${If} $PassiveMode = 1

@@ -4,12 +4,8 @@ use windows_sys::Win32::{
     UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL},
 };
 
-pub(super) fn run(setup: &Path, restart: bool) -> Result<(), String> {
-    let args = if restart {
-        "/S /UPDATE /HIMO /R"
-    } else {
-        "/S /UPDATE /HIMO"
-    };
+pub(super) fn run(setup: &Path) -> Result<(), String> {
+    let args = "/S /UPDATE /HIMO /R";
     // NSIS expects /D last, without quotes even for a directory with spaces.
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let dir = exe.parent().ok_or("インストール先が見つかりません")?;

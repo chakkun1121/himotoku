@@ -43,6 +43,7 @@ jobs:
             cp "$dir/linux/himotoku_${version}_amd64.deb" "$dir/android/himotoku-arm64-debug.apk" "$dir/out/"
             jq -r '.files | to_entries[] | select(.key | endswith(".deb") or endswith(".apk")) | .value + "  " + .key' <<<"$row" | (cd "$dir/out" && sha256sum -c -)
             scripts/sign-apt.sh "$dir/out"
+            node scripts/release-notes.mjs "$tag" "$sha" > "$dir/out/notes.md"
             (
               cd "$dir/out"
               sha256sum *.deb *.apk InRelease Packages Packages.gz Release > SHA256SUMS
@@ -52,7 +53,7 @@ jobs:
                 flags+=(--latest=false)
               fi
               gh release create "$tag" -R "$GITHUB_REPOSITORY" --verify-tag --title "$tag" "${flags[@]}" \
-                --notes "Linux amd64・Android ARM64 動作確認用 APK。ビルド元 $sha" \
+                --notes "$(cat notes.md)"$'\n\n'"Linux amd64・Android ARM64 動作確認用 APK。" \
                 *.deb *.apk InRelease Packages Packages.gz Release SHA256SUMS
             )
           done < <(jq -c '.[]' .github/recover.json)

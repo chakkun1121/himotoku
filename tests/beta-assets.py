@@ -10,6 +10,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assets = root / "remote"
     packages = root / "packages"
     packages.mkdir()
+    (packages / "notes.md").write_text("## 変更点\n\n- 更新通知を改善")
     tag = "v0.7.0-beta.11"
     prefix = "himotoku-beta-" + tag + "-"
     env = dict(os.environ, PATH=tmp+os.pathsep+os.environ["PATH"], GITHUB_REF="refs/heads/dev",
@@ -32,6 +33,7 @@ if args[0]=='api':
 elif args[0]=='release':
     if args[1]=='create':
         assert '--prerelease' in args and '--latest=false' in args
+        assert '更新通知を改善' in args[args.index('--notes')+1]
         files.mkdir()
     # Do not stat option values such as a multi-line release description.
     remaining = iter(args[3:])

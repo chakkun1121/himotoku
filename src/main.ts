@@ -1,3 +1,4 @@
+import "./update-notice.css"
 import {loadPreferences} from '../packages/ui/preferences'
 import { setupUpdates, needsUpdateCheck, showAptNotice } from "./updates"
 import { getBundleType } from "@tauri-apps/api/app"
@@ -62,6 +63,7 @@ async function startUpdates() {
     if(!port) throw Error()
     port.postMessage('release:'+tag)
   },suffix?.endsWith('-setup.exe') ? {
+    unrestricted:()=>invoke<boolean>('unrestricted_network'),
     automatic:await invoke<boolean>('background_updates',{enabled:null}).catch(()=>false),
     configure:enabled=>invoke<boolean>('background_updates',{enabled}),
     restart:()=>invoke<void>('restart_updated')
