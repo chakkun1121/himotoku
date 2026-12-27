@@ -38,7 +38,21 @@ test('順次公開中は端末用の配布物がそろった版を案内する',
   expect(newerRelease({...beta,platform:'windows'},list)).toBeUndefined()
 })
 
-import {updateURL} from '../src/releases'
+import {publishedReleases, updateURL} from '../src/releases'
+
+test('配布ページとアプリでベータの桁数や取得順に依存せず、公開済みの Windows 版を選ぶ',()=>{
+  const suffix='windows-x64-setup.exe'
+  const entries=['v1.2.0-beta.9','v1.1.0-beta.99','v1.3.0-beta.1','v1.2.0-beta.16'].map(tag=>({
+    ...release(tag),assets:[{name:'himotoku-beta-'+tag+'-'+suffix,state:tag==='v1.3.0-beta.1'?'new':'uploaded'}]
+  }))
+  const list=[...entries,{...release('v2.0.0-beta.1'),draft:true},release('v1.9.0')]
+  expect(publishedReleases(list,true).map(r=>r.tag)).toEqual([
+    'v1.3.0-beta.1','v1.2.0-beta.16','v1.2.0-beta.9','v1.1.0-beta.99'
+  ])
+  const build={channel:'beta',version:'1.2.0-beta.9',platform:'desktop',suffix}
+  expect(newerRelease(build,list)).toBe('v1.2.0-beta.16')
+  expect(newerRelease({...build,version:'1.2.0-beta.16'},list)).toBeUndefined()
+})
 
 test('更新ファイルは OS、CPU、配布種別が一致し、公開済みの場合だけ案内する',()=>{
   const normal='v1.2.0', next='v1.2.0-beta.4'

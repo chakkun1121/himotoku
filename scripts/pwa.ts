@@ -30,7 +30,8 @@ if(beta){
   if (!font || !noto) throw Error('フォントが見つかりません')
   await Bun.write('dist/guide.css', (await Bun.file('pwa/guide.css').text()).replace('__FONT__', font).replace('__NOTO__', noto)
     .replace('__MARK__', Buffer.from(await Bun.file('assets/fonts/vertical-mark.woff').arrayBuffer()).toString('base64')))
-  for (const name of ['register.js','downloads.js']) await Bun.write('dist/'+name, Bun.file('pwa/'+name))
+  await Bun.write('dist/register.js',Bun.file('pwa/register.js'))
+  await Bun.build({entrypoints:['pwa/downloads.js'],outdir:'dist',format:'iife',target:'browser'})
 }
 const files = (await Array.fromAsync(new Bun.Glob('**/*').scan({cwd:out,onlyFiles:true})))
   .filter(file => !file.startsWith('app-beta/') && file !== 'sw.js' && !file.endsWith('.sources')).sort()

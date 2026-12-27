@@ -5,7 +5,7 @@ cd packages
 tag=$BETA_TAG
 prefix=himotoku-beta-$tag
 case "$PLATFORM" in
-  extension) files=("$prefix-iiif-ndl.zip") ;;
+  extension) files=("$prefix-iiif.zip") ;;
   linux) files=("$prefix"-linux-{amd64,arm64}.AppImage) ;;
   android) files=("$prefix-android-arm64-debug.apk") ;;
   ios) files=("$prefix-ios-unsigned.ipa") ;;
@@ -24,7 +24,7 @@ if ! gh api "$release" > release.json 2>lookup.log; then
   fi
   sha256sum -- "${files[@]}" > SHA256SUMS
   gh release create "$tag" --target "$GITHUB_SHA" --title "${tag/-beta./\~beta.}" \
-    --prerelease --latest=false --notes "$(cat notes.md)"$'\n\n'"ベータ版。国立国会図書館の IIIF 用 Chrome 拡張機能は末尾が -iiif-ndl.zip のファイルを展開してください。各 OS の検証が済み次第、順次追加します。APT は himotoku-beta で更新できます。iPhone・iPad は利用者による署名が必要です。" \
+    --prerelease --latest=false --notes "$(cat notes.md)"$'\n\n'"ベータ版。IIIF 用 Chrome 拡張機能は末尾が -iiif.zip のファイルを展開してください。各 OS の検証が済み次第、順次追加します。APT は himotoku-beta で更新できます。iPhone・iPad は利用者による署名が必要です。" \
     "${files[@]}" SHA256SUMS
   exit 0
 fi

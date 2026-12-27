@@ -16,7 +16,7 @@ export function buildExtension(version) {
   manifest.version = parts.join('.')
   manifest.version_name = version
   if (beta) manifest.name += ' ベータ版'
-  const name = (beta ? 'himotoku-beta-v' + version : 'himotoku') + '-iiif-ndl.zip'
+  const name = (beta ? 'himotoku-beta-v' + version : 'himotoku') + '-iiif.zip'
   const bytes = zipSync({
     'manifest.json': strToU8(JSON.stringify(manifest, null, 2) + '\n'),
     'iiif.js': strToU8(read('iiif.js')),

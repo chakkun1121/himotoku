@@ -22,24 +22,31 @@ function parts(tag:unknown, beta:boolean) {
   if(numbers.every(Number.isSafeInteger)) return numbers
 }
 
+// GitHub can return beta.9 ahead of beta.16. Compare every numeric component
+// before picking the first release that has the requested platform's asset.
+function compare(a:number[],b:number[]) {
+  const index = a.findIndex((n,i)=>n!==b[i])
+  return index<0 ? 0 : a[index]-b[index]
+}
+
+export function publishedReleases(releases:Release[], beta:boolean) {
+  return releases.flatMap(entry=>{
+    if(entry?.draft!==false || entry.prerelease!==beta) return []
+    const version=parts(entry.tag_name,beta)
+    return version ? [{tag:entry.tag_name as string,version,assets:entry.assets??[]}] : []
+  }).sort((a,b)=>compare(b.version,a.version))
+}
+
 export function newerRelease(build:Build, releases:Release[]) {
   const beta = build.channel === 'beta'
   if(!beta && build.channel !== 'stable') return
-  let best = parts('v'+build.version,beta)
-  if(!best) return
-  let tag:string|undefined
-  for(const entry of releases) {
-    if(entry?.draft !== false || entry.prerelease !== beta) continue
-    const candidate = parts(entry.tag_name,beta)
-    if(!candidate) continue
-    const file=updateFile(build,entry.tag_name as string)
+  const current = parts('v'+build.version,beta)
+  if(!current) return
+  for(const {tag,version,assets} of publishedReleases(releases,beta)) {
+    if(compare(version,current)<=0) return
+    const file=updateFile(build,tag)
     if(build.platform && !file) continue
-    if(file && !entry.assets?.some(a=>a.state==='uploaded' && a.name===file)) continue
-    const index = candidate.findIndex((value,i)=>value !== best![i])
-    if(index >= 0 && candidate[index] > best[index]) {
-      best = candidate
-      tag = entry.tag_name as string
-    }
+    if(file && !assets.some(a=>a.state==='uploaded' && a.name===file)) continue
+    return tag
   }
-  return tag
 }

@@ -194,7 +194,7 @@ winget install --manifest $dir
 
 ### Windows ベータ版の導入と更新
 
-[Releases](https://github.com/chakkun1121/himotoku/releases) で最新のベータ版を開き、末尾が `windows-x64-setup.exe` または `windows-arm64-setup.exe` のファイルを実行します。上書き更新も同じ手順です。以前のポータブル版は自動で置き換わりません。通常版と並べて使えます。コマンド名は `himotoku-beta` です。
+[Releases](https://github.com/chakkun1121/himotoku/releases) で Windows 版を配布している最新のベータ版を開きます。一覧の先頭に古い版があることもあるので、ファイル名の版番号を確認してください。末尾が `windows-x64-setup.exe` または `windows-arm64-setup.exe` のファイルを実行します。上書き更新も同じ手順です。以前のポータブル版は自動で置き換わりません。通常版と並べて使えます。コマンド名は `himotoku-beta` です。
 
 WinGet を使う場合の ID は `chakkun1121.himotoku.Beta` です。ベータ版は手動で申請した版だけが審査対象です。最新のベータ版は GitHub のプレリリースから入手できます。掲載後は次のコマンドで検索、インストール、更新できます。
 
@@ -204,11 +204,15 @@ winget install --id chakkun1121.himotoku.Beta -e --source winget
 winget upgrade --id chakkun1121.himotoku.Beta -e --source winget
 ```
 
-公式カタログ掲載前は上記のローカルマニフェストを有効にし、通常の PowerShell で次のコードを実行します。毎回、最新のベータ版に添付されたマニフェストを取得します。
+公式カタログ掲載前は上記のローカルマニフェストを有効にし、通常の PowerShell で次のコードを実行します。毎回、公開済みのベータ版の中から、WinGet マニフェストが揃った最新版を取得します。
 
 ```powershell
-$release = Invoke-RestMethod 'https://api.github.com/repos/chakkun1121/himotoku/releases?per_page=20' |
-  ForEach-Object { $_ } | Where-Object { $_.prerelease -and $_.tag_name -match '^v\d+\.\d+\.\d+-beta\.\d+$' } |
+$release = Invoke-RestMethod 'https://api.github.com/repos/chakkun1121/himotoku/releases?per_page=100' |
+  ForEach-Object { $_ } | Where-Object {
+    $tag = $_.tag_name
+    $_.prerelease -and !$_.draft -and $tag -match '^v\d+\.\d+\.\d+-beta\.[1-9]\d*$' -and
+      ($_.assets | Where-Object { $_.name -eq "himotoku-beta-$tag-winget.zip" -and $_.state -eq 'uploaded' })
+  } | Sort-Object { [version]($_.tag_name.Substring(1) -replace '-beta\.', '.') } -Descending |
   Select-Object -First 1
 $tag = $release.tag_name
 if (!$tag) { throw 'ベータ版が見つかりません' }

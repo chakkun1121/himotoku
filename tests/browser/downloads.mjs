@@ -39,7 +39,7 @@ export async function testDownloads({page,session,size,click,shown,find}, origin
   const {version} = JSON.parse(dist.get('/version.json'))
   const base = 'https://github.com/chakkun1121/himotoku/releases/download/v'+version+'/'
   const files = await find('a[href*="/download/"]').evaluateAll(items=>items.map(a=>a.href))
-  for (const file of ['install.sh','himotoku-iiif-ndl.zip','himotoku-macos-universal.zip','himotoku-arm64-debug.apk','himotoku-ios-unsigned.ipa',
+  for (const file of ['install.sh','himotoku-iiif.zip','himotoku-macos-universal.zip','himotoku-arm64-debug.apk','himotoku-ios-unsigned.ipa',
     ...['amd64','arm64'].flatMap(cpu=>['himotoku_'+version+'_'+cpu+'.deb','himotoku-'+cpu+'.AppImage']),
     ...['x64','arm64'].map(cpu=>'himotoku-windows-'+cpu+'-setup.exe')])
     assert(files.includes((file.endsWith('.deb')?base:'https://github.com/chakkun1121/himotoku/releases/latest/download/')+file),file)
@@ -49,10 +49,10 @@ export async function testDownloads({page,session,size,click,shown,find}, origin
   await shown('a[href$="himotoku_9.3.0_amd64.deb"]')
   assert.equal(await find('[data-stable]').first().textContent(),'v9.3.0')
   assert.match(await find('[data-deb="arm64"]').getAttribute('href'),/download\/v9.3.0\/himotoku_9.3.0_arm64.deb$/)
-  beta = [{prerelease:true,tag_name:'v1.2.3-beta.1',assets:[
+  beta = [{prerelease:true,draft:false,tag_name:'v1.2.3-beta.1',assets:[
     {name:'himotoku-beta-v1.2.3-beta.1-windows-x64-setup.exe',state:'uploaded'},
     {name:'himotoku-beta-v1.2.3-beta.1-ios-unsigned.ipa',state:'uploaded'},
-    {name:'himotoku-beta-v1.2.3-beta.1-iiif-ndl.zip',state:'uploaded'},
+    {name:'himotoku-beta-v1.2.3-beta.1-iiif.zip',state:'uploaded'},
     {name:'himotoku-beta-v1.2.3-beta.1-winget.zip',state:'uploaded'},
     {name:'himotoku-beta-v1.2.3-beta.1-linux-amd64.AppImage',state:'uploaded'}]}]
   await page.reload()
@@ -60,12 +60,24 @@ export async function testDownloads({page,session,size,click,shown,find}, origin
   assert.equal(await find('#beta-links a').count(),5)
   assert.equal(await find('#beta-status').textContent(),'v1.2.3~beta.1')
   assert.match(await find('#beta-links a').first().getAttribute('href'),/download\/v1\.2\.3-beta\.1\//)
-  beta.unshift({prerelease:true,tag_name:'v1.2.3-beta.2',assets:[
+  beta.unshift({prerelease:true,draft:false,tag_name:'v1.2.3-beta.2',assets:[
     {name:'himotoku-beta-v1.2.3-beta.2-android-arm64-debug.apk',state:'uploaded'}]})
   await page.reload()
   await shown('#beta-links a[href$=".apk"]')
   assert.equal(await find('#beta-links a').count(),6)
   assert.match(await find('#beta-links a[href$="-winget.zip"]').textContent(),/v1\.2\.3~beta\.1/)
+  // Actual API order when the old NSIS beta.9 preceded the Rust beta.16 release.
+  beta = [9,8,7,6,5,4,17,16,15].map(n=>{
+    const tag_name='v1.2.0-beta.'+n
+    const suffix=n===17?'iiif.zip':'windows-x64-setup.exe'
+    return {tag_name,prerelease:true,draft:false,assets:[{name:'himotoku-beta-'+tag_name+'-'+suffix,state:'uploaded'}]}
+  })
+  await page.reload()
+  const win='#beta-links a[href$="-x64-setup.exe"]'
+  await shown(win)
+  assert.match(await find(win).getAttribute('href'),/v1\.2\.0-beta\.16-windows-x64-setup\.exe$/)
+  assert.match(await find(win).textContent(),/v1\.2\.0~beta\.16/)
+  assert.equal(await find('#beta-status').textContent(),'v1.2.0~beta.17（順次公開中）')
   const ua = await page.evaluate(()=>navigator.userAgent)
   for (const [userAgent,suffix] of [['Android Linux','.apk'],['Windows NT 10.0','x64-setup.exe'],
     ['Windows ARM64','arm64-setup.exe'],['Macintosh','universal.zip'],['Linux','install.sh'],

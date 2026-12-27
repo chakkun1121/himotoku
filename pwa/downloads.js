@@ -1,3 +1,5 @@
+import {publishedReleases} from '../src/releases'
+
 const copy = document.querySelector('#copy')
 copy.onclick = async () => {
   try {
@@ -29,35 +31,34 @@ const platforms = {
   'linux-amd64.AppImage': 'Linux・amd64', 'linux-arm64.AppImage': 'Linux・arm64',
   'windows-x64-setup.exe': 'Windows・x64', 'windows-arm64-setup.exe': 'Windows・ARM64',
   'windows-x64.exe': 'Windows・x64 ポータブル', 'windows-arm64.exe': 'Windows・ARM64 ポータブル',
-  'iiif-ndl.zip': 'Chrome 拡張機能・国立国会図書館',
+  'iiif.zip': 'Chrome 拡張機能・IIIF',
   'winget.zip': 'Windows・WinGet マニフェスト',
   'ios-unsigned.ipa': 'iPhone・iPad 未署名 IPA（要署名）',
   'macos-universal.zip': 'Mac 共通版', 'android-arm64-debug.apk': 'Android・ARM64'
 }
 async function beta() {
   const repo = 'chakkun1121/himotoku'
-  const result = await fetch('https://api.github.com/repos/'+repo+'/releases?per_page=100', {credentials:'omit'})
+  const result = await fetch('https://api.github.com/repos/'+repo+'/releases?per_page=100', {credentials:'omit', cache:'no-store'})
   if (!result.ok) throw Error()
-  const releases = (await result.json()).filter(r => r.prerelease && !r.draft &&
-    /^v\d+\.\d+\.\d+-beta\.\d+$/.test(r.tag_name))
+  const releases = publishedReleases(await result.json(),true)
   if (!releases.length) {
     statusText.textContent = '現在、配布中のベータ版はありません。'
     return
   }
   const versions=new Set()
   for (const [suffix,label] of Object.entries(platforms)) {
-    const release=releases.find(r=>r.assets.some(a=>a.state==='uploaded' && a.name==='himotoku-beta-'+r.tag_name+'-'+suffix))
+    const release=releases.find(r=>r.assets.some(a=>a.state==='uploaded' && a.name==='himotoku-beta-'+r.tag+'-'+suffix))
     if(!release)continue
-    versions.add(release.tag_name)
-    const file = 'himotoku-beta-'+release.tag_name+'-'+suffix
+    versions.add(release.tag)
+    const file = 'himotoku-beta-'+release.tag+'-'+suffix
     const a = document.createElement('a')
-    a.href = 'https://github.com/'+repo+'/releases/download/'+release.tag_name+'/'+file
-    a.textContent = label+(release===releases[0]?'':' '+release.tag_name.replace('-beta.','~beta.'))
+    a.href = 'https://github.com/'+repo+'/releases/download/'+release.tag+'/'+file
+    a.textContent = label+(release===releases[0]?'':' '+release.tag.replace('-beta.','~beta.'))
     links.append(a)
   }
   if (!links.childElementCount) throw Error()
-  statusText.textContent = releases[0].tag_name.replace("-beta.", "~beta.")+
-    (versions.size>1 || !versions.has(releases[0].tag_name)?'（順次公開中）':'')
+  statusText.textContent = releases[0].tag.replace("-beta.", "~beta.")+
+    (versions.size>1 || !versions.has(releases[0].tag)?'（順次公開中）':'')
 }
 beta().catch(() => {statusText.textContent = 'ベータ版の公開状況を確認できませんでした。'})
 

@@ -1,12 +1,12 @@
 {
   "manifest_version": 3,
-  "name": "ひもとくで開く（国立国会図書館）",
+  "name": "ひもとくで開く（IIIF）",
   "version": "1.2.0",
-  "description": "国立国会図書館で直接開いた IIIF の目録と画像情報をひもとくに渡します。",
+  "description": "タブで開いた JSON の構造を調べ、IIIF の目録や画像情報だけをひもとくに渡します。",
   "content_scripts": [{
-    "matches": ["https://dl.ndl.go.jp/api/iiif/*"],
+    "matches": ["http://*/*", "https://*/*"],
     "all_frames": false,
-    "run_at": "document_start",
+    "run_at": "document_end",
     "js": ["iiif.js"]
   }]
 }

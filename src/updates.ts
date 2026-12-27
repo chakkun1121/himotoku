@@ -53,9 +53,9 @@ export function setupUpdates(build:Build, open:(tag:string,url:string)=>Promise<
     const controller = new AbortController()
     const timer = setTimeout(()=>controller.abort(),8000)
     try {
-      const suffix = build.channel === 'beta' ? '?per_page=10' : '/latest'
+      const suffix = build.channel === 'beta' ? '?per_page=100' : '/latest'
       const response = await fetch('https://api.github.com/repos/chakkun1121/himotoku/releases'+suffix,
-        {credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal})
+        {credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:controller.signal})
       if(!response.ok) throw Error()
       const data = await response.json()
       const releases = Array.isArray(data)?data:[data]

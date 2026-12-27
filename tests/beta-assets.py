@@ -54,7 +54,7 @@ else:
     for suffix in ["android-arm64-debug.apk","linux-amd64.AppImage","linux-arm64.AppImage"]:
         (packages / (prefix + suffix)).write_text(suffix)
     publish("extension", fail=True)
-    (packages / (prefix + "iiif-ndl.zip")).write_bytes(b"extension")
+    (packages / (prefix + "iiif.zip")).write_bytes(b"extension")
     publish("extension")
     publish("android")
     publish("windows", fail=True)

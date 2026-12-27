@@ -4,7 +4,7 @@
 
 [Web 版を開く](https://himotoku.chakkun1121.com/app/) ・ [通常版とベータ版をダウンロード](https://himotoku.chakkun1121.com/download/) ・ [インストールと更新](docs/INSTALL.md)
 
-国立国会図書館の IIIF 目録を直接開くときは、[Chrome 向け拡張機能「ひもとくで開く」](extension/README.md)で JSON から自動で切り替えられます。
+[Chrome 向け拡張機能「ひもとくで開く」](extension/README.md)は、タブで開いた JSON を配信元にかかわらず判定し、IIIF の目録と画像情報だけをひもとくで開きます。
 
 作品画像は付属しません。絵巻を探す方は [紐解く絵巻物](https://emakimono.chakkun1121.com/) をご覧ください。
 
