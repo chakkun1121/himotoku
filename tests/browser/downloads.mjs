@@ -1,3 +1,4 @@
+import { testReleaseInfo } from './release-info.mjs'
 import assert from 'node:assert/strict'
 import { dist } from './server.mjs'
 
@@ -66,18 +67,7 @@ export async function testDownloads({page,session,size,click,shown,find}, origin
   await shown('#beta-links a[href$=".apk"]')
   assert.equal(await find('#beta-links a').count(),6)
   assert.match(await find('#beta-links a[href$="-winget.zip"]').textContent(),/v1\.2\.3~beta\.1/)
-  // Actual API order when the old NSIS beta.9 preceded the Rust beta.16 release.
-  beta = [9,8,7,6,5,4,17,16,15].map(n=>{
-    const tag_name='v1.2.0-beta.'+n
-    const suffix=n===17?'iiif.zip':'windows-x64-setup.exe'
-    return {tag_name,prerelease:true,draft:false,assets:[{name:'himotoku-beta-'+tag_name+'-'+suffix,state:'uploaded'}]}
-  })
-  await page.reload()
-  const win='#beta-links a[href$="-x64-setup.exe"]'
-  await shown(win)
-  assert.match(await find(win).getAttribute('href'),/v1\.2\.0-beta\.16-windows-x64-setup\.exe$/)
-  assert.match(await find(win).textContent(),/v1\.2\.0~beta\.16/)
-  assert.equal(await find('#beta-status').textContent(),'v1.2.0~beta.17（順次公開中）')
+  await testReleaseInfo({page,shown,find,click},(normal,preview)=>{stable=normal;beta=preview})
   const ua = await page.evaluate(()=>navigator.userAgent)
   for (const [userAgent,suffix] of [['Android Linux','.apk'],['Windows NT 10.0','x64-setup.exe'],
     ['Windows ARM64','arm64-setup.exe'],['Macintosh','universal.zip'],['Linux','install.sh'],

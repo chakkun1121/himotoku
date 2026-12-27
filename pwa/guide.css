@@ -9,7 +9,13 @@
 .download :is(button,.open) { display:inline-block; border:1px solid #8c3a3a; color:#8c3a3a; padding:1em .4em; cursor:pointer; text-decoration:none; writing-mode:inherit }
 .download :is(button,.open):hover, .download #recommended { background:#8c3a3a; color:#fcfaf2 }
 .download #recommended:hover { background:#6b2c2c }
-.download code { font-family:NotoUI, Kouzan, serif; text-orientation:mixed }
+.download :is(code,[data-stable],[data-beta],#beta-status,#beta-links a) {
+  font-family:NotoUI, Kouzan, serif; text-orientation:mixed; letter-spacing:normal; font-variant-numeric:tabular-nums
+}
+.download :is([data-stable],[data-beta]) { white-space:nowrap }
+.download #releases nav { margin-inline:.5rem; margin-block:.35rem }
+.download #releases h3 { margin-block-start:.5rem }
+.download #refresh-releases { margin-block:.5rem; padding:.8em .25em }
 .download section { scroll-margin-right:2em }
 main figure.example img { height:min(37dvh,39vw,21rem); width:auto; max-width:74vw; border:1px solid #d1c8b4 }
 main figure.example figcaption { margin-right:.4em }

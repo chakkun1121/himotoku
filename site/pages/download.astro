@@ -8,13 +8,13 @@ const release = releases+'/latest/download'
   <script slot="head" is:inline defer src="/downloads.js"></script>
     <section>
       <h1>ダウンロード</h1>
-      <p>通常版 <span data-stable>v{version}</span> と、試験公開時の<a href="#beta">ベータ版</a>を提供しています。初めての方は通常版をお選びください。</p>
+      <p>通常版 <span data-stable>v{version}</span> と<a href="#beta">ベータ版 <span data-beta></span></a>を提供しています。初めての方は通常版をお選びください。</p>
       <a id="recommended" class="open" href="/app/">ブラウザーで開く</a>
       <nav aria-label="端末の選択">
         <a href="#windows">Windows</a><a href="#mac">Mac</a><a href="#linux">Linux</a>
         <a href="#android">Android</a><a href="#ios">iPhone・iPad</a><a href="#extension">Chrome 拡張機能</a>
       </nav>
-      <p>お使いの端末をお選びください。<br>配布元は「ひもとく」の公式リポジトリです。ファイルは GitHub から直接ダウンロードされます。</p>
+      <p><a href="#releases">配布情報と変更履歴</a>を確認できます。<br>配布元は「ひもとく」の公式リポジトリです。ファイルは GitHub から直接ダウンロードされます。</p>
       <a class="open" href="/app/">ブラウザーで開く</a>
     </section>
     <section id="windows">
@@ -23,6 +23,11 @@ const release = releases+'/latest/download'
       <nav aria-label="Windows のインストーラー">
         <a href={`${release}/himotoku-windows-x64-setup.exe`}>x64 版を入手</a>
         <a href={`${release}/himotoku-windows-arm64-setup.exe`}>ARM64 版を入手</a>
+      </nav>
+      <nav aria-label="Windows のその他の形式">
+        <a href={`${release}/himotoku-windows-x64.exe`}>x64 ポータブル版</a>
+        <a href={`${release}/himotoku-windows-arm64.exe`}>ARM64 ポータブル版</a>
+        <a href={`${release}/himotoku-winget.zip`}>WinGet マニフェスト</a>
       </nav>
     </section>
     <section id="mac">
@@ -57,8 +62,9 @@ const release = releases+'/latest/download'
     <section id="extension">
       <h2>Chrome 拡張機能</h2>
       <p>タブで開いた JSON をブラウザー内で判定し、IIIF の目録や画像情報だけをひもとくで開きます。配信元を問わず自動判定するため、すべての HTTP・HTTPS サイトへのアクセス許可が必要です。</p>
-      <nav><a href={`${release}/himotoku-iiif.zip`}>通常版の拡張機能を入手</a>
-        <a href="https://github.com/chakkun1121/himotoku/blob/main/extension/README.md">導入方法と権限の説明</a></nav>
+      <nav><a data-asset="himotoku-iiif.zip" hidden href={`${release}/himotoku-iiif.zip`}>通常版の拡張機能を入手</a>
+        <a href="#beta">ベータ版の配布ファイル</a>
+        <a href="https://github.com/chakkun1121/himotoku/blob/dev/extension/README.md">導入方法と権限の説明</a></nav>
     </section>
     <section id="beta">
       <h2>ベータ版</h2>
@@ -67,11 +73,22 @@ const release = releases+'/latest/download'
       <p id="beta-status" role="status">公開状況を確認しています。</p>
       <nav id="beta-links" aria-label="ベータ版の配布ファイル"></nav>
     </section>
-    <section>
+    <section id="releases">
       <h2>配布情報</h2>
-      <p>ひもとく <span data-stable>v{version}</span><br/><a href={releases+'/latest'}>公開記録（GitHub）</a></p>
-      <nav><a href={`${release}/SHA256SUMS`}>検証用ハッシュ一覧</a><a href={`${release}/SHA256SUMS.asc`}>電子署名</a></nav>
+      <h3>通常版 <span data-stable>v{version}</span></h3>
+      <nav aria-label="通常版の配布情報">
+        <a data-notes="stable" href={releases+'/latest'}>変更履歴（GitHub）</a>
+        <a href={`${release}/SHA256SUMS`}>検証用ハッシュ一覧</a><a href={`${release}/SHA256SUMS.asc`}>電子署名</a>
+      </nav>
+      <div id="beta-info" hidden>
+        <h3>ベータ版 <span data-beta></span></h3>
+        <nav aria-label="ベータ版の配布情報">
+          <a data-notes="beta">変更履歴（GitHub）</a>
+          <a data-hashes hidden>検証用ハッシュ一覧</a>
+        </nav>
+      </div>
+      <button type="button" id="refresh-releases">配布情報を更新</button>
+      <p role="status" id="release-notice"></p>
       <a href="/">説明に戻る</a>
     </section>
-
 </Page>
