@@ -30,7 +30,7 @@ for action in Return Escape cancel remove; do
       [[ $action == remove ]] && y=53
       read -r WIDTH HEIGHT < <(xdotool getwindowgeometry --shell "$id" |
         awk -F= '/^WIDTH=/{w=$2} /^HEIGHT=/{print w,$2}')
-      xdotool mousemove --window "$id" "$((WIDTH*212/238))" "$((HEIGHT*y/191))" click 1 ;;
+      xdotool mousemove --window "$id" "$((WIDTH*26/238))" "$((HEIGHT*y/191))" click 1 ;;
   esac
   wait "$pid"
   if [[ $action == remove ]]; then
