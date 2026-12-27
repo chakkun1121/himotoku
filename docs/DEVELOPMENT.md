@@ -78,11 +78,13 @@ himotoku /home/ubuntu/Pictures/scroll.jpg
 
 [正式版を出す前の Windows VM テスト](WINDOWS-TEST.md)
 
-Windows のセットアップ、起動、削除は `windows-setup/` の Rust プログラムが担当します。`setup.rc` は縦書きのダイアログです。毛筆フォントをセットアップ中だけメモリから読み込みます。側面の画像は `node scripts/installer-art.mjs` で再生成できます。
+Windows のセットアップ、起動、削除は `windows-setup/` の Rust プログラムが担当します。`setup.rc` は縦書きのダイアログです。導入と削除の確認時だけ、毛筆フォントをメモリから読み込みます。表示文字を変更したら `uv run --with fonttools python scripts/setup-font.py` で `windows-setup/setup.ttf` を再生成します。側面の画像は `node scripts/installer-art.mjs` で再生成できます。
 
 Windows で Visual Studio の C++ デスクトップ開発環境、WebView2、Rust MSVC、Bun、Node.js と PowerShell 7 を用意し、`bun install --frozen-lockfile` と `./scripts/windows.ps1` を実行します。`bun run build:windows` は本体のみを生成します。スクリプトは続けて起動用の EXE と本体をセットアップに埋め込み、`artifacts/` に配布ファイルを作ります。バージョン・配布種別・拡張子は Tauri の設定を共有します。
 
 GitHub ホストランナーでのみインストール試験を行います。両 CPU で無人導入、設定の維持、上書き、コマンドの終了コード、シェル登録、アンインストールを検査します。`tests/windows-migration.ps1` では旧形式の登録情報と空白を含むパスを使い、削除後に利用者のファイルが残ることを確認します。
+
+Wine ではテスト専用の初期化済み `WINEPREFIX` を指定して `xvfb-run -a bash tests/windows-dialog.sh /path/to/setup.exe himotoku-beta` を実行します。通常版では末尾を `himotoku` にします。xdotool で Enter・Esc・中止・削除を検証します。
 
 ### macOS
 

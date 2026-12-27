@@ -2,11 +2,16 @@ use crate::{PRODUCT, Result, VERSION};
 use windows::{
     Win32::{
         Foundation::{HWND, LPARAM, WPARAM},
+        Graphics::Gdi::AddFontMemResourceEx,
         System::LibraryLoader::GetModuleHandleW,
         UI::{Controls::*, WindowsAndMessaging::*},
     },
-    core::{HSTRING, PCWSTR, w},
+    core::{HSTRING, PCWSTR},
 };
+
+const INSTALL: usize = 100;
+const REMOVE: usize = 102;
+const ACCEPTED: isize = 4;
 
 pub fn error(message: &str) {
     unsafe {
@@ -19,15 +24,38 @@ pub fn error(message: &str) {
     }
 }
 
-pub fn confirm_remove() -> bool {
-    unsafe {
-        MessageBoxW(
+pub fn confirm_remove() -> Result<bool> {
+    Ok(show(REMOVE, false)? == ACCEPTED)
+}
+
+pub fn choose(auto: bool) -> Result<Option<(bool, bool)>> {
+    let flags = show(INSTALL, auto)?;
+    Ok((flags > 0).then_some((flags & 1 != 0, flags & 2 != 0)))
+}
+
+fn show(template: usize, auto: bool) -> Result<isize> {
+    // Process-private. Dialogs run once, and silent operations never load the font.
+    let font = include_bytes!("../setup.ttf");
+    let mut count = 0;
+    let flags = unsafe {
+        let _ = AddFontMemResourceEx(
+            font.as_ptr().cast(),
+            font.len() as u32,
             None,
-            w!("アプリを削除しますか？ 設定と履歴は残ります。"),
-            &HSTRING::from(PRODUCT),
-            MB_YESNO | MB_DEFBUTTON2,
-        ) == IDYES
+            &raw mut count,
+        );
+        DialogBoxParamW(
+            Some(GetModuleHandleW(None)?.into()),
+            PCWSTR(template as *const u16),
+            None,
+            Some(handle),
+            LPARAM(auto as isize),
+        )
+    };
+    if flags < 0 {
+        return Err(std::io::Error::last_os_error().into());
     }
+    Ok(flags)
 }
 
 unsafe extern "system" fn handle(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> isize {
@@ -35,6 +63,10 @@ unsafe extern "system" fn handle(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> 
         match msg {
             WM_INITDIALOG => {
                 let _ = SetWindowTextW(hwnd, &HSTRING::from(format!("{PRODUCT}   {VERSION}")));
+                if GetDlgItem(Some(hwnd), 10).is_err() {
+                    // The first tab stop and default button are both Cancel.
+                    return 1;
+                }
                 if l.0 != 0 {
                     let _ = CheckDlgButton(hwnd, 10, BST_CHECKED);
                 }
@@ -49,8 +81,12 @@ unsafe extern "system" fn handle(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> 
                 1
             }
             WM_COMMAND if w.0 & 0xffff == 1 => {
-                let flags = 4 | IsDlgButtonChecked(hwnd, 10) | (IsDlgButtonChecked(hwnd, 11) << 1);
-                let _ = EndDialog(hwnd, flags as isize);
+                let flags = if GetDlgItem(Some(hwnd), 10).is_ok() {
+                    IsDlgButtonChecked(hwnd, 10) | (IsDlgButtonChecked(hwnd, 11) << 1)
+                } else {
+                    0
+                };
+                let _ = EndDialog(hwnd, ACCEPTED | flags as isize);
                 1
             }
             WM_COMMAND if w.0 & 0xffff == 2 => {
@@ -60,19 +96,4 @@ unsafe extern "system" fn handle(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> 
             _ => 0,
         }
     }
-}
-pub fn choose(auto: bool) -> Result<Option<(bool, bool)>> {
-    let flags = unsafe {
-        DialogBoxParamW(
-            Some(GetModuleHandleW(None)?.into()),
-            PCWSTR(100 as *const u16),
-            None,
-            Some(handle),
-            LPARAM(auto as isize),
-        )
-    };
-    if flags < 0 {
-        return Err(std::io::Error::last_os_error().into());
-    }
-    Ok((flags > 0).then_some((flags & 1 != 0, flags & 2 != 0)))
 }

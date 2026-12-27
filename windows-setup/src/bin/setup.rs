@@ -60,18 +60,5 @@ fn run(silent: bool) -> Result<()> {
 }
 fn main() {
     let silent = flag("/S");
-    if !silent {
-        // Private to this process. No font installation or registry entry.
-        let font = include_bytes!("../../../assets/fonts/衡山毛筆フォント.ttf");
-        let mut count = 0;
-        unsafe {
-            let _ = windows::Win32::Graphics::Gdi::AddFontMemResourceEx(
-                font.as_ptr().cast(),
-                font.len() as u32,
-                None,
-                &raw mut count,
-            );
-        }
-    }
     finish(run(silent), silent);
 }

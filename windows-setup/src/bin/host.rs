@@ -6,7 +6,7 @@ fn remove(root: &Path, silent: bool) -> Result<()> {
     if himotoku_setup::registration::location()?.as_deref() != Some(root) {
         return Err("インストール先が一致しません".into());
     }
-    if !silent && !dialog::confirm_remove() {
+    if !silent && !dialog::confirm_remove()? {
         return Ok(());
     }
     let guard = files::lock(root)?;
