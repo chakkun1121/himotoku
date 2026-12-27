@@ -27,35 +27,40 @@ pub(super) fn spill_file(
     Err(STORAGE_ERROR.into())
 }
 
+pub(crate) fn temporary() -> Result<(std::path::PathBuf, File), String> {
+    #[cfg(target_os = "android")]
+    let dir = crate::gallery::CACHE_DIR
+        .get()
+        .ok_or(STORAGE_ERROR)?
+        .clone();
+    #[cfg(any(windows, target_os = "macos"))]
+    let dir = std::env::temp_dir();
+    #[cfg(target_os = "linux")]
+    let (dir, file) = spill_file(
+        std::env::var_os("XDG_CACHE_HOME")
+            .map(std::path::PathBuf::from)
+            .into_iter()
+            .chain(std::env::var_os("HOME").map(|p| std::path::Path::new(&p).join(".cache")))
+            .chain([std::path::PathBuf::from("/var/tmp")]),
+    )?;
+    #[cfg(not(any(
+        windows,
+        target_os = "macos",
+        target_os = "android",
+        target_os = "linux"
+    )))]
+    let dir = std::env::temp_dir();
+    #[cfg(not(target_os = "linux"))]
+    let file = {
+        std::fs::create_dir_all(&dir).map_err(|_| STORAGE_ERROR)?;
+        tempfile::tempfile_in(&dir).map_err(|_| STORAGE_ERROR)?
+    };
+    Ok((dir, file))
+}
+
 impl Blocks {
     pub(super) fn new(width: usize, channels: usize, rows: usize) -> Result<Self, String> {
-        #[cfg(target_os = "android")]
-        let dir = crate::gallery::CACHE_DIR
-            .get()
-            .ok_or(STORAGE_ERROR)?
-            .clone();
-        #[cfg(any(windows, target_os = "macos"))]
-        let dir = std::env::temp_dir();
-        #[cfg(target_os = "linux")]
-        let (dir, file) = spill_file(
-            std::env::var_os("XDG_CACHE_HOME")
-                .map(std::path::PathBuf::from)
-                .into_iter()
-                .chain(std::env::var_os("HOME").map(|p| std::path::Path::new(&p).join(".cache")))
-                .chain([std::path::PathBuf::from("/var/tmp")]),
-        )?;
-        #[cfg(not(any(
-            windows,
-            target_os = "macos",
-            target_os = "android",
-            target_os = "linux"
-        )))]
-        let dir = std::env::temp_dir();
-        #[cfg(not(target_os = "linux"))]
-        let file = {
-            std::fs::create_dir_all(&dir).map_err(|_| STORAGE_ERROR)?;
-            tempfile::tempfile_in(&dir).map_err(|_| STORAGE_ERROR)?
-        };
+        let (dir, file) = temporary()?;
         Ok(Self {
             file,
             pending: None,

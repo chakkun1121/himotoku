@@ -51,25 +51,30 @@ fn tiled_file_supports_sparse_regions_and_edge_tiles() {
 
 #[test]
 fn supplied_jp2_scan() {
-    let Some(path) = std::env::var_os("HIMOTOKU_JP2_FIXTURE") else {
-        return;
-    };
+    let path = std::env::var_os("HIMOTOKU_JP2_FIXTURE")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| {
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../tests/fixtures/large-green.jp2")
+        });
     let mut view = super::View::open(path.as_ref()).unwrap().unwrap();
     let (w, h) = view.dimensions();
     for step in [8, 4, 1, 16, 128] {
         let x = (w.saturating_sub(1) / step / 512) * step * 512;
+        let tw = (w - x).div_ceil(step);
+        let th = h.div_ceil(step).min(512);
         let now = std::time::Instant::now();
-        let tile = view
-            .tile(
-                x,
-                0,
-                (w - x).div_ceil(step),
-                h.div_ceil(step).min(512),
-                step,
-            )
-            .unwrap();
+        let tile = view.tile(x, 0, tw, th, step).unwrap();
+        let cold = now.elapsed();
         assert!(tile.chunks_exact(4).any(|p| p[3] != 0));
-        eprintln!("{w} x {h} step={step} {:?}", now.elapsed());
+        let start = std::time::Instant::now();
+        let repeated = view.tile(x, 0, tw, th, step).unwrap();
+        let warm = start.elapsed();
+        eprintln!("{w} x {h} step={step} first={cold:?} repeat={warm:?}");
+        assert_eq!(repeated, tile);
+        view.trim();
+        let key = [x, 0, tw, th, step];
+        assert!(view.recent.lookup(key, usize::MAX).is_none());
     }
 }
 

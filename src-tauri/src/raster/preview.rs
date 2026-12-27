@@ -48,7 +48,7 @@ impl Preview {
         Ok(())
     }
 }
-pub(super) fn step(w: u32, h: u32) -> Result<u32, String> {
+pub(crate) fn step(w: u32, h: u32) -> Result<u32, String> {
     let mut step = 8u32;
     while w.div_ceil(step) as u64 * h.div_ceil(step) as u64
         > if cfg!(target_os = "android") {

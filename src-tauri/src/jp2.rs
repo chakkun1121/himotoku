@@ -1,3 +1,4 @@
+mod recent;
 #[cfg(test)]
 mod tests;
 mod tiles;
@@ -6,8 +7,7 @@ use crate::memory::Memory;
 use himotoku_jp2::native::Source;
 use std::{collections::VecDeque, fs::File, path::Path};
 
-// OpenJPEG needs space for component planes, wavelet transforms and the
-// returned RGBA pixels at the same time. Reject the job before decoding.
+// Reserve room for OpenJPEG planes, wavelet transforms and RGBA output.
 fn budget() -> usize {
     Memory::current().decode_budget()
 }
@@ -26,6 +26,7 @@ pub(crate) const CACHE: usize = if cfg!(target_os = "android") {
 };
 pub struct View {
     src: Source,
+    recent: recent::Recent,
     color: crate::color::Transform,
     // Export and matching use exact, unscaled pixels. Keep adjacent blocks
     // across scanlines, independently from the viewer's scaled tile cache.
@@ -49,6 +50,7 @@ impl View {
         let count = bytes / (4 * 512 * block_h as usize);
         Ok(Some(Self {
             src,
+            recent: Default::default(),
             color,
             block_h,
             count,
@@ -59,6 +61,7 @@ impl View {
         (self.src.width, self.src.height)
     }
     pub fn trim(&mut self) {
+        self.recent = Default::default();
         self.blocks.clear()
     }
     pub fn pixel(&mut self, x: u32, y: u32) -> Result<image::Rgba<u8>, String> {

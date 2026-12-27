@@ -4,8 +4,19 @@ impl View {
     pub fn tile(&mut self, x: u32, y: u32, w: u32, h: u32, step: u32) -> Result<Vec<u8>, String> {
         // When the source lacks an overview, split the request before asking
         // OpenJPEG to expand source pixels between widely spaced samples.
-        let limit = budget().min(128 << 20);
-        self.tile_with_limit(x, y, w, h, step, limit)
+        let available = budget();
+        let key = [x, y, w, h, step];
+        let capacity = (available / 16).min(if cfg!(target_os = "android") {
+            32 << 20
+        } else {
+            96 << 20
+        });
+        if let Some(bytes) = self.recent.lookup(key, capacity) {
+            return Ok(bytes);
+        }
+        let bytes = self.tile_with_limit(x, y, w, h, step, available.min(128 << 20))?;
+        self.recent.insert(key, &bytes, capacity);
+        Ok(bytes)
     }
     pub(super) fn tile_with_limit(
         &mut self,

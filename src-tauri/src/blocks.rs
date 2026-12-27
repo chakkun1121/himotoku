@@ -65,6 +65,7 @@ mod bands;
 mod compress;
 mod read;
 mod storage;
+pub(crate) use storage::temporary;
 #[cfg(test)]
 mod tests;
 mod writer;

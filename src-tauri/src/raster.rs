@@ -24,6 +24,7 @@ pub const STORAGE_ERROR: &str =
     "画像の展開に必要な一時ファイルを利用できません。空き容量を確認してください";
 pub enum Pixels {
     Memory(DynamicImage),
+    Mapped(crate::jxl::Mapped),
     Jp2 {
         size: (u32, u32),
         data: Mutex<crate::jp2::View>,
@@ -82,7 +83,7 @@ mod decode;
 mod pixels;
 mod png_input;
 mod pressure;
-mod preview;
+pub(crate) mod preview;
 #[cfg(test)]
 mod reopen;
 mod sample;
@@ -91,3 +92,4 @@ mod scan;
 mod scan_tests;
 #[cfg(test)]
 mod tests;
+mod view;

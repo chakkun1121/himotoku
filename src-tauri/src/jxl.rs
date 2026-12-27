@@ -3,8 +3,11 @@ mod encoder;
 #[cfg(desktop)]
 pub use encoder::{check_save, encode};
 
+use crate::raster::Pixels;
 use image::{DynamicImage, ImageDecoder};
+mod mapped;
 use jxl_image_rs_integration::JxlDecoder;
+pub use mapped::Mapped;
 use std::{
     fs::File,
     io::{BufRead, BufReader},
@@ -38,53 +41,30 @@ fn decode_bytes(w: u32, h: u32, color: image::ColorType) -> u64 {
     (u64::from(w) * u64::from(h)).saturating_mul(per_pixel)
 }
 
-pub fn decode(path: &Path) -> Result<Option<DynamicImage>, String> {
+pub fn decode(path: &Path) -> Result<Option<Pixels>, String> {
+    decode_with_budget(
+        path,
+        crate::memory::Memory::current().decode_budget() as u64,
+    )
+}
+
+fn decode_with_budget(path: &Path, available: u64) -> Result<Option<Pixels>, String> {
     let Some(mut decoder) = open(path)? else {
         return Ok(None);
     };
     let (w, h) = decoder.dimensions();
     let needed = decode_bytes(w, h, decoder.color_type());
-    let available = crate::memory::Memory::current().decode_budget() as u64;
     if needed > available {
-        return Err(format!(
-            "JPEG XL の展開に必要なメモリが足りません（{} × {} 画素、推定 {} MiB、利用可能 {} MiB）",
-            w,
-            h,
-            needed.div_ceil(1 << 20),
-            available >> 20
-        ));
+        return Mapped::decode(decoder, available)
+            .map(Pixels::Mapped)
+            .map(Some);
     }
     let icc = decoder.icc_profile().map_err(|e| e.to_string())?;
     let mut image = DynamicImage::from_decoder(decoder)
         .map_err(|e| format!("JPEG XL を展開できません。{e}"))?;
     crate::color::apply(&mut image, icc.as_deref())?;
-    Ok(Some(image))
+    Ok(Some(Pixels::Memory(image)))
 }
 
-#[cfg(all(test, desktop))]
-#[test]
-fn desktop_jxl_round_trip() {
-    let dir = tempfile::tempdir().unwrap();
-    let original = decode(
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../tests/fixtures/green.jxl")
-            .as_path(),
-    )
-    .unwrap()
-    .unwrap();
-    let path = dir.path().join("roundtrip.jxl");
-    std::fs::write(&path, encode(original.clone(), 0, &[]).unwrap()).unwrap();
-    assert_eq!(size(&path).unwrap(), Some((64, 32)));
-    assert_eq!(
-        decode(&path).unwrap().unwrap().to_rgba8(),
-        original.to_rgba8()
-    );
-}
-
-#[test]
-fn decode_accounts_for_sample_depth_and_overflow() {
-    use image::ColorType;
-    assert_eq!(decode_bytes(4000, 3000, ColorType::Rgb8), 384000000);
-    assert_eq!(decode_bytes(4000, 3000, ColorType::Rgba16), 576000000);
-    assert_eq!(decode_bytes(u32::MAX, u32::MAX, ColorType::Rgb8), u64::MAX);
-}
+#[cfg(test)]
+mod tests;
