@@ -33,11 +33,22 @@ export async function testOffline({page,shown,click,find}, origin, open) {
     console.log('OK  /app-beta/ の専用キャッシュとオフライン起動')
   }
   setRevision('offline')
-  for (const [path,selector] of [['/','.intro'],['/download/','#linux'],['/help','ol a[href="/help/view/"]'],['/help/edit/','article h1'],['/help/view/','article h1'],['/help/join/','article h1'],['/help/archive/','article h1'],['/app','.cover'],['/app/','.cover']]) {
+  const pages = [
+    ['/', '.intro', 3],
+    ['/download/', '#linux'],
+    ['/help', 'ol a[href="/help/view/"]'],
+    ['/help/edit/', 'article h1', 4],
+    ['/help/view/', 'article h1', 3],
+    ['/help/join/', 'article h1', 3],
+    ['/help/archive/', 'article h1', 1],
+    ['/help/measure/', 'article h1', 2],
+    ['/app', '.cover'],
+    ['/app/', '.cover']
+  ]
+  for (const [path,selector,count=0] of pages) {
     await page.goto(origin+path)
     await shown(selector)
     const examples = page.locator('main figure.example')
-    const count = {'/':3,'/help/edit/':2,'/help/view/':1,'/help/join/':3}[path] ?? 0
     assert.equal(await examples.count(),count)
     for (const figure of await examples.all()) {
       const img = figure.locator('img')
@@ -46,7 +57,7 @@ export async function testOffline({page,shown,click,find}, origin, open) {
       const source = await figure.locator('figcaption a').getAttribute('href')
       const file = await img.getAttribute('src')
       assert.equal(source,file.endsWith('/iiif.jpg') ? 'https://dl.ndl.go.jp/pid/2541003/1/1'
-        : 'https://colbase.nich.go.jp/collection_items/tnm/'+(file.endsWith('/viewer.jpg')?'A-1530':'A-11871'))
+        : 'https://colbase.nich.go.jp/collection_items/tnm/'+(/\/(viewer|fullscreen)\.jpg$/.test(file)?'A-1530':'A-11871'))
     }
   }
   await page.goto(origin+'/app/?share=oversize')
